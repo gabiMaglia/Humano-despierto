@@ -5,7 +5,7 @@ import FiguraAstro from "@/components/carta-natal/FiguraAstro";
 import ListaPosiciones from "@/components/carta-natal/ListaPosiciones";
 import { astroIcon } from "@/components/atoms/Icon";
 import { fichaTitle, pageOpenGraph, signDescription } from "@/lib/seo/meta";
-import { CREDITO_SIGNOS, SIGN_IMAGES } from "@/lib/astro/imagenes";
+import { SIGN_IMAGES } from "@/lib/astro/imagenes";
 import { planetasEn } from "@/lib/astro/posicion-rutas";
 import { TEMPLATES } from "@/lib/astro/prose";
 import { BODY_NAMES, SIGNS, SIGN_IDS, isSignId } from "@/lib/astro/zodiac";
@@ -35,7 +35,7 @@ export default async function SignoPage({ params }: { params: Promise<{ slug: st
     <FichaLayout
       kicker="Signo"
       icon={astroIcon(slug)}
-      figura={<FiguraAstro figura={SIGN_IMAGES[slug]} tamano="ficha" credito={CREDITO_SIGNOS} />}
+      figura={<FiguraAstro figura={SIGN_IMAGES[slug]} tamano="ficha" />}
       entry={TEMPLATES.signos[slug]}
       datos={[["Elemento", s.elemento], ["Modalidad", s.modalidad], ["Regente tradicional", BODY_NAMES[s.regente]]]}
       path={`/carta-natal/signos/${slug}`}
