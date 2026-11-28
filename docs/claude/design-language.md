@@ -61,17 +61,24 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   show `brandImageForDiscipline`. `placeholder-photos.ts` keeps only the two Unsplash photos of the
   auth screens. Line illustration in the landing uses `atoms/SkyIllustration` (moon and stars);
   `LeafIllustration` stays for the panel, auth and empty states.
-- **The 12 sign figures** (`public/astro/signos/<signo>.webp`, T-109) are the fourth raster source: Hevelius' engravings
-  from «Firmamentum Sobiescianum» (1690), public domain, see `public/astro/signos/CREDITS.md`. They are **ink on
-  transparent** (alpha from the luminance of the plate, not a paper rectangle), so they blend with any background
-  without `mix-blend-mode`; the ink is dark, and `SignoFigura` inverts it inside `.cosmico`. `src/lib/astro/imagenes.ts` holds
-  src, size and `alt` per sign (a test compares them with the files); `SignoFigura` serves them through `next/image`
-  with the real size, so the page does not move while loading. The sign sheet shows it large with the credit line
-  (`CREDITO_FIGURAS`); `/carta-natal/planetas/<planeta>/<signo>` shows it small, without the credit.
-  To redo them: `node scripts/astro-signos/descargar.mjs <dir>` then
-  `node scripts/astro-signos/procesar.mjs <dir> public/astro/signos`; the polygons, label holes and thin-line
-  cuts are in `scripts/astro-signos/poligonos.json` (coordinates of a 1200 px view of each plate; both the
-  ecliptic band and the plate's rulings are removed in the script). Look at every result on `#F7F5F0` and on `#0E1430` before accepting it.
+- **The figures of the signs and of the seven classical planets** (T-109, T-111) are the fourth raster source, two series of
+  engravings, both public domain (credits and Commons pages in `public/astro/signos/CREDITS.md` and
+  `public/astro/planetas/CREDITS.md`): the 12 signs from Hevelius' «Firmamentum Sobiescianum» (1690) in
+  `public/astro/signos/<signo>.webp`, and Sun, Moon, Mercury, Venus, Mars, Jupiter and Saturn from Hans Sebald
+  Beham's «Los siete planetas con los signos del zodíaco» (1539, Rijksmuseum, CC0) in `public/astro/planetas/<planeta>.webp`.
+  Uranus, Neptune, Pluto, Chiron, the node and Lilith have no figure. Beham's planets are the personification only:
+  the frame, the label and the animal of the sign are left out; Moon and Venus keep the original, uncovered torso.
+  They are **ink on transparent** (alpha from the luminance of the plate, not a paper rectangle), so they blend with any
+  background without `mix-blend-mode`; the ink is dark and `FiguraAstro` inverts it inside `.cosmico`.
+  `src/lib/astro/imagenes.ts` holds src, size, `alt` and the credit of each series (a test compares them with the files);
+  `FiguraAstro` serves them through `next/image` with the real size, so the page does not move while loading. Tall
+  figures (all the planets) get a taller cap than the wide ones so that both series weigh alike. The sign and planet
+  sheets show it large with the credit line (`CREDITO_SIGNOS`, `CREDITO_PLANETAS`); a planet-in-sign page shows the sign's
+  figure and a planet-in-house page the planet's, small and without credit. Quotation marks in credits are “ ”, never « ».
+  To redo them: `node scripts/astro-figuras/descargar.mjs <signos|planetas> <dir>` then
+  `node scripts/astro-figuras/procesar.mjs <signos|planetas> <dir> public/astro/<serie>`; the polygons, label holes,
+  thin-line cuts and per-plate tuning are in `scripts/astro-figuras/poligonos-<serie>.json` (coordinates of a view of each
+  plate; for the signs the ecliptic band and rulings are removed, for the planets there is none). Look at every result on `#F7F5F0` and on `#0E1430` before accepting it.
 - **Raster is allowed for photography, always through `next/image`**, with reserved size. A photo that
   carries content gets a real `alt`; a decorative one next to text that already names the thing (the
   photo of a course card, whose title is the link) gets `alt=""`. The only remote host in `images.remotePatterns` is `images.unsplash.com`, and only the closed,

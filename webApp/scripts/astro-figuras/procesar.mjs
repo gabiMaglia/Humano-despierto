@@ -1,18 +1,17 @@
 // Convierte las láminas de Hevelius en tinta sobre transparente (WebP con alfa).
-// Uso: node scripts/astro-signos/procesar.mjs <dirLaminas> <dirSalida> [signo...]
-// Los polígonos (poligonos.json) están en píxeles de una vista de `ventana` (fracciones de la lámina)
+// Uso: node scripts/astro-figuras/procesar.mjs <signos|planetas> <dirLaminas> <dirSalida> [id...]
+// Los polígonos (poligonos-<serie>.json) están en píxeles de una vista de `ventana` (fracciones de la lámina)
 // reescalada a 1200 px de ancho; `huecos` son rectángulos [x0,y0,x1,y1] en la misma vista (rótulos).
 import sharp from "sharp";
 import { readFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const [dirIn, dirOut, ...solo] = process.argv.slice(2);
-if (!dirIn || !dirOut) throw new Error("uso: procesar.mjs <dirLaminas> <dirSalida> [signo...]");
+const [serie, dirIn, dirOut, ...solo] = process.argv.slice(2);
+if (!["signos", "planetas"].includes(serie) || !dirIn || !dirOut) throw new Error("uso: procesar.mjs <signos|planetas> <dirLaminas> <dirSalida> [id...]");
 mkdirSync(dirOut, { recursive: true });
 const here = dirname(fileURLToPath(import.meta.url));
-const cfg = JSON.parse(readFileSync(join(here, "poligonos.json"), "utf8"));
-const LADO = 800;
+const cfg = JSON.parse(readFileSync(join(here, `poligonos-${serie}.json`), "utf8"));
 const VISTA = 1200;
 
 // Franja de la eclíptica: la fila con más tinta de toda la lámina, su grosor, y la inclinación (la lámina
@@ -78,13 +77,13 @@ for (const [signo, c] of Object.entries(cfg)) {
   const img = sharp(join(dirIn, `${signo}.jpg`));
   const { width: W, height: H } = await img.metadata();
   const full = await img.clone().greyscale().raw().toBuffer();
-  const band = franja(full, W, H, Math.round(H * (c.digitos ?? 0)), c.ecliptica ?? 0.5);
+  const band = c.quitarFranja === false ? () => [0, -1] : franja(full, W, H, Math.round(H * (c.digitos ?? 0)), c.ecliptica ?? 0.5);
 
   const [wx0, wy0, wx1, wy1] = c.ventana;
   const left = Math.round(W * wx0), top = Math.round(H * wy0);
   const cw = Math.round(W * (wx1 - wx0)), ch = Math.round(H * (wy1 - wy0));
   const [vx0, vy0, vx1] = c.vista ?? c.ventana;
-  const k = ((vx1 - vx0) * W) / VISTA, ox = vx0 * W - left, oy = vy0 * H - top;
+  const k = ((vx1 - vx0) * W) / (c.vistaAncho ?? VISTA), ox = vx0 * W - left, oy = vy0 * H - top;
   const g = new Uint8Array(cw * ch);
   for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) g[y * cw + x] = full[(top + y) * W + left + x];
 
@@ -124,7 +123,7 @@ for (const [signo, c] of Object.entries(cfg)) {
     alpha[i] = Math.round(255 * Math.min(1, Math.pow(Math.min(t, 1), gamma)));
   }
 
-  // Máscara por polígono, con el borde suavizado; `mover` desplaza una pieza (solo Piscis: los dos peces
+  // Máscara por polígono, con el borde suavizado; `radial` funde una pieza en círculo (el sol de Beham, que en la lámina llega hasta el marco); `mover` desplaza una pieza (solo Piscis: los dos peces
   // quedan juntos en vez de a media lámina de distancia).
   const huecos = (c.huecos ?? []).map(([x0, y0, x1, y1]) => `<rect x="${ox + x0 * k}" y="${oy + y0 * k}" width="${(x1 - x0) * k}" height="${(y1 - y0) * k}" fill="black"/>`).join("");
   const piezas = c.poligonos ?? [c.poligono];
@@ -134,6 +133,7 @@ for (const [signo, c] of Object.entries(cfg)) {
     const pts = `<polygon points="${pl.map(([x, y]) => `${ox + x * k},${oy + y * k}`).join(" ")}" fill="white"/>`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${ch}"><rect width="100%" height="100%" fill="black"/>${pts}${huecos}</svg>`;
     const mask = await sharp(Buffer.from(svg)).greyscale().blur(c.borde ?? 5).linear(2, 0).raw().toBuffer();
+    const rad = (c.radial ?? []).find((r) => r.pieza === n);
     const [dx, dy] = (c.mover?.[n] ?? [0, 0]).map((v) => Math.round(v * k));
     for (let y = 0; y < ch; y++) {
       const ty = y + dy;
@@ -141,7 +141,12 @@ for (const [signo, c] of Object.entries(cfg)) {
       for (let x = 0; x < cw; x++) {
         const tx = x + dx;
         if (tx < 0 || tx >= cw) continue;
-        const v = Math.round((base[y * cw + x] * mask[y * cw + x]) / 255);
+        let v = Math.round((base[y * cw + x] * mask[y * cw + x]) / 255);
+        if (rad) {
+          const r = Math.hypot(x - (ox + rad.cx * k), y - (oy + rad.cy * k)) / k;
+          const t = Math.min(1, Math.max(0, (rad.r1 - r) / (rad.r1 - rad.r0)));
+          v = Math.round(v * t * t * (3 - 2 * t));
+        }
         if (v > alpha[ty * cw + tx]) alpha[ty * cw + tx] = v;
       }
     }
@@ -165,7 +170,7 @@ for (const [signo, c] of Object.entries(cfg)) {
   for (let i = 0; i < alpha.length; i++) { rgba[i * 4] = 28; rgba[i * 4 + 1] = 24; rgba[i * 4 + 2] = 18; rgba[i * 4 + 3] = alpha[i]; }
   await sharp(rgba, { raw: { width: cw, height: ch, channels: 4 } })
     .trim({ background: { r: 28, g: 24, b: 18, alpha: 0 }, threshold: 8 })
-    .resize(LADO, LADO, { fit: "inside", kernel: "lanczos3" })
+    .resize(c.lado ?? 800, c.lado ?? 800, { fit: "inside", kernel: "lanczos3" })
     .webp({ quality: c.calidad ?? 60, alphaQuality: c.alfa ?? 70, effort: 6 })
     .toFile(join(dirOut, `${signo}.webp`));
   console.log(signo, "ok");

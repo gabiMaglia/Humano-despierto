@@ -11,7 +11,7 @@ import PlanetaPage from "@/app/(marketing)/carta-natal/planetas/[slug]/page";
 import SignoPage from "@/app/(marketing)/carta-natal/signos/[slug]/page";
 import CasaPage from "@/app/(marketing)/carta-natal/casas/[n]/page";
 import { POSICIONES } from "@/lib/astro/posiciones";
-import { CREDITO_FIGURAS, SIGN_IMAGES } from "@/lib/astro/imagenes";
+import { CREDITO_PLANETAS, CREDITO_SIGNOS, PLANET_IMAGES, SIGN_IMAGES } from "@/lib/astro/imagenes";
 import { SIGN_IDS } from "@/lib/astro/zodiac";
 
 const BA = { lat: -34.60372, lon: -58.38159 };
@@ -311,7 +311,7 @@ describe("T-109 · figura del signo en las fichas", () => {
     expect(img).toContain(`width="${width}"`);
     expect(img).toContain(`height="${height}"`);
     expect(img).toContain(encodeURIComponent(SIGN_IMAGES[id].src));
-    expect(html).toContain(CREDITO_FIGURAS);
+    expect(html).toContain(CREDITO_SIGNOS);
   });
 
   it("la figura va después del título y no lo desplaza en el orden de lectura", async () => {
@@ -327,13 +327,60 @@ describe("T-109 · figura del signo en las fichas", () => {
     expect(img).toContain(`alt="${SIGN_IMAGES.escorpio.alt}"`);
   });
 
-  it("sin figura se ve como antes: planeta, punto, casa y posición por casa", async () => {
-    const planeta = renderToStaticMarkup(await PlanetaPage({ params: Promise.resolve({ slug: "marte" }) }));
+  it("sin figura se ve como antes: planetas modernos, puntos, casas y posición por casa de un planeta sin figura", async () => {
+    const planeta = renderToStaticMarkup(await PlanetaPage({ params: Promise.resolve({ slug: "urano" }) }));
     const punto = renderToStaticMarkup(await PlanetaPage({ params: Promise.resolve({ slug: "quiron" }) }));
     const casa = renderToStaticMarkup(await CasaPage({ params: Promise.resolve({ n: "7" }) }));
-    for (const html of [planeta, punto, casa, await posicion("marte", "casa-7")]) {
+    for (const html of [planeta, punto, casa, await posicion("urano", "casa-7")]) {
       expect(imgs(html)).toHaveLength(0);
-      expect(html).not.toContain(CREDITO_FIGURAS);
+      expect(html).not.toContain(CREDITO_SIGNOS);
+      expect(html).not.toContain(CREDITO_PLANETAS);
     }
+  });
+});
+
+describe("T-111 · figura del planeta en las fichas", () => {
+  const imgs = (html: string) => html.match(/<img\b[^>]*>/g) ?? [];
+  const planeta = async (slug: string) => renderToStaticMarkup(await PlanetaPage({ params: Promise.resolve({ slug }) }));
+  const posicion = async (slug: string, p: string) => renderToStaticMarkup(await PosicionPage({ params: Promise.resolve({ slug, posicion: p }) }));
+  const CLASICOS = ["sol", "luna", "mercurio", "venus", "marte", "jupiter", "saturno"] as const;
+
+  it.each(CLASICOS)("la ficha de %s lleva su figura con alt, medidas fijas y el crédito de Beham", async (id) => {
+    const html = await planeta(id);
+    const [img, ...otras] = imgs(html);
+    expect(otras).toHaveLength(0);
+    const { width, height, alt } = PLANET_IMAGES[id];
+    expect(img).toContain(`alt="${alt}"`);
+    expect(img).toContain(`width="${width}"`);
+    expect(img).toContain(`height="${height}"`);
+    expect(img).toContain(encodeURIComponent(PLANET_IMAGES[id].src));
+    expect(html).toContain(CREDITO_PLANETAS);
+    expect(html).not.toContain(CREDITO_SIGNOS);
+    expect(html.indexOf("<h1")).toBeLessThan(html.indexOf("<img"));
+  });
+
+  it.each(["urano", "neptuno", "pluton", "quiron", "nodo-norte", "lilith-media"])("la ficha de %s se ve como hoy, sin figura ni crédito", async (slug) => {
+    const html = await planeta(slug);
+    expect(imgs(html)).toHaveLength(0);
+    expect(html).not.toContain(CREDITO_PLANETAS);
+  });
+
+  it("la posición por casa de un clásico muestra la figura del planeta, sin crédito propio", async () => {
+    const html = await posicion("marte", "casa-7");
+    expect(imgs(html)).toHaveLength(1);
+    expect(imgs(html)[0]).toContain(`alt="${PLANET_IMAGES.marte.alt}"`);
+    expect(html).not.toContain(CREDITO_PLANETAS);
+  });
+
+  it("la posición en un signo sigue mostrando la figura del signo, no la del planeta", async () => {
+    const html = await posicion("marte", "escorpio");
+    expect(imgs(html)).toHaveLength(1);
+    expect(imgs(html)[0]).toContain(`alt="${SIGN_IMAGES.escorpio.alt}"`);
+    expect(html).not.toContain(PLANET_IMAGES.marte.alt);
+  });
+
+  it("la ficha de signo y la de casa no cambian", async () => {
+    expect(imgs(renderToStaticMarkup(await SignoPage({ params: Promise.resolve({ slug: "leo" }) })))).toHaveLength(1);
+    expect(imgs(renderToStaticMarkup(await CasaPage({ params: Promise.resolve({ n: "7" }) })))).toHaveLength(0);
   });
 });
