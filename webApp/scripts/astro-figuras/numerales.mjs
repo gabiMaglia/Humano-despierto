@@ -12,10 +12,9 @@ if (!dirIn || !dirOut) throw new Error("uso: numerales.mjs <dirLetras> <dirSalid
 mkdirSync(dirOut, { recursive: true });
 
 const ALTO = 300; // altura de capital de salida, en px
-// Gris de la tinta: la xilografía maciza es negra y pesa mucho más que los grabados de línea. 140 es el gris más claro
-// que sigue dando 3:1 contra #F7F5F0 (el medido con Leo y Escorpio, ~155, daba 2,5:1); el promedio percibido de «VII»
-// a tamaño de ficha queda en 187, dentro del rango de los signos (186 a 209).
-const GRIS = Number(grisArg ?? 140);
+// Gris de la tinta: la xilografía maciza es negra y pesa mucho más que los grabados de línea. Con 140 (el más claro
+// que daba 3:1 contra #F7F5F0) el dueño los vio demasiado claros; 110 da 4,7:1 y sigue más liviano que el negro.
+const GRIS = Number(grisArg ?? 110);
 const TINTA = [GRIS + 2, GRIS, GRIS - 6];
 // Fracción de la lámina que ocupa el cuadro de la letra; debajo está el texto explicativo.
 const CORTE = { I: 0.8, V: 0.72, X: 0.76 };

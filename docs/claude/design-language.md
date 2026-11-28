@@ -78,8 +78,8 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   texture stays, and the three letters share capital height and baseline; `FiguraAstro` gives numerals a fixed height
   (`figura.numeral`), so the twelve show the same letter. The numeral is on the house sheet only, not on the planet-in-house
   pages. Pacioli's letters are solid woodcut capitals, so their ink is lightened in the file (never with CSS `opacity`) to a warm
-  grey of 140, the lightest that still gives 3:1 against `#F7F5F0`; at sheet size the numeral's mean tone is then 187, inside the range
-  of the signs' figures (186 to 209).
+  grey of 110 (4.7:1 against `#F7F5F0`): 140, the lightest that gave 3:1, matched the engravings' tone but the owner found it
+  too pale (2026-11-28).
   Uranus and Lilith have no figure. Beham's planets are the personification only:
   the frame, the label and the animal of the sign are left out; Moon and Venus keep the original, uncovered torso.
   They are **ink on transparent** (alpha from the luminance of the plate, not a paper rectangle), so they blend with any
