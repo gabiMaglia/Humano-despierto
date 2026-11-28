@@ -23,3 +23,5 @@ Until 2026-08-06 this file claimed Phase 1, "webApp: scaffold only, Landing not 
 "mobileApp: Landing implemented, ZodiacWheel built". All three were false in both directions:
 the webApp had 11 routes and the mobileApp was an empty directory. It also pointed at a
 `Gentleman-Skills/curated/` skill set that does not exist. Corrected by ticket T-009.
+
+2026-11-28 (T-110): the natal chart gained a cusp table, a «near the house limit» flag (5°, Placidus only, to confirm with the owner) and image/PDF download. The PDF is the browser's print dialog, not a library: the print sheet hides everything outside `[data-print-area]` with `:has()` because the result lives inside the form.

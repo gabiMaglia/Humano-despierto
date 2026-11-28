@@ -244,3 +244,53 @@ describe("T-103 · las fichas enlazan a sus posiciones", () => {
     expect(c.every((h) => h.endsWith("/casa-7"))).toBe(true);
   });
 });
+
+describe("T-110 · cúspides, límite de casa y descarga", () => {
+  const vista = (facts: typeof conHora) => ({ facts, text: renderChart(facts), placeLabel: "Buenos Aires, Argentina", zoneLabel: "UTC−3" });
+  // Sol a 2° antes de la cúspide de la casa siguiente; el resto de la carta queda como está.
+  const sol = conHora.bodies[0]!;
+  const cercano = (() => {
+    const cusps = conHora.houses!.cusps;
+    const lon = (cusps[4]! - 2 + 360) % 360;
+    return { ...conHora, bodies: [{ ...sol, lon, house: 4 }, ...conHora.bodies.slice(1)] };
+  })();
+  const sinSenal = { ...cercano, houses: { ...conHora.houses!, system: "whole_sign" as const } };
+
+  it("con hora: tabla de cúspides con 12 filas, signo, grado y el sistema usado", () => {
+    const html = renderToStaticMarkup(<ChartResult view={vista(conHora)} />);
+    const t = html.match(/<table[^>]*data-tabla="cuspides"[\s\S]*?<\/table>/)![0];
+    expect(count(t, /<th scope="row"/g)).toBe(12);
+    expect(t).toContain("<caption");
+    expect(t).toContain("Placidus");
+    expect(html).toContain("Casa 12");
+  });
+
+  it("con signo entero lo dice; sin hora no hay tabla", () => {
+    const whole = computeChart({ utc: new Date("1990-06-15T12:00:00Z"), ...BA, houseSystem: "whole_sign", hasTime: true });
+    expect(renderToStaticMarkup(<ChartResult view={vista(whole)} />)).toMatch(/data-tabla="cuspides"[\s\S]*signo entero/);
+    expect(renderToStaticMarkup(<ChartResult view={vista(sinHora)} />)).not.toContain('data-tabla="cuspides"');
+  });
+
+  it("planeta cerca del límite: la fila lo dice con texto y hay una nota", () => {
+    const html = renderToStaticMarkup(<ChartResult view={vista(cercano)} />);
+    expect(html).toContain("cerca de la 5");
+    expect(html).toContain('data-nota="limite-casa"');
+    expect(html).not.toMatch(/nativo|aspectado/i);
+  });
+
+  it("sin señal con signo entero ni sin hora", () => {
+    for (const f of [sinSenal, sinHora]) {
+      const html = renderToStaticMarkup(<ChartResult view={vista(f)} />);
+      expect(html).not.toContain("cerca de la");
+      expect(html).not.toContain('data-nota="limite-casa"');
+    }
+  });
+
+  it("los botones de descarga están, y la rueda marca su svg", () => {
+    const html = renderToStaticMarkup(<ChartResult view={vista(conHora)} />);
+    expect(html).toContain("Descargar imagen");
+    expect(html).toContain("Guardar como PDF");
+    expect(html).toContain("data-rueda");
+    expect(html).toContain("data-print-area");
+  });
+});

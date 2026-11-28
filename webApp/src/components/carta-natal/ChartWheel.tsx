@@ -72,7 +72,7 @@ export default function ChartWheel({ facts }: { facts: ChartFacts }) {
   const slots = layoutGlyphs(facts.bodies.map((b) => b.lon));
 
   return (
-    <svg viewBox="0 0 600 600" role="img" aria-label="Rueda de la carta natal" className="h-auto w-full max-w-[600px]">
+    <svg data-rueda viewBox="0 0 600 600" role="img" aria-label="Rueda de la carta natal" className="h-auto w-full max-w-[600px]">
       <circle cx={C} cy={C} r={R_OUT} className="fill-papel stroke-linea" strokeWidth={1.5} />
       <circle cx={C} cy={C} r={R_SIGN} className="fill-none stroke-linea" strokeWidth={1.5} />
       <circle cx={C} cy={C} r={R_HOUSE} className="fill-salvia-100 stroke-linea" strokeWidth={1.5} />

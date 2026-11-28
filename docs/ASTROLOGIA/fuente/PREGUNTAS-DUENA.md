@@ -96,3 +96,9 @@ Tras la primera revisión de QA se reescribieron estas frases. Se anota la idea 
 - Se dejó afuera: el destino como algo fijado, la fama o la insignificancia social como resultado y la próxima encarnación.
 - Se dejó afuera: el fenómeno punk y el budismo como ejemplos de Urano y Neptuno con Plutón, y la relación directa con el Creador u Origen de Neptuno con Plutón.
 - Se dejó afuera: la jerga del material (el nativo, campo vibratorio, campo áurico, octava inferior, Maya).
+
+## Carta: casas, límites y descarga (T-110)
+
+- Pregunta: avisamos cuando un planeta está a 5° o menos antes de la cúspide de la casa siguiente (solo con casas Placidus). Es una convención habitual: ¿te parece bien 5° o preferís otro número?
+- Pregunta: la nota que acompaña el aviso dice que el tema del planeta «suele sentirse también» en la casa siguiente, como invitación a mirar las dos. ¿Querés cambiar la manera de decirlo?
+- Pregunta: la imagen descargable se llama `carta-natal.png` y no lleva nombre ni fecha; el PDF sale de la impresión del navegador. ¿Querés que lleve el nombre de la escuela en algún lugar?
