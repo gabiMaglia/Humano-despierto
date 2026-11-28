@@ -66,7 +66,10 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   `public/astro/planetas/CREDITS.md`): the 12 signs from Hevelius' «Firmamentum Sobiescianum» (1690) in
   `public/astro/signos/<signo>.webp`, and Sun, Moon, Mercury, Venus, Mars, Jupiter and Saturn from Hans Sebald
   Beham's «Los siete planetas con los signos del zodíaco» (1539, Rijksmuseum, CC0) in `public/astro/planetas/<planeta>.webp`.
-  Uranus, Neptune, Pluto, Chiron, the node and Lilith have no figure. Beham's planets are the personification only:
+  Chiron and the North Node use two more Hevelius plates, the Centaur and the Dragon, in `public/astro/puntos/<punto>.webp`
+  (T-112; the `alt` names the figure, never claims Hevelius drew Chiron or the node; the Wolf spitted on the Centaur's spear is left out so
+  it does not read as Chiron; the Dragon is cut at the tail with a fade and keeps the plate's thin ruling lines in places).
+  Uranus, Neptune, Pluto and Lilith have no figure. Beham's planets are the personification only:
   the frame, the label and the animal of the sign are left out; Moon and Venus keep the original, uncovered torso.
   They are **ink on transparent** (alpha from the luminance of the plate, not a paper rectangle), so they blend with any
   background without `mix-blend-mode`; the ink is dark and `FiguraAstro` inverts it inside `.cosmico`.
@@ -75,8 +78,8 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   figures (all the planets) get a taller cap than the wide ones so that both series weigh alike. The sign and planet
   sheets show it large with the credit line (`CREDITO_SIGNOS`, `CREDITO_PLANETAS`); a planet-in-sign page shows the sign's
   figure and a planet-in-house page the planet's, small and without credit. Quotation marks in credits are “ ”, never « ».
-  To redo them: `node scripts/astro-figuras/descargar.mjs <signos|planetas> <dir>` then
-  `node scripts/astro-figuras/procesar.mjs <signos|planetas> <dir> public/astro/<serie>`; the polygons, label holes,
+  To redo them: `node scripts/astro-figuras/descargar.mjs <signos|planetas|puntos> <dir>` then
+  `node scripts/astro-figuras/procesar.mjs <signos|planetas|puntos> <dir> public/astro/<serie>`; the polygons, label holes,
   thin-line cuts and per-plate tuning are in `scripts/astro-figuras/poligonos-<serie>.json` (coordinates of a view of each
   plate; for the signs the ecliptic band and rulings are removed, for the planets there is none). Look at every result on `#F7F5F0` and on `#0E1430` before accepting it.
 - **Raster is allowed for photography, always through `next/image`**, with reserved size. A photo that

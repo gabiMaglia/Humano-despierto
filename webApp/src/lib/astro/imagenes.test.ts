@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BODY_NAMES, BODY_IDS, SIGNS, SIGN_IDS } from "./zodiac";
-import { CREDITO_PLANETAS, CREDITO_SIGNOS, PLANET_IMAGES, SIGN_IMAGES, figuraDePlaneta } from "./imagenes";
+import { CREDITO_PLANETAS, CREDITO_PUNTOS, CREDITO_SIGNOS, PLANET_IMAGES, POINT_IMAGES, SIGN_IMAGES, figuraDeCuerpo, figuraDePlaneta } from "./imagenes";
 
 const publico = (src: string) => join(process.cwd(), "public", src);
 
@@ -79,5 +79,40 @@ describe("T-111 · figuras de los planetas clásicos", () => {
   it("el crédito nombra autor, obra, año, museo y licencia, entre comillas dobles", () => {
     expect(CREDITO_PLANETAS).toBe("Hans Sebald Beham, “Los siete planetas con los signos del zodíaco” (1539), Rijksmuseum, dominio público (CC0)");
     expect(CREDITO_PLANETAS + CREDITO_SIGNOS).not.toMatch(/[«»]/);
+  });
+});
+
+const PUNTOS = ["quiron", "nodo_norte"] as const;
+
+describe("T-112 · figuras de Quirón y del Nodo Norte", () => {
+  it("hay figura para esos dos puntos y para ningún otro; los planetas siguen en su catálogo", () => {
+    expect(Object.keys(POINT_IMAGES).sort()).toEqual([...PUNTOS].sort());
+    for (const id of BODY_IDS) {
+      const esperado = (CLASICOS as readonly string[]).includes(id) || (PUNTOS as readonly string[]).includes(id);
+      expect(figuraDeCuerpo(id) !== undefined, id).toBe(esperado);
+    }
+    expect(figuraDePlaneta("quiron")).toBeUndefined();
+    expect(figuraDeCuerpo("marte")).toBe(PLANET_IMAGES.marte);
+    expect(figuraDeCuerpo("quiron")).toBe(POINT_IMAGES.quiron);
+  });
+
+  it.each(PUNTOS)("%s: el archivo existe, es WebP con alfa, pesa poco y sus medidas son las declaradas", (id) => {
+    const img = POINT_IMAGES[id];
+    expect(img.src).toBe(`/astro/puntos/${id}.webp`);
+    expect(existsSync(publico(img.src))).toBe(true);
+    expect(medidas(publico(img.src))).toEqual({ width: img.width, height: img.height });
+    expect(readFileSync(publico(img.src)).length / 1024).toBeLessThan(120);
+    expect(img.alta).toBe(false);
+  });
+
+  it("el texto alternativo dice qué figura es y no afirma que Hevelius dibujó a Quirón ni al nodo", () => {
+    expect(POINT_IMAGES.quiron.alt).toBe("Figura del Centauro: grabado de Johannes Hevelius, 1690");
+    expect(POINT_IMAGES.nodo_norte.alt).toBe("Figura del Dragón: grabado de Johannes Hevelius, 1690");
+    for (const id of PUNTOS) expect(POINT_IMAGES[id].alt).not.toMatch(/Quir|Nodo/);
+  });
+
+  it("el crédito es el del atlas de Hevelius, con comillas dobles", () => {
+    expect(CREDITO_PUNTOS).toBe(CREDITO_SIGNOS);
+    expect(CREDITO_PUNTOS).not.toBe(CREDITO_PLANETAS);
   });
 });

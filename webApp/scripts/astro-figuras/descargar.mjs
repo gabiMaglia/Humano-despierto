@@ -1,12 +1,12 @@
 // Baja las láminas de una serie desde Wikimedia Commons a un directorio de trabajo.
-// Uso: node scripts/astro-figuras/descargar.mjs <signos|planetas> <dirSalida>
-// signos: Hevelius 1690 (dominio público). planetas: Beham 1539, Rijksmuseum (CC0).
+// Uso: node scripts/astro-figuras/descargar.mjs <signos|planetas|puntos> <dirSalida>
+// signos y puntos (Centaurus, Draco): Hevelius 1690 (dominio público). planetas: Beham 1539, Rijksmuseum (CC0).
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const [serie, out] = process.argv.slice(2);
-if (!["signos", "planetas"].includes(serie) || !out) throw new Error("uso: descargar.mjs <signos|planetas> <dirSalida>");
+if (!["signos", "planetas", "puntos"].includes(serie) || !out) throw new Error("uso: descargar.mjs <signos|planetas|puntos> <dirSalida>");
 mkdirSync(out, { recursive: true });
 const fuentes = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), `fuentes-${serie}.json`), "utf8"));
 const UA = "image-research-script/1.0";
@@ -19,7 +19,13 @@ for (const [signo, titulo] of Object.entries(fuentes)) {
     action: "query", titles: `File:${titulo}`, prop: "imageinfo", iiprop: "url|extmetadata|size",
     iiurlwidth: String(ANCHO), format: "json",
   });
-  const j = await (await fetch(api, { headers: { "User-Agent": UA } })).json();
+  let j;
+  for (let intento = 0; intento < 6 && !j; intento++) {
+    const r = await fetch(api, { headers: { "User-Agent": UA } });
+    j = await r.json().catch(() => null);
+    if (!j) await new Promise((res) => setTimeout(res, 30000 * (intento + 1)));
+  }
+  if (!j) throw new Error(`${signo}: la API de Commons no responde`);
   const ii = Object.values(j.query.pages)[0].imageinfo?.[0];
   if (!ii) throw new Error(`sin imageinfo: ${signo}`);
   const m = ii.extmetadata ?? {};
