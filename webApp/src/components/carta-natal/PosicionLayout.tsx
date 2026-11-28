@@ -6,6 +6,7 @@ import { AVISO_MARCO, TEMPLATES } from "@/lib/astro/prose";
 import { BODY_NAMES, SIGNS, bodySlug } from "@/lib/astro/zodiac";
 import { getSiteUrl } from "@/lib/server/site-url";
 import AstroEthicsNote from "./AstroEthicsNote";
+import SignoFigura from "./SignoFigura";
 
 const linkCls = "inline-flex min-h-10 items-center text-miel-800 hover:underline";
 
@@ -39,20 +40,23 @@ export default function PosicionLayout({ posicion }: { posicion: PosicionRef }) 
         </Link>
       </div>
       <main className="mx-auto max-w-[900px] space-y-10 px-6 pb-20 pt-6">
-        <header>
-          <p className="text-sm font-semibold text-miel-800">{tipo === "signo" ? "Planeta en signo" : "Planeta en casa"}</p>
-          <h1 className="mt-2 flex items-center gap-4 text-display-lg leading-[1.08] tracking-[-0.025em]">
-            <Icon name={astroIcon(planeta)} className="h-10 w-10 text-musgo" />
-            {titulo}
-          </h1>
-          <ul className="mt-5 max-w-[65ch] space-y-2 text-suave">
-            {contexto.map((c) => (
-              <li key={c.href}>
-                {c.frase}{" "}
-                <Link href={c.href} className="font-semibold text-miel-800 hover:underline">Ver la ficha de {c.nombre}</Link>
-              </li>
-            ))}
-          </ul>
+        <header className="md:grid md:grid-cols-[1fr_auto] md:items-center md:gap-10">
+          <div>
+            <p className="text-sm font-semibold text-miel-800">{tipo === "signo" ? "Planeta en signo" : "Planeta en casa"}</p>
+            <h1 className="mt-2 flex items-center gap-4 text-display-lg leading-[1.08] tracking-[-0.025em]">
+              <Icon name={astroIcon(planeta)} className="h-10 w-10 text-musgo" />
+              {titulo}
+            </h1>
+            <ul className="mt-5 max-w-[65ch] space-y-2 text-suave">
+              {contexto.map((c) => (
+                <li key={c.href}>
+                  {c.frase}{" "}
+                  <Link href={c.href} className="font-semibold text-miel-800 hover:underline">Ver la ficha de {c.nombre}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {tipo === "signo" && <SignoFigura signo={clave} tamano="posicion" className="mt-6 md:mt-0" />}
         </header>
         <article className="space-y-6 text-lg">
           <p className="max-w-[65ch]">{entrada.texto}</p>

@@ -61,6 +61,17 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   show `brandImageForDiscipline`. `placeholder-photos.ts` keeps only the two Unsplash photos of the
   auth screens. Line illustration in the landing uses `atoms/SkyIllustration` (moon and stars);
   `LeafIllustration` stays for the panel, auth and empty states.
+- **The 12 sign figures** (`public/astro/signos/<signo>.webp`, T-109) are the fourth raster source: Hevelius' engravings
+  from «Firmamentum Sobiescianum» (1690), public domain, see `public/astro/signos/CREDITS.md`. They are **ink on
+  transparent** (alpha from the luminance of the plate, not a paper rectangle), so they blend with any background
+  without `mix-blend-mode`; the ink is dark, and `SignoFigura` inverts it inside `.cosmico`. `src/lib/astro/imagenes.ts` holds
+  src, size and `alt` per sign (a test compares them with the files); `SignoFigura` serves them through `next/image`
+  with the real size, so the page does not move while loading. The sign sheet shows it large with the credit line
+  (`CREDITO_FIGURAS`); `/carta-natal/planetas/<planeta>/<signo>` shows it small, without the credit.
+  To redo them: `node scripts/astro-signos/descargar.mjs <dir>` then
+  `node scripts/astro-signos/procesar.mjs <dir> public/astro/signos`; the polygons, label holes and thin-line
+  cuts are in `scripts/astro-signos/poligonos.json` (coordinates of a 1200 px view of each plate; both the
+  ecliptic band and the plate's rulings are removed in the script). Look at every result on `#F7F5F0` and on `#0E1430` before accepting it.
 - **Raster is allowed for photography, always through `next/image`**, with reserved size. A photo that
   carries content gets a real `alt`; a decorative one next to text that already names the thing (the
   photo of a course card, whose title is the link) gets `alt=""`. The only remote host in `images.remotePatterns` is `images.unsplash.com`, and only the closed,

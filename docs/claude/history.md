@@ -4,6 +4,7 @@
 > the code, change this file — a wrong guide is worse than none, because it is trusted.
 
 ## History
+On 2026-11-28 T-109: the 12 sign sheets and the planet-in-sign pages show the sign's Hevelius engraving (1690, public domain) as ink on transparent; planets and houses have no figure yet.
 On 2026-11-19 T-106 (QA round 2): stricter output guard (general rule future + concrete outcome, invented major arcana, links and phones), one list of forbidden terms in `src/content/forbidden-terms.ts`, and Cloudflare Turnstile in front of the written reading when both keys are set.
 On 2026-11-18 T-106: the tarot reading adds a text written by Gemini (free tier) from the engine's facts, guarded before it is shown; the template reading stays as the instant fallback.
 On 2026-11-18 T-103: the 240 planet-in-sign and planet-in-house texts have their own indexable page, linked from the sheets, the chart result and the sitemap.
