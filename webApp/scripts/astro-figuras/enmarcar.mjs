@@ -1,7 +1,7 @@
 // Arma la imagen final de cada figura: la lámina entera (o un encuadre rectangular que contiene la figura entera, con aire)
 // dentro de una orla xilográfica de Ambrosius Holbein (1517). Reemplaza al recorte por silueta, que siempre amputaba algo.
 // Uso: node scripts/astro-figuras/enmarcar.mjs <signos|planetas|puntos|dioses> <dirLaminas> <dirSalida> --orla=<orla.jpg> [id...]
-//        [--papel=f7f5f0|original] [--lado=560] [--calidad=70]
+//        [--papel=f7f5f0|original] [--friso=completo|recortado] [--lado=560] [--calidad=70]
 //   --papel f7f5f0 (por defecto): tinta sobre transparente, el papel queda del color del fondo del sitio.
 //   --papel original: el papel amarillento de los impresos, opaco.
 //   --lado: lado mayor del encuadre en píxeles (la orla suma alrededor). --calidad: WebP.
@@ -70,7 +70,7 @@ async function cargar(ruta, [x0, y0, x1, y1], quitarBanda, guia) {
 
 // Marco en partes: arriba, esquinas fijas y tramo central que se repite alternando espejo (es follaje, no se nota);
 // a los lados, tramos que se repiten en vertical; abajo, el friso de personajes ENTERO (es una escena: espejarla o
-// cortarla parte a las figuras), repetido sin espejo en paneles completos, cada uno con su filete, ajustados al ancho.
+// cortarla parte a las figuras), una sola vez a todo el ancho de la orla con escala uniforme.
 async function enmarcar(art) {
   const m = await sharp(flags.orla).metadata(), W = m.width, H = m.height;
   const px = (f, d) => Math.round(f * d);
@@ -90,15 +90,18 @@ async function enmarcar(art) {
     const tira = await sharp({ create: { width: horizontal ? n * baseW : baseW, height: horizontal ? baseH : n * baseH, channels: 3, background: "#ffffff" } }).composite(tiles).png().toBuffer();
     return sharp(tira).resize(horizontal ? objetivo : baseW, horizontal ? baseH : objetivo, { fit: "fill" }).toBuffer();
   };
-  const friso = async () => {
-    const total = L + art.w + R, natural = (ox1 - ox0) * s, n = Math.max(1, Math.round(total / natural));
-    const ancho = Math.round(total / n), res = [];
-    for (let i = 0; i < n; i++) {
-      const w = i === n - 1 ? total - ancho * (n - 1) : ancho;
-      res.push({ input: await pieza(ox0, iy1, ox1, oy1, w, B), left: i * ancho, top: T + art.h });
-    }
-    return res;
-  };
+  // Friso: UNA vez, a todo el ancho exterior de la orla, con escala uniforme (como en la portada original). Su alto sale de la
+  // proporción; con --friso=recortado se limita al 22 % del alto total quitando el cielo de arriba (nunca deformando).
+  // El filete exterior del friso queda unos píxeles hacia adentro del borde de los tramos laterales: se recorta ese margen
+  // para que el filete llegue al borde exterior sin escalón.
+  const MARGEN_FRISO = 4;
+  const total = L + art.w + R, sf = total / (ox1 - ox0 - 2 * MARGEN_FRISO);
+  let Bf = Math.round((oy1 - iy1) * sf), recorte = 0;
+  if (flags.friso === "recortado") {
+    const tope = Math.round(((T + art.h) * 0.22) / 0.78);
+    if (Bf > tope) { recorte = Math.round((Bf - tope) / sf); Bf = tope; }
+  }
+  const friso = async () => [{ input: await sharp(flags.orla).extract({ left: ox0 + MARGEN_FRISO, top: iy1 + recorte, width: ox1 - ox0 - 2 * MARGEN_FRISO, height: oy1 - iy1 - recorte }).resize(total, Bf, { fit: "fill" }).removeAlpha().toBuffer(), left: 0, top: T + art.h }];
   const arte = await sharp(art.data, { raw: { width: art.w, height: art.h, channels: 3 } }).png().toBuffer();
   const partes = [
     { input: await pieza(ox0, oy0, ix0, iy0, L, T), left: 0, top: 0 },
@@ -109,7 +112,7 @@ async function enmarcar(art) {
     { input: await tramo(ix1, iy0, ox1, iy1, false, art.h, R, 0), left: L + art.w, top: T },
     { input: arte, left: L, top: T },
   ];
-  const { data, info } = await sharp({ create: { width: L + art.w + R, height: T + art.h + B, channels: 3, background: "#ffffff" } }).composite(partes).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp({ create: { width: L + art.w + R, height: T + art.h + Bf, channels: 3, background: "#ffffff" } }).composite(partes).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   return { data, w: info.width, h: info.height };
 }
 

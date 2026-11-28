@@ -31,18 +31,18 @@ const figura = (src: string, [width, height]: [number, number], alt: string, cre
 
 // Medidas del WebP ya recortado (scripts/astro-figuras): fijas para que la página no se mueva al cargar.
 const MEDIDAS_SIGNOS: Record<SignId, [number, number]> = {
-  aries: [622, 486],
-  tauro: [649, 617],
-  geminis: [679, 758],
-  cancer: [665, 773],
-  leo: [630, 530],
-  virgo: [622, 484],
-  libra: [663, 681],
-  escorpio: [653, 635],
-  sagitario: [654, 641],
-  capricornio: [646, 601],
-  acuario: [654, 641],
-  piscis: [622, 491],
+  aries: [597, 636],
+  tauro: [623, 751],
+  geminis: [652, 873],
+  cancer: [639, 881],
+  leo: [605, 674],
+  virgo: [596, 633],
+  libra: [636, 806],
+  escorpio: [627, 765],
+  sagitario: [628, 770],
+  capricornio: [620, 736],
+  acuario: [628, 771],
+  piscis: [598, 640],
 };
 
 export const SIGN_IMAGES = Object.fromEntries(
@@ -51,15 +51,15 @@ export const SIGN_IMAGES = Object.fromEntries(
 
 // Los siete planetas clásicos son de Beham; Neptuno y Plutón, de Caraglio (otra mano, otra época).
 const MEDIDAS_PLANETAS = {
-  sol: [475, 701],
-  luna: [469, 699],
-  mercurio: [478, 702],
-  venus: [471, 700],
-  marte: [474, 701],
-  jupiter: [471, 700],
-  saturno: [469, 699],
-  neptuno: [359, 657],
-  pluton: [369, 661],
+  sol: [456, 772],
+  luna: [450, 769],
+  mercurio: [459, 774],
+  venus: [452, 770],
+  marte: [453, 770],
+  jupiter: [452, 770],
+  saturno: [450, 769],
+  neptuno: [344, 705],
+  pluton: [354, 712],
 } as const satisfies Partial<Record<BodyId, [number, number]>>;
 
 export type PlanetaConFigura = keyof typeof MEDIDAS_PLANETAS;
@@ -81,8 +81,8 @@ export const PLANET_IMAGES = Object.fromEntries(
 ) as Record<PlanetaConFigura, Figura>;
 
 const MEDIDAS_PUNTOS = {
-  quiron: [675, 742],
-  nodo_norte: [618, 756],
+  quiron: [648, 857],
+  nodo_norte: [593, 854],
 } as const satisfies Partial<Record<BodyId, [number, number]>>;
 
 export type PuntoConFigura = keyof typeof MEDIDAS_PUNTOS;

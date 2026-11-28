@@ -5,7 +5,7 @@ import { BODY_NAMES, BODY_IDS, SIGNS, SIGN_IDS } from "./zodiac";
 import { HOUSE_KEYS } from "./prose";
 import { CASA_IMAGES, CREDITO_DIOSES, CREDITO_NUMERALES, CREDITO_PLANETAS, CREDITO_PUNTOS, CREDITO_SIGNOS, PLANET_IMAGES, POINT_IMAGES, SIGN_IMAGES, figuraDeCasa, figuraDeCuerpo, figuraDePlaneta } from "./imagenes";
 
-// La imagen es la lámina entera dentro de una orla (T-114): ~140 a 240 kB medidos a 520 px de encuadre y calidad 68.
+// La imagen es la lámina entera dentro de una orla (T-114): ~140 a 250 kB medidos a 500 px de encuadre y calidad 66.
 // Con 250 kB queda margen para rehacerlas con el papel original sin cambiar el tope; la silueta anterior pesaba <120 kB.
 const TOPE_KB = 250;
 const ORLA = " dentro de una orla de Ambrosius Holbein, 1517";
@@ -86,8 +86,8 @@ describe("T-111 · figuras de los planetas clásicos", () => {
 
   it("las 23 imágenes llevan el mismo grosor de orla relativo (proporción constante): el alto y el ancho enmarcados son de la misma familia", () => {
     for (const f of [...Object.values(SIGN_IMAGES), ...Object.values(POINT_IMAGES), ...Object.values(PLANET_IMAGES)]) {
-      expect(Math.max(f.width, f.height)).toBeGreaterThan(600 * 0.55);
-      expect(Math.max(f.width, f.height)).toBeLessThan(800);
+      expect(Math.max(f.width, f.height)).toBeGreaterThan(600);
+      expect(Math.max(f.width, f.height)).toBeLessThan(900);
     }
   });
 

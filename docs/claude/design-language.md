@@ -66,12 +66,13 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   (Beham and Caraglio) or a **hand-picked rectangle that contains the whole figure with air** (Hevelius, `scripts/astro-figuras/encuadres-<serie>.json`,
   checked with `previsualizar.mjs`, which draws the rectangle over the plate and dims what is left out), inside a **Renaissance woodcut border**:
   Ambrosius Holbein's title border with Lucretia and Tarquinius (Froben, 1517), a real print, never a vector. `enmarcar.mjs` builds it from the
-  plate in parts: corners and a mirrored middle strip at the top, vertical strips at the sides, and at the bottom the figure frieze kept whole
-  (it is a scene, so mirroring or slicing it breaks the figures) and repeated unmirrored in complete panels stretched to the width. The border
+  plate in parts: corners and a mirrored middle strip at the top, vertical strips at the sides, and at the bottom the figure frieze **once, uniformly
+  scaled to the exact outer width of the border** like on the original title page (it is a scene: mirroring, slicing, repeating or squeezing it breaks it; its
+  height follows from the proportion, so it is taller on wide plates; `--friso=recortado`, which trims the sky to 22 %, beheads the figures and was rejected). The border
   thickness is a constant fraction of the shorter side, so all 23 images look alike. Paper colour is a parameter: `--papel=f7f5f0` (default,
   ink on transparent, so the paper is exactly the site background) or `--papel=original` (yellowed paper, opaque). On the Hevelius plates
   the ecliptic band is smoothed away (it cuts every figure in two) but nothing else is erased. Size: 520 px frame side, WebP quality 68,
-  140 to 240 kB each (cap 250 kB in the tests). The polygons of T-109..T-113 were deleted (they live in git history).
+  160 to 247 kB each at 500 px, quality 66 (cap 250 kB in the tests). The polygons of T-109..T-113 were deleted (they live in git history).
   The rest of this bullet describes the earlier silhouette work and the series; where it says «cut out» it is superseded.
 - **The figures of the signs and of the seven classical planets** (T-109, T-111) are the fourth raster source, two series of
   engravings, both public domain (credits and Commons pages in `public/astro/signos/CREDITS.md` and
