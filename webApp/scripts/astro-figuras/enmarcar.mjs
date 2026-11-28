@@ -77,7 +77,7 @@ async function enmarcar(art) {
   const [ox0, oy0, ox1, oy1] = [px(orla.ext[0], W), px(orla.ext[1], H), px(orla.ext[2], W), px(orla.ext[3], H)];
   const [ix0, iy0, ix1, iy1] = [px(orla.int[0], W), px(orla.int[1], H), px(orla.int[2], W), px(orla.int[3], H)];
   const s = (orla.grosor * Math.min(art.w, art.h)) / (ix0 - ox0); // mismo grosor relativo al lado menor en todas las figuras
-  const L = Math.round((ix0 - ox0) * s), R = Math.round((ox1 - ix1) * s), T = Math.round((iy0 - oy0) * s), B = Math.round((oy1 - iy1) * s);
+  const L = Math.round((ix0 - ox0) * s), R = Math.round((ox1 - ix1) * s), T = Math.round((iy0 - oy0) * s);
   const pieza = (x0, y0, x1, y1, w, h) => sharp(flags.orla).extract({ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }).resize(w, h, { fit: "fill" }).removeAlpha().toBuffer();
   const tramo = async (x0, y0, x1, y1, horizontal, objetivo, gx, gy) => {
     const baseW = horizontal ? Math.round((x1 - x0) * s) : gx, baseH = horizontal ? gy : Math.round((y1 - y0) * s);
