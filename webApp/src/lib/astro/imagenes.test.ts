@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BODY_NAMES, BODY_IDS, SIGNS, SIGN_IDS } from "./zodiac";
-import { CREDITO_PLANETAS, CREDITO_PUNTOS, CREDITO_SIGNOS, PLANET_IMAGES, POINT_IMAGES, SIGN_IMAGES, figuraDeCuerpo, figuraDePlaneta } from "./imagenes";
+import { HOUSE_KEYS } from "./prose";
+import { CASA_IMAGES, CREDITO_DIOSES, CREDITO_NUMERALES, CREDITO_PLANETAS, CREDITO_PUNTOS, CREDITO_SIGNOS, PLANET_IMAGES, POINT_IMAGES, SIGN_IMAGES, figuraDeCasa, figuraDeCuerpo, figuraDePlaneta } from "./imagenes";
 
 const publico = (src: string) => join(process.cwd(), "public", src);
 
@@ -46,11 +47,12 @@ describe("T-109 · figuras de los signos", () => {
 });
 
 const CLASICOS = ["sol", "luna", "mercurio", "venus", "marte", "jupiter", "saturno"] as const;
+const DIOSES = ["neptuno", "pluton"] as const;
 
 describe("T-111 · figuras de los planetas clásicos", () => {
-  it("hay figura para los siete planetas clásicos y para ningún otro cuerpo", () => {
-    expect(Object.keys(PLANET_IMAGES).sort()).toEqual([...CLASICOS].sort());
-    for (const id of BODY_IDS) expect(figuraDePlaneta(id) !== undefined).toBe((CLASICOS as readonly string[]).includes(id));
+  it("hay figura para los siete planetas clásicos (Beham) y para Neptuno y Plutón (Caraglio), y para ningún otro cuerpo", () => {
+    expect(Object.keys(PLANET_IMAGES).sort()).toEqual([...CLASICOS, ...DIOSES].sort());
+    for (const id of BODY_IDS) expect(figuraDePlaneta(id) !== undefined).toBe(([...CLASICOS, ...DIOSES] as readonly string[]).includes(id));
   });
 
   it.each(CLASICOS)("%s: el archivo existe, es WebP con alfa y sus medidas son las declaradas", (id) => {
@@ -72,7 +74,7 @@ describe("T-111 · figuras de los planetas clásicos", () => {
   });
 
   it("las figuras altas se marcan; las de los signos no cambian de tamaño", () => {
-    for (const id of CLASICOS) expect(PLANET_IMAGES[id].alta).toBe(true);
+    for (const id of [...CLASICOS, ...DIOSES]) expect(PLANET_IMAGES[id].alta).toBe(true);
     for (const id of SIGN_IDS) expect(SIGN_IMAGES[id].alta).toBe(false);
   });
 
@@ -88,7 +90,7 @@ describe("T-112 · figuras de Quirón y del Nodo Norte", () => {
   it("hay figura para esos dos puntos y para ningún otro; los planetas siguen en su catálogo", () => {
     expect(Object.keys(POINT_IMAGES).sort()).toEqual([...PUNTOS].sort());
     for (const id of BODY_IDS) {
-      const esperado = (CLASICOS as readonly string[]).includes(id) || (PUNTOS as readonly string[]).includes(id);
+      const esperado = ([...CLASICOS, ...DIOSES, ...PUNTOS] as readonly string[]).includes(id);
       expect(figuraDeCuerpo(id) !== undefined, id).toBe(esperado);
     }
     expect(figuraDePlaneta("quiron")).toBeUndefined();
@@ -114,5 +116,65 @@ describe("T-112 · figuras de Quirón y del Nodo Norte", () => {
   it("el crédito es el del atlas de Hevelius, con comillas dobles", () => {
     expect(CREDITO_PUNTOS).toBe(CREDITO_SIGNOS);
     expect(CREDITO_PUNTOS).not.toBe(CREDITO_PLANETAS);
+  });
+});
+
+describe("T-113 · Neptuno y Plutón de Caraglio", () => {
+  it.each(DIOSES)("%s: el archivo existe, es WebP con alfa, pesa poco y sus medidas son las declaradas", (id) => {
+    const img = PLANET_IMAGES[id];
+    expect(img.src).toBe(`/astro/planetas/${id}.webp`);
+    expect(existsSync(publico(img.src))).toBe(true);
+    expect(medidas(publico(img.src))).toEqual({ width: img.width, height: img.height });
+    expect(readFileSync(publico(img.src)).length / 1024).toBeLessThan(120);
+  });
+
+  it.each(DIOSES)("%s: el alt nombra al dios, al grabador y el año; el crédito es el de Caraglio", (id) => {
+    const { alt, credito } = PLANET_IMAGES[id];
+    expect(alt).toBe(`Figura de ${BODY_NAMES[id]}: grabado de Jacopo Caraglio según Rosso Fiorentino, 1526`);
+    expect(credito).toBe(CREDITO_DIOSES);
+  });
+
+  it("el crédito de Caraglio nombra autor, obra, año, museo y licencia, con comillas dobles", () => {
+    expect(CREDITO_DIOSES).toBe("Jacopo Caraglio según Rosso Fiorentino, “Dioses y diosas en nichos” (1526), Metropolitan Museum, dominio público (CC0)");
+    expect(CREDITO_DIOSES).not.toMatch(/[«»]/);
+  });
+
+  it("cada serie lleva su crédito en cada figura", () => {
+    for (const id of CLASICOS) expect(PLANET_IMAGES[id].credito).toBe(CREDITO_PLANETAS);
+    for (const id of SIGN_IDS) expect(SIGN_IMAGES[id].credito).toBe(CREDITO_SIGNOS);
+    for (const id of PUNTOS) expect(POINT_IMAGES[id].credito).toBe(CREDITO_PUNTOS);
+  });
+});
+
+const ROMANOS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+
+describe("T-113 · numerales de las 12 casas", () => {
+  it("hay un numeral por casa, ni más ni menos", () => {
+    expect(Object.keys(CASA_IMAGES).sort()).toEqual([...HOUSE_KEYS].sort());
+    expect(figuraDeCasa("7")).toBe(CASA_IMAGES["7"]);
+  });
+
+  it.each(HOUSE_KEYS)("casa %s: archivo WebP con alfa, medidas declaradas, poco peso y marcado como numeral", (n) => {
+    const img = CASA_IMAGES[n];
+    expect(img.src).toBe(`/astro/casas/${n}.webp`);
+    expect(existsSync(publico(img.src))).toBe(true);
+    expect(medidas(publico(img.src))).toEqual({ width: img.width, height: img.height });
+    expect(readFileSync(publico(img.src)).length / 1024).toBeLessThan(30);
+    expect(img.numeral).toBe(true);
+    expect(img.credito).toBe(CREDITO_NUMERALES);
+  });
+
+  it("los doce comparten la altura de capital: misma altura en píxeles", () => {
+    for (const n of HOUSE_KEYS) expect(CASA_IMAGES[n].height).toBe(CASA_IMAGES["1"].height);
+  });
+
+  it.each(HOUSE_KEYS)("casa %s: el alt dice el numeral romano y de dónde salen las letras", (n) => {
+    const { alt } = CASA_IMAGES[n];
+    expect(alt).toBe(`Numeral romano ${ROMANOS[Number(n) - 1]} de la casa ${n}, compuesto con letras de “De divina proportione”, de Luca Pacioli (1509)`);
+  });
+
+  it("el crédito del alfabeto nombra autor, obra, año, museo y dominio público, con comillas dobles", () => {
+    expect(CREDITO_NUMERALES).toBe("Letras de Luca Pacioli, “De divina proportione” (1509), Metropolitan Museum, dominio público");
+    expect(CREDITO_NUMERALES).not.toMatch(/[«»]/);
   });
 });

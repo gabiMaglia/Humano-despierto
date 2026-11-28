@@ -4,6 +4,7 @@
 > the code, change this file — a wrong guide is worse than none, because it is trusted.
 
 ## History
+On 2026-11-28 T-113 (trial, not merged until the owner approves): Neptune and Pluto show Caraglio's engravings cut out of their niche, and the 12 house sheets show a Roman numeral composed with Pacioli's letters; `Figura` now carries its own credit and `numeral` flag.
 On 2026-11-28 T-112: the sheets of Chiron and the North Node show Hevelius' Centaur and Dragon (1690, public domain); `imagenes.ts` gains `POINT_IMAGES` and `figuraDeCuerpo`, the scripts a third series (`puntos`).
 On 2026-11-28 T-111: the seven classical planets show Beham's 1539 engraving (CC0) on their sheet and in their planet-in-house pages; the figure component, the catalogue and the scripts now serve both series (`FiguraAstro`, `imagenes.ts`, `scripts/astro-figuras/`).
 On 2026-11-28 T-109: the 12 sign sheets and the planet-in-sign pages show the sign's Hevelius engraving (1690, public domain) as ink on transparent; planets and houses have no figure yet.

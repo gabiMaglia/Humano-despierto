@@ -1,14 +1,14 @@
 // Convierte las láminas de Hevelius en tinta sobre transparente (WebP con alfa).
-// Uso: node scripts/astro-figuras/procesar.mjs <signos|planetas|puntos> <dirLaminas> <dirSalida> [id...]
+// Uso: node scripts/astro-figuras/procesar.mjs <signos|planetas|puntos|dioses|numerales> <dirLaminas> <dirSalida> [id...]
 // Los polígonos (poligonos-<serie>.json) están en píxeles de una vista de `ventana` (fracciones de la lámina)
-// reescalada a 1200 px de ancho; `huecos` son rectángulos [x0,y0,x1,y1] en la misma vista (rótulos).
+// reescalada a 1200 px de ancho; `huecos` son rectángulos [x0,y0,x1,y1] o polígonos [[x,y],...] en la misma vista (rótulos, huecos entre brazo y cuerpo).
 import sharp from "sharp";
 import { readFileSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const [serie, dirIn, dirOut, ...solo] = process.argv.slice(2);
-if (!["signos", "planetas", "puntos"].includes(serie) || !dirIn || !dirOut) throw new Error("uso: procesar.mjs <signos|planetas|puntos> <dirLaminas> <dirSalida> [id...]");
+if (!["signos", "planetas", "puntos", "dioses", "numerales"].includes(serie) || !dirIn || !dirOut) throw new Error("uso: procesar.mjs <signos|planetas|puntos|dioses|numerales> <dirLaminas> <dirSalida> [id...]");
 mkdirSync(dirOut, { recursive: true });
 const here = dirname(fileURLToPath(import.meta.url));
 const cfg = JSON.parse(readFileSync(join(here, `poligonos-${serie}.json`), "utf8"));
@@ -125,7 +125,10 @@ for (const [signo, c] of Object.entries(cfg)) {
 
   // Máscara por polígono, con el borde suavizado; `radial` funde una pieza en círculo (el sol de Beham, que en la lámina llega hasta el marco); `mover` desplaza una pieza (solo Piscis: los dos peces
   // quedan juntos en vez de a media lámina de distancia).
-  const huecos = (c.huecos ?? []).map(([x0, y0, x1, y1]) => `<rect x="${ox + x0 * k}" y="${oy + y0 * k}" width="${(x1 - x0) * k}" height="${(y1 - y0) * k}" fill="black"/>`).join("");
+  const hueco = (h) => Array.isArray(h[0])
+    ? `<polygon points="${h.map(([x, y]) => `${ox + x * k},${oy + y * k}`).join(" ")}" fill="black"/>`
+    : `<rect x="${ox + h[0] * k}" y="${oy + h[1] * k}" width="${(h[2] - h[0]) * k}" height="${(h[3] - h[1]) * k}" fill="black"/>`;
+  const huecos = (c.huecos ?? []).map(hueco).join("");
   const piezas = c.poligonos ?? [c.poligono];
   const base = Uint8Array.from(alpha);
   alpha.fill(0);
