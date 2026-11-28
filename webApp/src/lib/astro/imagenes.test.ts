@@ -41,6 +41,6 @@ describe("T-109 · figuras de los signos", () => {
   });
 
   it("el crédito nombra autor, obra, año y dominio público", () => {
-    expect(CREDITO_FIGURAS).toBe("Johannes Hevelius, «Firmamentum Sobiescianum» (1690), dominio público");
+    expect(CREDITO_FIGURAS).toBe("Johannes Hevelius, “Firmamentum Sobiescianum” (1690), dominio público");
   });
 });

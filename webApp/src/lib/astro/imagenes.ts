@@ -7,7 +7,7 @@ export interface FiguraSigno {
   alt: string;
 }
 
-export const CREDITO_FIGURAS = "Johannes Hevelius, «Firmamentum Sobiescianum» (1690), dominio público";
+export const CREDITO_FIGURAS = "Johannes Hevelius, “Firmamentum Sobiescianum” (1690), dominio público";
 
 // Medidas del WebP ya recortado (scripts/astro-signos): fijas para que la página no se mueva al cargar.
 const MEDIDAS: Record<SignId, [number, number]> = {
