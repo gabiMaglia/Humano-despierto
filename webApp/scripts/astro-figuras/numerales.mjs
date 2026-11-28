@@ -1,5 +1,5 @@
 // Compone los numerales romanos I a XII con las letras I, V y X de Luca Pacioli, «De divina proportione» (1509).
-// Uso: node scripts/astro-figuras/numerales.mjs <dirLetras> <dirSalida>
+// Uso: node scripts/astro-figuras/numerales.mjs <dirLetras> <dirSalida> [gris]
 // Cada letra viene con sus líneas de construcción (cuadrado, círculos, diagonales) y con el texto de la página:
 // se queda solo con lo grueso (apertura morfológica por desenfoque y umbral) y con la textura del impreso (alfa
 // por luminancia). Las tres letras se llevan a la misma altura de capital y se alinean en la línea de base.
@@ -7,12 +7,16 @@ import sharp from "sharp";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-const [dirIn, dirOut] = process.argv.slice(2);
+const [dirIn, dirOut, grisArg] = process.argv.slice(2);
 if (!dirIn || !dirOut) throw new Error("uso: numerales.mjs <dirLetras> <dirSalida>");
 mkdirSync(dirOut, { recursive: true });
 
 const ALTO = 300; // altura de capital de salida, en px
-const TINTA = [28, 24, 18];
+// Gris de la tinta: la xilografía maciza es negra y pesa mucho más que los grabados de línea. 140 es el gris más claro
+// que sigue dando 3:1 contra #F7F5F0 (el medido con Leo y Escorpio, ~155, daba 2,5:1); el promedio percibido de «VII»
+// a tamaño de ficha queda en 187, dentro del rango de los signos (186 a 209).
+const GRIS = Number(grisArg ?? 140);
+const TINTA = [GRIS + 2, GRIS, GRIS - 6];
 // Fracción de la lámina que ocupa el cuadro de la letra; debajo está el texto explicativo.
 const CORTE = { I: 0.8, V: 0.72, X: 0.76 };
 
