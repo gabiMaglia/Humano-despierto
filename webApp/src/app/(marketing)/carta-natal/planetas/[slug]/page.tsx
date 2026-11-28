@@ -5,7 +5,7 @@ import FiguraAstro from "@/components/carta-natal/FiguraAstro";
 import ListaPosiciones from "@/components/carta-natal/ListaPosiciones";
 import { astroIcon } from "@/components/atoms/Icon";
 import { bodyDescription, fichaTitle, pageOpenGraph } from "@/lib/seo/meta";
-import { CREDITO_PLANETAS, figuraDePlaneta } from "@/lib/astro/imagenes";
+import { CREDITO_PLANETAS, CREDITO_PUNTOS, POINT_IMAGES, figuraDeCuerpo } from "@/lib/astro/imagenes";
 import { posicionesDe } from "@/lib/astro/posicion-rutas";
 import { isPlanetId } from "@/lib/astro/posiciones";
 import { TEMPLATES } from "@/lib/astro/prose";
@@ -42,12 +42,13 @@ export default async function PlanetaPage({ params }: { params: Promise<{ slug: 
   const rige = SIGN_IDS.filter((s) => SIGNS[s].regente === id).map((s) => SIGNS[s].nombre);
   const datos: [string, string][] = [["Tipo", TIPO[id] ?? (id === "sol" || id === "luna" ? "Luminaria" : "Planeta")]];
   if (rige.length > 0) datos.push(["Rige (tradicional)", rige.join(" y ")]);
-  const figura = figuraDePlaneta(id);
+  const figura = figuraDeCuerpo(id);
+  const credito = figura && Object.values(POINT_IMAGES).includes(figura) ? CREDITO_PUNTOS : CREDITO_PLANETAS;
   return (
     <FichaLayout
       kicker="Planetas y puntos"
       icon={astroIcon(id)}
-      figura={figura && <FiguraAstro figura={figura} tamano="ficha" credito={CREDITO_PLANETAS} />}
+      figura={figura && <FiguraAstro figura={figura} tamano="ficha" credito={credito} />}
       entry={TEMPLATES.cuerpos[id]}
       datos={datos}
       path={`/carta-natal/planetas/${slug}`}

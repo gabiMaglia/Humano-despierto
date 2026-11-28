@@ -1,5 +1,5 @@
 // Convierte las láminas de Hevelius en tinta sobre transparente (WebP con alfa).
-// Uso: node scripts/astro-figuras/procesar.mjs <signos|planetas> <dirLaminas> <dirSalida> [id...]
+// Uso: node scripts/astro-figuras/procesar.mjs <signos|planetas|puntos> <dirLaminas> <dirSalida> [id...]
 // Los polígonos (poligonos-<serie>.json) están en píxeles de una vista de `ventana` (fracciones de la lámina)
 // reescalada a 1200 px de ancho; `huecos` son rectángulos [x0,y0,x1,y1] en la misma vista (rótulos).
 import sharp from "sharp";
@@ -8,7 +8,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const [serie, dirIn, dirOut, ...solo] = process.argv.slice(2);
-if (!["signos", "planetas"].includes(serie) || !dirIn || !dirOut) throw new Error("uso: procesar.mjs <signos|planetas> <dirLaminas> <dirSalida> [id...]");
+if (!["signos", "planetas", "puntos"].includes(serie) || !dirIn || !dirOut) throw new Error("uso: procesar.mjs <signos|planetas|puntos> <dirLaminas> <dirSalida> [id...]");
 mkdirSync(dirOut, { recursive: true });
 const here = dirname(fileURLToPath(import.meta.url));
 const cfg = JSON.parse(readFileSync(join(here, `poligonos-${serie}.json`), "utf8"));
@@ -155,6 +155,13 @@ for (const [signo, c] of Object.entries(cfg)) {
     const [f0, f1] = c.desvaneceArriba.map((v) => oy + v * k);
     for (let y = 0; y < ch; y++) {
       const t = Math.min(1, Math.max(0, (y - f0) / (f1 - f0)));
+      for (let x = 0; x < cw; x++) alpha[y * cw + x] = Math.round(alpha[y * cw + x] * t * t * (3 - 2 * t));
+    }
+  }
+  if (c.desvaneceAbajo) {
+    const [f0, f1] = c.desvaneceAbajo.map((v) => oy + v * k);
+    for (let y = 0; y < ch; y++) {
+      const t = Math.min(1, Math.max(0, (f1 - y) / (f1 - f0)));
       for (let x = 0; x < cw; x++) alpha[y * cw + x] = Math.round(alpha[y * cw + x] * t * t * (3 - 2 * t));
     }
   }
