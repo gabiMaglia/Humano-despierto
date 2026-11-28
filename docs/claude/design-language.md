@@ -61,6 +61,18 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   show `brandImageForDiscipline`. `placeholder-photos.ts` keeps only the two Unsplash photos of the
   auth screens. Line illustration in the landing uses `atoms/SkyIllustration` (moon and stars);
   `LeafIllustration` stays for the panel, auth and empty states.
+- **T-114 supersedes silhouette cutting (2026-11-28).** The 23 figures of the signs, planets and points (not the house numerals) are no longer
+  cut out along a polygon: every cut amputated something (a sickle, an arm, a hoof) and the owner saw it. Each image is now the **whole plate**
+  (Beham and Caraglio) or a **hand-picked rectangle that contains the whole figure with air** (Hevelius, `scripts/astro-figuras/encuadres-<serie>.json`,
+  checked with `previsualizar.mjs`, which draws the rectangle over the plate and dims what is left out), inside a **Renaissance woodcut border**:
+  Ambrosius Holbein's title border with Lucretia and Tarquinius (Froben, 1517), a real print, never a vector. `enmarcar.mjs` builds it from the
+  plate in parts: corners and a mirrored middle strip at the top, vertical strips at the sides, and at the bottom the figure frieze kept whole
+  (it is a scene, so mirroring or slicing it breaks the figures) and repeated unmirrored in complete panels stretched to the width. The border
+  thickness is a constant fraction of the shorter side, so all 23 images look alike. Paper colour is a parameter: `--papel=f7f5f0` (default,
+  ink on transparent, so the paper is exactly the site background) or `--papel=original` (yellowed paper, opaque). On the Hevelius plates
+  the ecliptic band is smoothed away (it cuts every figure in two) but nothing else is erased. Size: 520 px frame side, WebP quality 68,
+  140 to 240 kB each (cap 250 kB in the tests). The polygons of T-109..T-113 were deleted (they live in git history).
+  The rest of this bullet describes the earlier silhouette work and the series; where it says «cut out» it is superseded.
 - **The figures of the signs and of the seven classical planets** (T-109, T-111) are the fourth raster source, two series of
   engravings, both public domain (credits and Commons pages in `public/astro/signos/CREDITS.md` and
   `public/astro/planetas/CREDITS.md`): the 12 signs from Hevelius' «Firmamentum Sobiescianum» (1690) in
@@ -89,10 +101,9 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   figures (all the planets) get a taller cap than the wide ones so that both series weigh alike. The sign and planet
   sheets show it large with the credit line (`CREDITO_SIGNOS`, `CREDITO_PLANETAS`); a planet-in-sign page shows the sign's
   figure and a planet-in-house page the planet's, small and without credit. Quotation marks in credits are “ ”, never « ».
-  To redo them: `node scripts/astro-figuras/descargar.mjs <signos|planetas|puntos|dioses|numerales> <dir>` then
-  `node scripts/astro-figuras/procesar.mjs <signos|planetas|puntos|dioses> <dir> public/astro/<carpeta>` (the numerals: `node scripts/astro-figuras/numerales.mjs <dirLetras> public/astro/casas [gris]`); the polygons, label holes,
-  thin-line cuts and per-plate tuning are in `scripts/astro-figuras/poligonos-<serie>.json` (coordinates of a view of each
-  plate; for the signs the ecliptic band and rulings are removed, for the planets there is none). Look at every result on `#F7F5F0` and on `#0E1430` before accepting it.
+  To redo them: `node scripts/astro-figuras/descargar.mjs <signos|planetas|puntos|dioses|marcos> <dir>` (plates and the border), then
+  `node scripts/astro-figuras/enmarcar.mjs <signos|planetas|puntos|dioses> <dirLaminas> public/astro/<carpeta> --orla=<orla.jpg>`; the numerals:
+  `node scripts/astro-figuras/numerales.mjs <dirLetras> public/astro/casas [gris]`. Look at every result on `#F7F5F0` and on `#0E1430` before accepting it.
 - **Raster is allowed for photography, always through `next/image`**, with reserved size. A photo that
   carries content gets a real `alt`; a decorative one next to text that already names the thing (the
   photo of a course card, whose title is the link) gets `alt=""`. The only remote host in `images.remotePatterns` is `images.unsplash.com`, and only the closed,

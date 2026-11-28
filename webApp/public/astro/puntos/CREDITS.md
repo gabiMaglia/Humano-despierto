@@ -11,4 +11,15 @@ Cada WebP es un recorte de la plancha, convertido a tinta sobre transparente. En
 | `quiron.webp` | Quirón | Centaurus et Crux - Prodromus astronomiae 1690 (5590647).jpg |
 | `nodo_norte.webp` | Nodo Norte | Draco Hevelius - Prodromus astronomiae 1690 (5590223).jpg |
 
-Cómo rehacerlas: `webApp/scripts/astro-figuras/` (`descargar.mjs puntos`, `procesar.mjs puntos`, `poligonos-puntos.json`, `fuentes-puntos.json`).
+Cómo rehacerlas: `webApp/scripts/astro-figuras/` (`descargar.mjs puntos`, `enmarcar.mjs`, `encuadres-puntos.json`, `fuentes-puntos.json`).
+
+Nota (T-114): lo dicho arriba sobre recortar la silueta, quitar papel, marco o vecinos describe el trabajo anterior y ya no aplica; hoy cada imagen es la lámina entera enmarcada (ver «Orla»). Neptuno y Plutón incluyen su nicho y su inscripción; Beham, su filete y su rótulo.
+
+## Orla (T-114)
+
+Todas las imágenes de esta carpeta son la lámina entera (o un encuadre rectangular que contiene la figura entera) dentro de la orla xilográfica de Ambrosius Holbein, portada con Lucrecia y Tarquinio impresa por Johann Froben, 1517 (British Museum 1895,0122.1117), archivo de Wikimedia Commons `Print, title-page (BM 1895,0122.1117).jpg`.
+
+Lo que dice Commons, textual (API, 2026-11-28): licencia «Public domain»; autor «Print made by: Ambrosius Holbein, Printed by: Johann Froben»; fecha 1517; campo Permission: «© The Trustees of the British Museum, released as CC BY-NC-SA 4.0»; Copyrighted: False. Es decir, Commons la marca dominio público por ser reproducción fiel de una obra del siglo XVI, pero el propio museo publica la imagen con una licencia no comercial. Los términos del museo no se verificaron y no se encontró la misma orla con CC0 en el Met (0 resultados para «Ambrosius Holbein») ni en Cleveland (0); Rijksmuseum, Art Institute of Chicago y National Gallery of Art no se pudieron consultar. Decisión pendiente del dueño.
+
+Cómo se arma: `webApp/scripts/astro-figuras/enmarcar.mjs` (esquinas y tramos que se repiten; el friso de personajes se repite entero, sin espejar). El color del papel es un parámetro (`--papel=f7f5f0` por defecto, o `original`).
+
