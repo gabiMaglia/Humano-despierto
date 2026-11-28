@@ -3,10 +3,11 @@ import Icon, { astroIcon } from "@/components/atoms/Icon";
 import { ButtonLink } from "@/components/atoms/Button";
 import { posicionPath, tituloPosicion, vecinosDe, type PosicionRef } from "@/lib/astro/posicion-rutas";
 import { AVISO_MARCO, TEMPLATES } from "@/lib/astro/prose";
+import { figuraDePlaneta, SIGN_IMAGES } from "@/lib/astro/imagenes";
 import { BODY_NAMES, SIGNS, bodySlug } from "@/lib/astro/zodiac";
 import { getSiteUrl } from "@/lib/server/site-url";
 import AstroEthicsNote from "./AstroEthicsNote";
-import SignoFigura from "./SignoFigura";
+import FiguraAstro from "./FiguraAstro";
 
 const linkCls = "inline-flex min-h-10 items-center text-miel-800 hover:underline";
 
@@ -15,6 +16,8 @@ export default function PosicionLayout({ posicion }: { posicion: PosicionRef }) 
   const titulo = tituloPosicion(planeta, tipo, clave);
   const path = posicionPath(planeta, tipo, clave);
   const { prev, next } = vecinosDe(posicion);
+  // En un signo manda la figura del signo; en una casa, la del planeta si la tiene.
+  const figura = tipo === "signo" ? SIGN_IMAGES[clave] : figuraDePlaneta(planeta);
   const fichaPunto = tipo === "signo"
     ? { href: `/carta-natal/signos/${clave}`, nombre: SIGNS[clave].nombre, frase: TEMPLATES.signos[clave].frase }
     : { href: `/carta-natal/casas/${clave}`, nombre: `la casa ${clave}`, frase: TEMPLATES.casas[clave].frase };
@@ -56,7 +59,7 @@ export default function PosicionLayout({ posicion }: { posicion: PosicionRef }) 
               ))}
             </ul>
           </div>
-          {tipo === "signo" && <SignoFigura signo={clave} tamano="posicion" className="mt-6 md:mt-0" />}
+          {figura && <FiguraAstro figura={figura} tamano="posicion" className="mt-6 md:mt-0" />}
         </header>
         <article className="space-y-6 text-lg">
           <p className="max-w-[65ch]">{entrada.texto}</p>

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SIGNS, SIGN_IDS } from "./zodiac";
-import { CREDITO_FIGURAS, SIGN_IMAGES } from "./imagenes";
+import { BODY_NAMES, BODY_IDS, SIGNS, SIGN_IDS } from "./zodiac";
+import { CREDITO_PLANETAS, CREDITO_SIGNOS, PLANET_IMAGES, SIGN_IMAGES, figuraDePlaneta } from "./imagenes";
 
 const publico = (src: string) => join(process.cwd(), "public", src);
 
@@ -41,6 +41,43 @@ describe("T-109 · figuras de los signos", () => {
   });
 
   it("el crédito nombra autor, obra, año y dominio público", () => {
-    expect(CREDITO_FIGURAS).toBe("Johannes Hevelius, “Firmamentum Sobiescianum” (1690), dominio público");
+    expect(CREDITO_SIGNOS).toBe("Johannes Hevelius, “Firmamentum Sobiescianum” (1690), dominio público");
+  });
+});
+
+const CLASICOS = ["sol", "luna", "mercurio", "venus", "marte", "jupiter", "saturno"] as const;
+
+describe("T-111 · figuras de los planetas clásicos", () => {
+  it("hay figura para los siete planetas clásicos y para ningún otro cuerpo", () => {
+    expect(Object.keys(PLANET_IMAGES).sort()).toEqual([...CLASICOS].sort());
+    for (const id of BODY_IDS) expect(figuraDePlaneta(id) !== undefined).toBe((CLASICOS as readonly string[]).includes(id));
+  });
+
+  it.each(CLASICOS)("%s: el archivo existe, es WebP con alfa y sus medidas son las declaradas", (id) => {
+    const img = PLANET_IMAGES[id];
+    expect(img.src).toBe(`/astro/planetas/${id}.webp`);
+    expect(existsSync(publico(img.src))).toBe(true);
+    expect(medidas(publico(img.src))).toEqual({ width: img.width, height: img.height });
+  });
+
+  it.each(CLASICOS)("%s: pesa lo razonable para una cabecera", (id) => {
+    expect(readFileSync(publico(PLANET_IMAGES[id].src)).length / 1024).toBeLessThan(120);
+  });
+
+  it.each(CLASICOS)("%s: el texto alternativo dice qué es, de quién y de qué año", (id) => {
+    const { alt } = PLANET_IMAGES[id];
+    expect(alt).toContain(BODY_NAMES[id]);
+    expect(alt).toContain("Beham");
+    expect(alt).toContain("1539");
+  });
+
+  it("las figuras altas se marcan; las de los signos no cambian de tamaño", () => {
+    for (const id of CLASICOS) expect(PLANET_IMAGES[id].alta).toBe(true);
+    for (const id of SIGN_IDS) expect(SIGN_IMAGES[id].alta).toBe(false);
+  });
+
+  it("el crédito nombra autor, obra, año, museo y licencia, entre comillas dobles", () => {
+    expect(CREDITO_PLANETAS).toBe("Hans Sebald Beham, “Los siete planetas con los signos del zodíaco” (1539), Rijksmuseum, dominio público (CC0)");
+    expect(CREDITO_PLANETAS + CREDITO_SIGNOS).not.toMatch(/[«»]/);
   });
 });

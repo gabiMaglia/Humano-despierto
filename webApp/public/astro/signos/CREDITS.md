@@ -19,4 +19,4 @@ Cada WebP es un recorte de una lámina, convertido a tinta sobre transparente (s
 | `acuario.webp` | Aquarius - Prodromus astronomiae 1690 (5590543).jpg |
 | `piscis.webp` | Pisces - Prodromus astronomiae 1690 (5590556).jpg |
 
-Cómo rehacerlas: `webApp/scripts/astro-signos/` (`descargar.mjs`, `procesar.mjs`, `poligonos.json`, `fuentes.json`).
+Cómo rehacerlas: `webApp/scripts/astro-figuras/` (`descargar.mjs`, `procesar.mjs`, `poligonos-signos.json`, `fuentes-signos.json`).
