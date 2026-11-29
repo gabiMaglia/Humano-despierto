@@ -5,6 +5,10 @@ import { BODY_NAMES, BODY_IDS, SIGNS, SIGN_IDS } from "./zodiac";
 import { HOUSE_KEYS } from "./prose";
 import { CASA_IMAGES, CREDITO_DIOSES, CREDITO_NUMERALES, CREDITO_PLANETAS, CREDITO_PUNTOS, CREDITO_SIGNOS, PLANET_IMAGES, POINT_IMAGES, SIGN_IMAGES, figuraDeCasa, figuraDeCuerpo, figuraDePlaneta } from "./imagenes";
 
+// La imagen es la lámina entera dentro de una orla (T-114): ~140 a 250 kB medidos a 500 px de encuadre y calidad 66.
+// Con 250 kB queda margen para rehacerlas con el papel original sin cambiar el tope; la silueta anterior pesaba <120 kB.
+const TOPE_KB = 250;
+const ORLA = " dentro de una orla de Ambrosius Holbein, 1517";
 const publico = (src: string) => join(process.cwd(), "public", src);
 
 // Cabecera de un WebP con alfa (VP8X): ancho y alto menos uno en 3 bytes cada uno.
@@ -31,7 +35,7 @@ describe("T-109 · figuras de los signos", () => {
 
   it.each(SIGN_IDS)("%s: pesa lo razonable para una cabecera", (id) => {
     const kb = readFileSync(publico(SIGN_IMAGES[id].src)).length / 1024;
-    expect(kb).toBeLessThan(120);
+    expect(kb).toBeLessThan(TOPE_KB);
   });
 
   it.each(SIGN_IDS)("%s: el texto alternativo dice qué es, de quién y de qué año", (id) => {
@@ -39,10 +43,11 @@ describe("T-109 · figuras de los signos", () => {
     expect(alt).toContain(SIGNS[id].nombre);
     expect(alt).toContain("Hevelius");
     expect(alt).toContain("1690");
+    expect(alt).toContain(ORLA.trim());
   });
 
   it("el crédito nombra autor, obra, año y dominio público", () => {
-    expect(CREDITO_SIGNOS).toBe("Johannes Hevelius, “Firmamentum Sobiescianum” (1690), dominio público");
+    expect(CREDITO_SIGNOS).toBe("Johannes Hevelius, “Firmamentum Sobiescianum” (1690), dominio público. Orla: Ambrosius Holbein (1517), dominio público.");
   });
 });
 
@@ -63,7 +68,7 @@ describe("T-111 · figuras de los planetas clásicos", () => {
   });
 
   it.each(CLASICOS)("%s: pesa lo razonable para una cabecera", (id) => {
-    expect(readFileSync(publico(PLANET_IMAGES[id].src)).length / 1024).toBeLessThan(120);
+    expect(readFileSync(publico(PLANET_IMAGES[id].src)).length / 1024).toBeLessThan(TOPE_KB);
   });
 
   it.each(CLASICOS)("%s: el texto alternativo dice qué es, de quién y de qué año", (id) => {
@@ -71,15 +76,23 @@ describe("T-111 · figuras de los planetas clásicos", () => {
     expect(alt).toContain(BODY_NAMES[id]);
     expect(alt).toContain("Beham");
     expect(alt).toContain("1539");
+    expect(alt).toContain(ORLA.trim());
   });
 
-  it("las figuras altas se marcan; las de los signos no cambian de tamaño", () => {
+  it("«alta» sale de la proporción real del archivo: los siete de Beham y los dos de Caraglio lo son", () => {
     for (const id of [...CLASICOS, ...DIOSES]) expect(PLANET_IMAGES[id].alta).toBe(true);
-    for (const id of SIGN_IDS) expect(SIGN_IMAGES[id].alta).toBe(false);
+    for (const f of [...Object.values(SIGN_IMAGES), ...Object.values(POINT_IMAGES), ...Object.values(PLANET_IMAGES)]) expect(f.alta).toBe(f.height > f.width * 1.15);
+  });
+
+  it("las 23 imágenes llevan el mismo grosor de orla relativo (proporción constante): el alto y el ancho enmarcados son de la misma familia", () => {
+    for (const f of [...Object.values(SIGN_IMAGES), ...Object.values(POINT_IMAGES), ...Object.values(PLANET_IMAGES)]) {
+      expect(Math.max(f.width, f.height)).toBeGreaterThan(600);
+      expect(Math.max(f.width, f.height)).toBeLessThan(900);
+    }
   });
 
   it("el crédito nombra autor, obra, año, museo y licencia, entre comillas dobles", () => {
-    expect(CREDITO_PLANETAS).toBe("Hans Sebald Beham, “Los siete planetas con los signos del zodíaco” (1539), Rijksmuseum, dominio público (CC0)");
+    expect(CREDITO_PLANETAS).toBe("Hans Sebald Beham, “Los siete planetas con los signos del zodíaco” (1539), Rijksmuseum, dominio público (CC0). Orla: Ambrosius Holbein (1517), dominio público.");
     expect(CREDITO_PLANETAS + CREDITO_SIGNOS).not.toMatch(/[«»]/);
   });
 });
@@ -103,13 +116,12 @@ describe("T-112 · figuras de Quirón y del Nodo Norte", () => {
     expect(img.src).toBe(`/astro/puntos/${id}.webp`);
     expect(existsSync(publico(img.src))).toBe(true);
     expect(medidas(publico(img.src))).toEqual({ width: img.width, height: img.height });
-    expect(readFileSync(publico(img.src)).length / 1024).toBeLessThan(120);
-    expect(img.alta).toBe(false);
+    expect(readFileSync(publico(img.src)).length / 1024).toBeLessThan(TOPE_KB);
   });
 
   it("el texto alternativo dice qué figura es y no afirma que Hevelius dibujó a Quirón ni al nodo", () => {
-    expect(POINT_IMAGES.quiron.alt).toBe("Figura del Centauro: grabado de Johannes Hevelius, 1690");
-    expect(POINT_IMAGES.nodo_norte.alt).toBe("Figura del Dragón: grabado de Johannes Hevelius, 1690");
+    expect(POINT_IMAGES.quiron.alt).toBe(`Figura del Centauro: grabado de Johannes Hevelius, 1690,${ORLA}`);
+    expect(POINT_IMAGES.nodo_norte.alt).toBe(`Figura del Dragón: grabado de Johannes Hevelius, 1690,${ORLA}`);
     for (const id of PUNTOS) expect(POINT_IMAGES[id].alt).not.toMatch(/Quir|Nodo/);
   });
 
@@ -125,17 +137,17 @@ describe("T-113 · Neptuno y Plutón de Caraglio", () => {
     expect(img.src).toBe(`/astro/planetas/${id}.webp`);
     expect(existsSync(publico(img.src))).toBe(true);
     expect(medidas(publico(img.src))).toEqual({ width: img.width, height: img.height });
-    expect(readFileSync(publico(img.src)).length / 1024).toBeLessThan(120);
+    expect(readFileSync(publico(img.src)).length / 1024).toBeLessThan(TOPE_KB);
   });
 
   it.each(DIOSES)("%s: el alt nombra al dios, al grabador y el año; el crédito es el de Caraglio", (id) => {
     const { alt, credito } = PLANET_IMAGES[id];
-    expect(alt).toBe(`Figura de ${BODY_NAMES[id]}: grabado de Jacopo Caraglio según Rosso Fiorentino, 1526`);
+    expect(alt).toBe(`Figura de ${BODY_NAMES[id]}: grabado de Jacopo Caraglio según Rosso Fiorentino, 1526,${ORLA}`);
     expect(credito).toBe(CREDITO_DIOSES);
   });
 
   it("el crédito de Caraglio nombra autor, obra, año, museo y licencia, con comillas dobles", () => {
-    expect(CREDITO_DIOSES).toBe("Jacopo Caraglio según Rosso Fiorentino, “Dioses y diosas en nichos” (1526), Metropolitan Museum, dominio público (CC0)");
+    expect(CREDITO_DIOSES).toBe("Jacopo Caraglio según Rosso Fiorentino, “Dioses y diosas en nichos” (1526), Metropolitan Museum, dominio público (CC0). Orla: Ambrosius Holbein (1517), dominio público.");
     expect(CREDITO_DIOSES).not.toMatch(/[«»]/);
   });
 

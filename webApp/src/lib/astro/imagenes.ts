@@ -14,11 +14,15 @@ export interface Figura {
   numeral?: boolean;
 }
 
-export const CREDITO_SIGNOS = "Johannes Hevelius, “Firmamentum Sobiescianum” (1690), dominio público";
+// Toda figura es la lámina entera dentro de una orla xilográfica de Ambrosius Holbein (1517, portada impresa por Froben).
+const CREDITO_ORLA = "Orla: Ambrosius Holbein (1517), dominio público.";
+const ALT_ORLA = ", dentro de una orla de Ambrosius Holbein, 1517";
+
+export const CREDITO_SIGNOS = `Johannes Hevelius, “Firmamentum Sobiescianum” (1690), dominio público. ${CREDITO_ORLA}`;
 // Quirón y el Nodo Norte salen del mismo atlas de Hevelius que los signos: mismo crédito.
 export const CREDITO_PUNTOS = CREDITO_SIGNOS;
-export const CREDITO_PLANETAS = "Hans Sebald Beham, “Los siete planetas con los signos del zodíaco” (1539), Rijksmuseum, dominio público (CC0)";
-export const CREDITO_DIOSES = "Jacopo Caraglio según Rosso Fiorentino, “Dioses y diosas en nichos” (1526), Metropolitan Museum, dominio público (CC0)";
+export const CREDITO_PLANETAS = `Hans Sebald Beham, “Los siete planetas con los signos del zodíaco” (1539), Rijksmuseum, dominio público (CC0). ${CREDITO_ORLA}`;
+export const CREDITO_DIOSES = `Jacopo Caraglio según Rosso Fiorentino, “Dioses y diosas en nichos” (1526), Metropolitan Museum, dominio público (CC0). ${CREDITO_ORLA}`;
 export const CREDITO_NUMERALES = "Letras de Luca Pacioli, “De divina proportione” (1509), Metropolitan Museum, dominio público";
 
 const figura = (src: string, [width, height]: [number, number], alt: string, credito: string): Figura => ({
@@ -27,35 +31,35 @@ const figura = (src: string, [width, height]: [number, number], alt: string, cre
 
 // Medidas del WebP ya recortado (scripts/astro-figuras): fijas para que la página no se mueva al cargar.
 const MEDIDAS_SIGNOS: Record<SignId, [number, number]> = {
-  aries: [800, 450],
-  tauro: [800, 691],
-  geminis: [800, 792],
-  cancer: [764, 800],
-  leo: [800, 555],
-  virgo: [800, 466],
-  libra: [800, 683],
-  escorpio: [800, 687],
-  sagitario: [800, 666],
-  capricornio: [800, 590],
-  acuario: [800, 689],
-  piscis: [800, 571],
+  aries: [597, 636],
+  tauro: [623, 751],
+  geminis: [652, 873],
+  cancer: [639, 881],
+  leo: [605, 674],
+  virgo: [596, 633],
+  libra: [636, 806],
+  escorpio: [627, 765],
+  sagitario: [628, 770],
+  capricornio: [620, 736],
+  acuario: [628, 771],
+  piscis: [598, 640],
 };
 
 export const SIGN_IMAGES = Object.fromEntries(
-  SIGN_IDS.map((id) => [id, figura(`/astro/signos/${id}.webp`, MEDIDAS_SIGNOS[id], `Figura de ${SIGNS[id].nombre}: grabado de Johannes Hevelius, 1690`, CREDITO_SIGNOS)]),
+  SIGN_IDS.map((id) => [id, figura(`/astro/signos/${id}.webp`, MEDIDAS_SIGNOS[id], `Figura de ${SIGNS[id].nombre}: grabado de Johannes Hevelius, 1690${ALT_ORLA}`, CREDITO_SIGNOS)]),
 ) as Record<SignId, Figura>;
 
 // Los siete planetas clásicos son de Beham; Neptuno y Plutón, de Caraglio (otra mano, otra época).
 const MEDIDAS_PLANETAS = {
-  sol: [540, 800],
-  luna: [462, 800],
-  mercurio: [524, 800],
-  venus: [547, 800],
-  marte: [527, 800],
-  jupiter: [510, 800],
-  saturno: [358, 800],
-  neptuno: [411, 800],
-  pluton: [428, 800],
+  sol: [456, 772],
+  luna: [450, 769],
+  mercurio: [459, 774],
+  venus: [452, 770],
+  marte: [453, 770],
+  jupiter: [452, 770],
+  saturno: [450, 769],
+  neptuno: [344, 705],
+  pluton: [354, 712],
 } as const satisfies Partial<Record<BodyId, [number, number]>>;
 
 export type PlanetaConFigura = keyof typeof MEDIDAS_PLANETAS;
@@ -69,7 +73,7 @@ export const PLANET_IMAGES = Object.fromEntries(
       figura(
         `/astro/planetas/${id}.webp`,
         [...MEDIDAS_PLANETAS[id]],
-        caraglio ? `Figura de ${BODY_NAMES[id]}: grabado de Jacopo Caraglio según Rosso Fiorentino, 1526` : `Figura de ${BODY_NAMES[id]}: grabado de Hans Sebald Beham, 1539`,
+        caraglio ? `Figura de ${BODY_NAMES[id]}: grabado de Jacopo Caraglio según Rosso Fiorentino, 1526${ALT_ORLA}` : `Figura de ${BODY_NAMES[id]}: grabado de Hans Sebald Beham, 1539${ALT_ORLA}`,
         caraglio ? CREDITO_DIOSES : CREDITO_PLANETAS,
       ),
     ];
@@ -77,8 +81,8 @@ export const PLANET_IMAGES = Object.fromEntries(
 ) as Record<PlanetaConFigura, Figura>;
 
 const MEDIDAS_PUNTOS = {
-  quiron: [800, 775],
-  nodo_norte: [800, 645],
+  quiron: [648, 857],
+  nodo_norte: [593, 854],
 } as const satisfies Partial<Record<BodyId, [number, number]>>;
 
 export type PuntoConFigura = keyof typeof MEDIDAS_PUNTOS;
@@ -89,7 +93,7 @@ const NOMBRE_FIGURA: Record<PuntoConFigura, string> = { quiron: "del Centauro", 
 export const POINT_IMAGES = Object.fromEntries(
   (Object.keys(MEDIDAS_PUNTOS) as PuntoConFigura[]).map((id) => [
     id,
-    figura(`/astro/puntos/${id}.webp`, [...MEDIDAS_PUNTOS[id]], `Figura ${NOMBRE_FIGURA[id]}: grabado de Johannes Hevelius, 1690`, CREDITO_PUNTOS),
+    figura(`/astro/puntos/${id}.webp`, [...MEDIDAS_PUNTOS[id]], `Figura ${NOMBRE_FIGURA[id]}: grabado de Johannes Hevelius, 1690${ALT_ORLA}`, CREDITO_PUNTOS),
   ]),
 ) as Record<PuntoConFigura, Figura>;
 
