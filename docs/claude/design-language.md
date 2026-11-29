@@ -72,7 +72,7 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   thickness is a constant fraction of the shorter side, so all 23 images look alike. Paper colour is a parameter: `--papel=f7f5f0` (default,
   ink on transparent, so the paper is exactly the site background) or `--papel=original` (yellowed paper, opaque). On the Hevelius plates
   the ecliptic band is smoothed away (it cuts every figure in two) but nothing else is erased. Size: 520 px frame side, WebP quality 68,
-  160 to 247 kB each at 500 px, quality 66 (cap 250 kB in the tests). The polygons of T-109..T-113 were deleted (they live in git history).
+  141 to 246 KiB each at 500 px, quality 66 (cap 250 kB in the tests). The polygons of T-109..T-113 were deleted (they live in git history).
   The rest of this bullet describes the earlier silhouette work and the series; where it says «cut out» it is superseded.
 - **The figures of the signs and of the seven classical planets** (T-109, T-111) are the fourth raster source, two series of
   engravings, both public domain (credits and Commons pages in `public/astro/signos/CREDITS.md` and
@@ -83,8 +83,8 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   (T-112; the `alt` names the figure, never claims Hevelius drew Chiron or the node; the Wolf spitted on the Centaur's spear is left out so
   it does not read as Chiron; the Dragon is cut at the tail with a fade and keeps the plate's thin ruling lines in places).
   Neptune and Pluto (T-113) are Caraglio's engravings after Rosso Fiorentino, «Dioses y diosas en nichos» (1526, Metropolitan
-  Museum, CC0), cut out of their niche with polygon masks drawn over the plate (`poligonos-dioses.json`; the niche is a dark
-  cross-hatch that no threshold separates, so some edges keep a thin dark halo or hatch scraps). The sea-horse and Cerberus
+  Museum, CC0), shown whole, niche and inscription included, since T-114 (T-113 had cut them out of the niche with polygon masks,
+  now deleted). The sea-horse and Cerberus
   stay: they are what identifies each god. Both are full nudes in the original, untouched. Their ink was lifted
   (gamma) to weigh like Beham's. The 12 house sheets show a Roman numeral (`public/astro/casas/<n>.webp`) composed from
   Pacioli's I, V and X (De divina proportione, 1509): the construction lines are removed by a blur-and-threshold opening, the print
