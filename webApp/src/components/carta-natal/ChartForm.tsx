@@ -157,7 +157,7 @@ export default function ChartForm({ mode, signedIn, perfilPublico, editing }: Pr
         </div>
         <div>
           <TimeField
-            id="hora" label="Hora de nacimiento" hint={sinHora ? "Sin hora, la carta se calcula al mediodía y sin casas." : "En 24 horas. Por ejemplo: 21:30."}
+            id="hora" label="Hora de nacimiento" hint={sinHora ? "Sin hora, la carta se calcula al mediodía y sin casas. En el resultado vas a poder indicar una franja del día para ubicar mejor la Luna." : "En 24 horas. Por ejemplo: 21:30."}
             value={sinHora ? "" : hora} onChange={setHora} required={!sinHora} disabled={sinHora}
           />
           {!sinHora && <input type="hidden" name="hora" value={hora} />}

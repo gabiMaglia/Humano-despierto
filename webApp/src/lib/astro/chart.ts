@@ -1,16 +1,20 @@
 import { type AstroTime, MakeTime } from "astronomy-engine";
 import { computeAngles } from "./angles";
-import { type Aspect, type AspectPoint, findAspects } from "./aspects";
+import { type Aspect, aspectPoints, findAspects } from "./aspects";
 import { chironLongitude } from "./chiron";
 import { apparentLongitude, speedOf } from "./ephemeris";
 import { type Houses, computeHouses, houseOf } from "./houses";
+import { type MoonDay, lunaDelDia } from "./luna-sin-hora";
+import { HORAS_DEL_DIA } from "./time";
 import { meanLilithLongitude, trueNodeLongitude } from "./points";
 import {
   BODY_IDS, PLANET_IDS, SIGNS, type BodyId, type Element, type HouseSystem, type Modality,
   type PlanetId, type SignId, signOf,
 } from "./zodiac";
 
-export type ChartInput = { utc: Date; lat: number; lon: number; houseSystem: HouseSystem; hasTime: boolean };
+/** `localHours`: sin hora, los instantes de las 0, 6, 12, 18 y 24 h locales (`localDayHours`). Si falta,
+ *  se toma el mediodía ± 12 h, que solo es exacto en días de 24 h. */
+export type ChartInput = { utc: Date; lat: number; lon: number; houseSystem: HouseSystem; hasTime: boolean; localHours?: readonly Date[] };
 export type BodyPosition = { id: BodyId; lon: number; sign: SignId; house: number | null; retrograde: boolean; speed: number };
 export type Balance<K extends string> = { counts: Record<K, number>; dominant: K[] };
 export type Stellium = { kind: "signo"; sign: SignId; bodies: PlanetId[] } | { kind: "casa"; house: number; bodies: PlanetId[] };
@@ -29,6 +33,8 @@ export type ChartFacts = {
   chartRuler: PlanetId | null;
   big3: { sun: SignId; moon: SignId; asc: SignId | null };
   flags: { sinHora: boolean; houseSystemFallback: boolean; moonSignUncertain: boolean };
+  /** Sin hora: dónde estuvo la Luna a lo largo del día local y por franjas (T-117). Con hora, null. */
+  moonDay: MoonDay | null;
 };
 
 export const MIN_UTC = Date.UTC(1899, 11, 31);
@@ -71,9 +77,6 @@ export function computeChart(input: ChartInput): ChartFacts {
     return { id, lon, sign: signOf(lon), house: houses ? houseOf(lon, houses.cusps) : null, retrograde: !NO_RETRO.includes(id) && speed < 0, speed };
   });
 
-  const points: AspectPoint[] = bodies.map((b) => ({ id: b.id, lon: b.lon, speed: b.speed }));
-  if (angles) points.push({ id: "asc", lon: angles.asc, speed: 0 }, { id: "mc", lon: angles.mc, speed: 0 });
-
   const planets = bodies.filter((b) => (PLANET_IDS as readonly string[]).includes(b.id));
   const stelliums: Stellium[] = [
     ...groups(planets, (b) => b.sign).map(([sign, ids]) => ({ kind: "signo" as const, sign, bodies: ids })),
@@ -81,6 +84,12 @@ export function computeChart(input: ChartInput): ChartFacts {
   ];
 
   const moon = longitudeFn("luna");
+  const horas = input.localHours;
+  const enHora = (hora: number) => {
+    const i = HORAS_DEL_DIA.indexOf(hora as (typeof HORAS_DEL_DIA)[number]);
+    return horas && i >= 0 && horas[i] ? MakeTime(horas[i]!) : t.AddDays((hora - 12) / 24);
+  };
+  const moonDay = input.hasTime ? null : lunaDelDia((hora) => moon(enHora(hora)));
   const sun = bodies[0]!;
   const moonPos = bodies[1]!;
   return {
@@ -91,7 +100,7 @@ export function computeChart(input: ChartInput): ChartFacts {
     bodies,
     angles: angles ? { asc: angles.asc, mc: angles.mc } : null,
     houses,
-    aspects: findAspects(points),
+    aspects: findAspects(aspectPoints({ bodies, angles })),
     elements: balance(["fuego", "tierra", "aire", "agua"], planets.map((b) => SIGNS[b.sign].elemento)),
     modalities: balance(["cardinal", "fijo", "mutable"], planets.map((b) => SIGNS[b.sign].modalidad)),
     stelliums,
@@ -100,7 +109,8 @@ export function computeChart(input: ChartInput): ChartFacts {
     flags: {
       sinHora: !input.hasTime,
       houseSystemFallback: houses?.fallback ?? false,
-      moonSignUncertain: !input.hasTime && signOf(moon(t.AddDays(-0.5))) !== signOf(moon(t.AddDays(0.5))),
+      moonSignUncertain: moonDay !== null && signOf(moonDay.dia.desde) !== signOf(moonDay.dia.hasta),
     },
+    moonDay,
   };
 }

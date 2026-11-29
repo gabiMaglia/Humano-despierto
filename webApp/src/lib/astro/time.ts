@@ -69,6 +69,30 @@ export function localToUtc(b: LocalBirth, choice: ClockChoice | null): TimeResol
   return { kind: "ok", ...option(z), source: "tzdb" };
 }
 
+/** Horas locales del día civil que marcan las franjas de una carta sin hora (T-117). */
+export const HORAS_DEL_DIA = [0, 6, 12, 18, 24] as const;
+
+/** Los instantes UTC de las 0, 6, 12, 18 y 24 h locales de `date`. Con la zona se toman las medianoches
+ *  reales, así un día de 23 o 25 h (cambio de horario) empieza y termina donde corresponde. Si el huso
+ *  usado al mediodía no es el de la zona (hora media local, o un huso que la persona corrigió), se
+ *  respeta ese huso fijo: es el que vio y confirmó. */
+export function localDayHours(date: string, timeZone: string, noonOffsetSeconds: number): Date[] {
+  const fijo = HORAS_DEL_DIA.map((h) => new Date(utcFromOffset(date, "00:00", noonOffsetSeconds).getTime() + h * 3_600_000));
+  if (!isValidTimeZone(timeZone)) return fijo;
+  try {
+    const dia = Temporal.PlainDate.from(date);
+    const enZona = (h: number) => (h === 24
+      ? dia.add({ days: 1 }).toZonedDateTime({ timeZone })
+      : h === 0
+        ? dia.toZonedDateTime({ timeZone })
+        : dia.toPlainDateTime({ hour: h }).toZonedDateTime(timeZone, { disambiguation: "compatible" }));
+    if (enZona(12).offsetNanoseconds / 1e9 !== noonOffsetSeconds) return fijo;
+    return HORAS_DEL_DIA.map((h) => new Date(enZona(h).epochMilliseconds));
+  } catch {
+    return fijo;
+  }
+}
+
 export function formatOffset(offsetSeconds: number): string {
   if (offsetSeconds === 0) return "UTC+0";
   const sign = offsetSeconds < 0 ? "−" : "+";

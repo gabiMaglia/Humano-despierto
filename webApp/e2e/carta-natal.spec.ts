@@ -77,8 +77,8 @@ test("anónima con hora: lugar de la lista, rueda y tablas, y nada viaja en la U
   await calcular(page);
   await expect(page.getByRole("img", { name: "Rueda de la carta natal" })).toBeVisible();
   await expect(posiciones(page)).toBeVisible();
-  await expect(page.getByRole("table", { name: "Aspectos" })).toBeVisible();
-  await expect(page.getByRole("rowheader", { name: "Ascendente" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Aspectos", exact: true })).toBeVisible();
+  await expect(posiciones(page).getByRole("rowheader", { name: "Ascendente" })).toBeVisible();
   await expect(page.getByText("Hora de Ciudad de Prueba, UTC−3").last()).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/carta-natal");
   expect(new URL(page.url()).search).toBe("");
@@ -113,7 +113,7 @@ test("anónima sin hora, lugar a mano: sin Ascendente ni casas y con el aviso", 
   await lugarAMano(page);
   await calcular(page);
   await expect(page.getByText(SIN_HORA)).toBeVisible();
-  await expect(page.getByRole("rowheader", { name: "Ascendente" })).toHaveCount(0);
+  await expect(posiciones(page).getByRole("rowheader", { name: "Ascendente" })).toHaveCount(0);
 });
 
 test("hora ambigua: pregunta antes o después del atraso, nunca elige sola, y vuelve a preguntar si cambia la hora", async ({ page }) => {
@@ -169,7 +169,7 @@ test("alumna: sin consentimiento no guarda; con consentimiento guarda, reabre re
   await expect.poll(() => contarCartas(ALUMNA_ID)).toBe("1");
   expect(new URL(page.url()).pathname).toBe("/carta-natal");
   await expect(posiciones(page)).toBeVisible();
-  await expect(page.getByRole("rowheader", { name: "Ascendente" })).toBeVisible();
+  await expect(posiciones(page).getByRole("rowheader", { name: "Ascendente" })).toBeVisible();
 
   await abrir(page, "/panel/carta-natal");
   await expect(page.getByRole("link", { name: "Prueba e2e" })).toBeVisible();
