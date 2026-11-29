@@ -10,7 +10,7 @@ import { arranques, oraciones } from "@/test/guardas-astro";
 const TOPE_TOTAL = 12; // 10 % de las 120 sombras de planeta en signo
 const TOPE_POR_CARTA = 2; // una carta toma un signo por planeta: cuenta los planetas que usan la fórmula
 
-const sombras = PLANET_IDS.flatMap((p) => SIGN_IDS.map((s) => ({ p, s, t: POSICIONES[p].en_signo[s].sombra })));
+const sombras = PLANET_IDS.flatMap((p) => SIGN_IDS.map((s) => ({ p, s, t: POSICIONES[p].en_signo[s]!.sombra })));
 
 describe("sombras de signo sin muletilla (T-104)", () => {
   it("hay 120 sombras", () => {
@@ -46,7 +46,7 @@ const raices = (t: string): Set<string> =>
 const TOPE_RAICES_COMPARTIDAS = 1;
 
 const afines = PLANET_IDS.flatMap((p) =>
-  SIGN_IDS.map((s, i) => ({ id: `${p}/${s}+casa ${i + 1}`, signo: POSICIONES[p].en_signo[s], casa: POSICIONES[p].en_casa[HOUSE_KEYS[i]] })),
+  SIGN_IDS.map((s, i) => ({ id: `${p}/${s}+casa ${i + 1}`, signo: POSICIONES[p].en_signo[s]!, casa: POSICIONES[p].en_casa[HOUSE_KEYS[i]!]! })),
 );
 
 describe("signo y casa afín no se repiten (T-104)", () => {
