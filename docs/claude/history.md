@@ -4,6 +4,13 @@
 > the code, change this file — a wrong guide is worse than none, because it is trusted.
 
 ## History
+On 2026-11-28 T-116: Uranus (Pencz's Astronomy) and Lilith (Saenredam's Fall, with the woman-faced serpent) get their figure inside the Cranach frame; no planet or point is left without one.
+On 2026-11-28 T-115: the frame of the 23 figures changes from Ambrosius Holbein's (British Museum, non-commercial) to Lucas Cranach the Elder's title border (Metropolitan Museum, CC0), chosen by the owner; scenes whole at 60 % height, side columns repeated whole; `orla.json` now holds measured pixel coordinates.
+On 2026-11-28 T-114: silhouette cutouts (polygons) replaced by the whole plate inside Ambrosius Holbein's 1517 woodcut border for the 23 figures of signs, planets and points; `enmarcar.mjs`, `previsualizar.mjs` and per-series framing files replace the polygon scripts.
+On 2026-11-28 T-113 (trial, not merged until the owner approves): Neptune and Pluto show Caraglio's engravings cut out of their niche, and the 12 house sheets show a Roman numeral composed with Pacioli's letters in a lightened grey ink; `Figura` now carries its own credit and `numeral` flag.
+On 2026-11-28 T-112: the sheets of Chiron and the North Node show Hevelius' Centaur and Dragon (1690, public domain); `imagenes.ts` gains `POINT_IMAGES` and `figuraDeCuerpo`, the scripts a third series (`puntos`).
+On 2026-11-28 T-111: the seven classical planets show Beham's 1539 engraving (CC0) on their sheet and in their planet-in-house pages; the figure component, the catalogue and the scripts now serve both series (`FiguraAstro`, `imagenes.ts`, `scripts/astro-figuras/`).
+On 2026-11-28 T-109: the 12 sign sheets and the planet-in-sign pages show the sign's Hevelius engraving (1690, public domain) as ink on transparent; planets and houses have no figure yet.
 On 2026-11-19 T-106 (QA round 2): stricter output guard (general rule future + concrete outcome, invented major arcana, links and phones), one list of forbidden terms in `src/content/forbidden-terms.ts`, and Cloudflare Turnstile in front of the written reading when both keys are set.
 On 2026-11-18 T-106: the tarot reading adds a text written by Gemini (free tier) from the engine's facts, guarded before it is shown; the template reading stays as the instant fallback.
 On 2026-11-18 T-103: the 240 planet-in-sign and planet-in-house texts have their own indexable page, linked from the sheets, the chart result and the sitemap.
@@ -23,3 +30,5 @@ Until 2026-08-06 this file claimed Phase 1, "webApp: scaffold only, Landing not 
 "mobileApp: Landing implemented, ZodiacWheel built". All three were false in both directions:
 the webApp had 11 routes and the mobileApp was an empty directory. It also pointed at a
 `Gentleman-Skills/curated/` skill set that does not exist. Corrected by ticket T-009.
+
+2026-11-28 (T-110): the natal chart gained a cusp table, a «near the house limit» flag (5°, Placidus only, to confirm with the owner) and image/PDF download. The PDF is the browser's print dialog, not a library: the print sheet hides everything outside `[data-print-area]` with `:has()` because the result lives inside the form.

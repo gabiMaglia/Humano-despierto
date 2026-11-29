@@ -61,6 +61,52 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   show `brandImageForDiscipline`. `placeholder-photos.ts` keeps only the two Unsplash photos of the
   auth screens. Line illustration in the landing uses `atoms/SkyIllustration` (moon and stars);
   `LeafIllustration` stays for the panel, auth and empty states.
+- **The whole plate inside a Cranach frame (T-114, T-115; 2026-11-28).** The 23 figures of the signs, planets and points (not the house numerals) are
+  no longer cut out along a polygon: every cut amputated something (a sickle, an arm, a hoof) and the owner saw it. Each image is now the **whole
+  plate** (Beham and Caraglio) or a **hand-picked rectangle that contains the whole figure with air** (Hevelius, `scripts/astro-figuras/encuadres-<serie>.json`,
+  checked with `previsualizar.mjs`, which draws the rectangle over the plate and dims what is left out), inside a **woodcut frame**, a real print
+  and never a vector: Lucas Cranach the Elder and workshop's title border with the story of Salome and St John the Baptist (Metropolitan Museum,
+  **CC0**), chosen by the owner over four other frames (T-115; the first frame, Ambrosius Holbein's from the British Museum, was CC BY-NC-SA there
+  and was dropped). `enmarcar.mjs` builds it from the plate using the measurements in `orla.json`: the top scene (a banquet) and the bottom scene
+  (a procession) go whole, unmirrored, across the full width; the side columns (a woman with a platter holding a severed head, a man with a sword)
+  repeat whole, cut between figures never through one. The scenes are **squeezed vertically to 60 %** of what uniform scale would give: uniform
+  scale made the two scenes about half of the height on wide plates, a 25 % squeeze still 39 %, and none of the options reaches the 35 % ceiling
+  without a visible squeeze, so 60 % was chosen as the least deformation that gets there. The side thickness is a constant fraction of the shorter
+  side, so all 23 images look alike. Paper colour is a parameter: `--papel=f7f5f0` (default, ink on transparent, so the paper is exactly the site
+  background) or `--papel=original`. On the Hevelius plates the ecliptic band is smoothed away (it cuts every figure in two) but nothing else is erased.
+  Size: 500 px frame side, WebP quality 66, 126 to 223 KiB each (4.06 MiB in total; cap 250 KiB in the tests). The polygons of T-109..T-113 were
+  deleted (they live in git history). The rest of this section describes the earlier silhouette work and the series; where it says «cut out» it is superseded.
+- **The figures of the signs and of the seven classical planets** (T-109, T-111) are the fourth raster source, two series of
+  engravings, both public domain (credits and Commons pages in `public/astro/signos/CREDITS.md` and
+  `public/astro/planetas/CREDITS.md`): the 12 signs from Hevelius' «Firmamentum Sobiescianum» (1690) in
+  `public/astro/signos/<signo>.webp`, and Sun, Moon, Mercury, Venus, Mars, Jupiter and Saturn from Hans Sebald
+  Beham's «Los siete planetas con los signos del zodíaco» (1539, Rijksmuseum, CC0) in `public/astro/planetas/<planeta>.webp`.
+  Chiron and the North Node use two more Hevelius plates, the Centaur and the Dragon, in `public/astro/puntos/<punto>.webp`
+  (T-112; the `alt` names the figure, never claims Hevelius drew Chiron or the node; the Wolf spitted on the Centaur's spear is left out so
+  it does not read as Chiron; the Dragon is cut at the tail with a fade and keeps the plate's thin ruling lines in places).
+  Neptune and Pluto (T-113) are Caraglio's engravings after Rosso Fiorentino, «Dioses y diosas en nichos» (1526, Metropolitan
+  Museum, CC0), shown whole, niche and inscription included, since T-114 (T-113 had cut them out of the niche with polygon masks,
+  now deleted). The sea-horse and Cerberus
+  stay: they are what identifies each god. Both are full nudes in the original, untouched. Their ink was lifted
+  (gamma) to weigh like Beham's. The 12 house sheets show a Roman numeral (`public/astro/casas/<n>.webp`) composed from
+  Pacioli's I, V and X (De divina proportione, 1509): the construction lines are removed by a blur-and-threshold opening, the print
+  texture stays, and the three letters share capital height and baseline; `FiguraAstro` gives numerals a fixed height
+  (`figura.numeral`), so the twelve show the same letter. The numeral is on the house sheet only, not on the planet-in-house
+  pages. Pacioli's letters are solid woodcut capitals, so their ink is lightened in the file (never with CSS `opacity`) to a warm
+  grey of 110 (4.7:1 against `#F7F5F0`): 140, the lightest that gave 3:1, matched the engravings' tone but the owner found it
+  too pale (2026-11-28).
+  Uranus and Lilith (T-116) have no period iconography of their own, so two prints were chosen by the owner and the `alt` says only what they show: Georg Pencz's Astronomy (Rijksmuseum RP-P-OB-11.069, CC0; what looks at the sky) and Jan Saenredam's «La Caída» (Rijksmuseum RP-P-1887-A-12016, public-domain mark; the serpent with a woman's face, read as Lilith by the project's own choice, not checked against a source). The latter has two full frontal nudes and is shown whole, untouched, as the owner chose. Beham's planets are the personification only:
+  the frame, the label and the animal of the sign are left out; Moon and Venus keep the original, uncovered torso.
+  They are **ink on transparent** (alpha from the luminance of the plate, not a paper rectangle), so they blend with any
+  background without `mix-blend-mode`; the ink is dark and `FiguraAstro` inverts it inside `.cosmico`.
+  `src/lib/astro/imagenes.ts` holds src, size, `alt` and the credit of each series (a test compares them with the files);
+  `FiguraAstro` serves them through `next/image` with the real size, so the page does not move while loading. Tall
+  figures (all the planets) get a taller cap than the wide ones so that both series weigh alike. The sign and planet
+  sheets show it large with the credit line (`CREDITO_SIGNOS`, `CREDITO_PLANETAS`); a planet-in-sign page shows the sign's
+  figure and a planet-in-house page the planet's, small and without credit. Quotation marks in credits are “ ”, never « ».
+  To redo them: `node scripts/astro-figuras/descargar.mjs <signos|planetas|puntos|dioses|marcos> <dir>` (plates and the border), then
+  `node scripts/astro-figuras/enmarcar.mjs <signos|planetas|puntos|dioses> <dirLaminas> public/astro/<carpeta> --orla=<orla.jpg>`; the numerals:
+  `node scripts/astro-figuras/numerales.mjs <dirLetras> public/astro/casas [gris]`. Look at every result on `#F7F5F0` and on `#0E1430` before accepting it.
 - **Raster is allowed for photography, always through `next/image`**, with reserved size. A photo that
   carries content gets a real `alt`; a decorative one next to text that already names the thing (the
   photo of a course card, whose title is the link) gets `alt=""`. The only remote host in `images.remotePatterns` is `images.unsplash.com`, and only the closed,

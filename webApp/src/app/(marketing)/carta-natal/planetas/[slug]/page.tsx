@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import FichaLayout from "@/components/carta-natal/FichaLayout";
+import FiguraAstro from "@/components/carta-natal/FiguraAstro";
 import ListaPosiciones from "@/components/carta-natal/ListaPosiciones";
 import { astroIcon } from "@/components/atoms/Icon";
 import { bodyDescription, fichaTitle, pageOpenGraph } from "@/lib/seo/meta";
+import { figuraDeCuerpo } from "@/lib/astro/imagenes";
 import { posicionesDe } from "@/lib/astro/posicion-rutas";
 import { isPlanetId } from "@/lib/astro/posiciones";
 import { TEMPLATES } from "@/lib/astro/prose";
@@ -40,10 +42,12 @@ export default async function PlanetaPage({ params }: { params: Promise<{ slug: 
   const rige = SIGN_IDS.filter((s) => SIGNS[s].regente === id).map((s) => SIGNS[s].nombre);
   const datos: [string, string][] = [["Tipo", TIPO[id] ?? (id === "sol" || id === "luna" ? "Luminaria" : "Planeta")]];
   if (rige.length > 0) datos.push(["Rige (tradicional)", rige.join(" y ")]);
+  const figura = figuraDeCuerpo(id);
   return (
     <FichaLayout
       kicker="Planetas y puntos"
       icon={astroIcon(id)}
+      figura={figura && <FiguraAstro figura={figura} tamano="ficha" />}
       entry={TEMPLATES.cuerpos[id]}
       datos={datos}
       path={`/carta-natal/planetas/${slug}`}

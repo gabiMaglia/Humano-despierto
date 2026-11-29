@@ -4,8 +4,11 @@ import { posicionPath, tituloPosicion, type TipoPosicion } from "@/lib/astro/pos
 import type { Paragraph } from "@/lib/astro/prose";
 import type { ChartView } from "@/lib/server/natal-chart";
 import AspectsTable from "./AspectsTable";
+import { LIMITE_CASA_GRADOS, cercaDelLimite } from "@/lib/astro/limite-casa";
 import AstroEthicsNote from "./AstroEthicsNote";
+import ChartDownloads from "./ChartDownloads";
 import ChartWheel, { ASPECT_STYLE } from "./ChartWheel";
+import CuspsTable from "./CuspsTable";
 import PositionsTable from "./PositionsTable";
 
 function Caras({ caras }: { caras: NonNullable<Paragraph["caras"]> }) {
@@ -60,9 +63,10 @@ function Bloque({ p }: { p: Paragraph }) {
 
 export default function ChartResult({ view }: { view: ChartView }) {
   const { facts, text } = view;
+  const hayLimite = cercaDelLimite(facts).size > 0;
   const casas = facts.houses ? (facts.houses.system === "placidus" ? "Placidus" : "signo entero (Whole Sign)") : null;
   return (
-    <section aria-labelledby="carta-resultado" className="space-y-10">
+    <section aria-labelledby="carta-resultado" data-print-area className="space-y-10">
       <header className="space-y-2">
         <h2 id="carta-resultado" className="text-3xl font-bold text-bosque">Carta natal</h2>
         <p className="text-sm text-suave">
@@ -73,6 +77,7 @@ export default function ChartResult({ view }: { view: ChartView }) {
             {text.avisos.map((a) => <li key={a}>{a}</li>)}
           </ul>
         )}
+        <ChartDownloads />
       </header>
 
       <figure aria-labelledby="carta-figura" className="space-y-8">
@@ -80,7 +85,13 @@ export default function ChartResult({ view }: { view: ChartView }) {
         <div className="grid gap-8 lg:grid-cols-2">
           <PositionsTable facts={facts} />
           <AspectsTable facts={facts} />
+          <CuspsTable facts={facts} />
         </div>
+        {hayLimite && (
+          <p data-nota="limite-casa" className="max-w-[65ch] text-sm text-tinta">
+            Cuando un planeta queda a {LIMITE_CASA_GRADOS}° o menos de la casa que sigue, su tema suele sentirse también en esa casa: puede ayudar mirar las dos. Es una invitación a explorar, no una regla. Además, unos minutos de diferencia en la hora de nacimiento pueden correr las casas.
+          </p>
+        )}
         <figcaption id="carta-figura" className="text-sm text-suave">
           Rueda de la carta: {facts.angles ? "el Ascendente (AC) a la izquierda y las casas en sentido antihorario" : "0° de Aries a la izquierda, sin casas ni ángulos"}. Las tablas de abajo muestran lo mismo en texto.
           <span className="mt-2 flex flex-wrap gap-4">

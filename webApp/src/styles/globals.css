@@ -288,3 +288,31 @@
   white-space: nowrap;
   border-width: 0;
 }
+
+/* T-110 · hoja de impresión de la carta natal. El resultado vive dentro de la página y del formulario,
+   así que en vez de ocultar cabecera, pie y campos uno por uno se oculta todo lo que no sea el área
+   marcada, ni lo que la contiene, ni lo que hay adentro. */
+@media print {
+  @page { margin: 14mm; }
+
+  body:has([data-print-area]) *:not(:has([data-print-area])):not([data-print-area]):not([data-print-area] *) {
+    display: none !important;
+  }
+  body:has([data-print-area]) *:has([data-print-area]) {
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    border: 0 !important;
+    background: none !important;
+  }
+  [data-print-area] {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  [data-print-area] table, [data-print-area] article, [data-print-area] aside {
+    break-inside: avoid;
+  }
+  [data-print-area] h2, [data-print-area] h3, [data-print-area] h4 {
+    break-after: avoid;
+  }
+}

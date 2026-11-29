@@ -15,10 +15,11 @@ type Props = {
   prev: Vecino;
   next: Vecino;
   icon?: AstroIconName;
+  figura?: ReactNode;
   children?: ReactNode;
 };
 
-export default function FichaLayout({ kicker, entry, datos, path, prev, next, icon, children }: Props) {
+export default function FichaLayout({ kicker, entry, datos, path, prev, next, icon, figura, children }: Props) {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -38,15 +39,18 @@ export default function FichaLayout({ kicker, entry, datos, path, prev, next, ic
         </Link>
       </div>
       <main className="mx-auto max-w-[900px] space-y-10 px-6 pb-20 pt-6">
-        <header>
-          <p className="text-sm font-semibold text-miel-800">{kicker}</p>
-          <h1 className="mt-2 flex items-center gap-4 text-display-lg leading-[1.08] tracking-[-0.025em]">
-            {icon && <Icon name={icon} className="h-10 w-10 text-musgo" />}
-            {entry.nombre}
-          </h1>
-          <ul className="mt-5 flex flex-wrap gap-2">
-            {entry.palabras_clave.map((k) => <li key={k} className="rounded-pill bg-miel-100 px-3 py-1 text-sm text-bosque">{k}</li>)}
-          </ul>
+        <header className="md:grid md:grid-cols-[1fr_auto] md:items-center md:gap-10">
+          <div>
+            <p className="text-sm font-semibold text-miel-800">{kicker}</p>
+            <h1 className="mt-2 flex items-center gap-4 text-display-lg leading-[1.08] tracking-[-0.025em]">
+              {icon && <Icon name={icon} className="h-10 w-10 text-musgo" />}
+              {entry.nombre}
+            </h1>
+            <ul className="mt-5 flex flex-wrap gap-2">
+              {entry.palabras_clave.map((k) => <li key={k} className="rounded-pill bg-miel-100 px-3 py-1 text-sm text-bosque">{k}</li>)}
+            </ul>
+          </div>
+          {figura && <div className="mt-6 md:mt-0">{figura}</div>}
         </header>
         <article className="space-y-4 text-lg">
           {entry.ficha.map((p) => <p key={p.slice(0, 32)} className="max-w-[65ch]">{p}</p>)}

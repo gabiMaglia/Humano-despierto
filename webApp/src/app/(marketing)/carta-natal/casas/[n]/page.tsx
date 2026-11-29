@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import FichaLayout from "@/components/carta-natal/FichaLayout";
+import FiguraAstro from "@/components/carta-natal/FiguraAstro";
 import ListaPosiciones from "@/components/carta-natal/ListaPosiciones";
 import { fichaTitle, houseDescription, pageOpenGraph } from "@/lib/seo/meta";
+import { figuraDeCasa } from "@/lib/astro/imagenes";
 import { planetasEn } from "@/lib/astro/posicion-rutas";
 import { HOUSE_KEYS, TEMPLATES, type HouseKey } from "@/lib/astro/prose";
 
@@ -33,6 +35,7 @@ export default async function CasaPage({ params }: { params: Promise<{ n: string
     <FichaLayout
       kicker="Casas"
       entry={TEMPLATES.casas[n]}
+      figura={<FiguraAstro figura={figuraDeCasa(n)} tamano="ficha" />}
       datos={[["Tipo", TIPO(k)]]}
       path={`/carta-natal/casas/${n}`}
       prev={{ href: `/carta-natal/casas/${prev}`, label: `Casa ${prev}` }}

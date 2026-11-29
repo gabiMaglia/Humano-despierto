@@ -1,0 +1,33 @@
+{
+  "fuente": "Title-Border with the Story of Salome and St. John the Baptist MET DP843409.jpg (2509x3458 px)",
+  "medidas": "en p\u00edxeles de la l\u00e1mina completa, medidas con perfiles de tinta por fila y columna",
+  "exterior": [
+    201,
+    225,
+    2325,
+    3132
+  ],
+  "escenaArriba": [
+    225,
+    906
+  ],
+  "escenaAbajo": [
+    2468,
+    3132
+  ],
+  "columnaIzq": [
+    201,
+    686
+  ],
+  "columnaDer": [
+    1859,
+    2325
+  ],
+  "columnasY": [
+    906,
+    2466
+  ],
+  "grosor": 0.17,
+  "escala": 0.6,
+  "gamma": 0.65
+}
