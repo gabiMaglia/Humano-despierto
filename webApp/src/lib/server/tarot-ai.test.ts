@@ -3,7 +3,7 @@ vi.mock("next/headers", () => ({ headers: () => Promise.reject(new Error("fuera 
 
 import { cardBySlug } from "@/lib/tarot/cards";
 import { buildReading } from "@/lib/tarot/reading";
-import { GeminiError } from "./gemini";
+import { GeminiError, minuteCap, withMinuteCap } from "./gemini";
 import { TAROT_AI_TIMEOUT_MS, tarotAiConfig, writeTarotReading, type ModelCall } from "./tarot-ai";
 
 const idx = (slug: string) => cardBySlug(slug)!.indice;
@@ -182,4 +182,32 @@ describe("writeTarotReading", () => {
     expect(line).not.toContain("tarot-gratis");
   });
 
+  // T-108 · R5-O2/O3: preguntas comunes que antes se quedaban sin lectura redactada.
+  it.each(["¿Me conviene estudiar medicina?", "¿Supero el dolor de la separación?", "¿Por qué soy tan sensible si me critican?", "Me duele que no me llame, ¿qué hago?"])(
+    "«%s» llega al modelo",
+    async (q) => {
+      let calls = 0;
+      const model: ModelCall = async () => (calls++, GOOD);
+      await writeTarotReading(facts(q), { model, timeoutMs: 1000 });
+      expect(calls).toBe(1);
+    },
+  );
+});
+
+describe("writeTarotReading · tope global por minuto (T-108)", () => {
+  it("superado el tope no llama al modelo y queda la lectura por plantillas", async () => {
+    let calls = 0;
+    const model = withMinuteCap(async () => (calls++, GOOD), minuteCap(1));
+    await expect(writeTarotReading(facts(), { model, timeoutMs: 1000 })).resolves.toHaveLength(5);
+    await expect(writeTarotReading(facts(), { model, timeoutMs: 1000 })).resolves.toBeNull();
+    expect(calls).toBe(1);
+    await vi.waitFor(() => expect(warn.mock.calls.some((c: unknown[]) => String(c[0]).includes('"reason":"cap"'))).toBe(true));
+  });
+
+  it("el reintento también gasta del tope", async () => {
+    let calls = 0;
+    const model = withMinuteCap(async () => (calls++, BODY), minuteCap(1));
+    await expect(writeTarotReading(facts(), { model, timeoutMs: 1000 })).resolves.toBeNull();
+    expect(calls).toBe(1);
+  });
 });

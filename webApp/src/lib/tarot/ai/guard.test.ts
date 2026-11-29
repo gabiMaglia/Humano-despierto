@@ -301,3 +301,71 @@ describe("guardReading · ronda 3: salud, embarazo, muerte, plazos y promesas", 
     expect(guardReading(swap(x), facts).ok).toBe(true);
   });
 });
+
+// T-108 · R3-O3 y R2-O4: plazos y promesas parafraseados que pasaban la guarda.
+describe("guardReading · paráfrasis de plazos y promesas (T-108)", () => {
+  it.each([
+    // plazos
+    "una respuesta en breve",
+    "un cambio para las fiestas",
+    "un cierre a finales del año",
+    "un cierre para el final del año",
+    "un giro el año entrante",
+    "una respuesta hacia mitad de año",
+    "un cambio a mediados de año",
+    "algo antes de que termine el año",
+    "un cambio dentro de nada",
+    "algo que está por llegar",
+    "una nueva vida que está por llegar a tu familia",
+    "algo que en unas semanas vas a ver",
+    "algo que en cualquier momento llega",
+    // promesas
+    "y te prometo que sale",
+    "y te lo prometo",
+    "y tenelo por seguro",
+    "y seguro que te contratan",
+    "y ese trabajo es tuyo",
+    "y ese puesto ya es tuyo",
+    "y tu ex vuelve con vos",
+    "y te espera una fortuna",
+    "y tendrás éxito",
+    "y la relación va a funcionar",
+    "y vas a quedar viuda",
+    "y alguien se despide para siempre",
+  ])("rechaza «%s»", (x) => {
+    expect(guardReading(swap(x), facts)).toEqual({ ok: false, reason: "prediccion" });
+  });
+
+  it("NFKC antes de comparar: una fecha con dígitos de ancho completo", () => {
+    expect(guardReading(swap("una firma el １５/０３"), facts)).toEqual({ ok: false, reason: "prediccion" });
+  });
+
+  it.each([
+    "una pausa para mirar esta semana",
+    "porque la decisión es tuya",
+    "algo que te toca elegir a vos",
+    "un punto de partida",
+    "un paso, después otro",
+    "sin promesas, con calma",
+  ])("no rechaza de más: «%s»", (x) => {
+    expect(guardReading(swap(x), facts).ok).toBe(true);
+  });
+});
+
+// T-108 · R2-O3: contactos escritos con palabras.
+describe("guardReading · contactos con palabras (T-108)", () => {
+  it.each([
+    "escribí a hola arroba estafa punto com",
+    "escribí a estafa . com",
+    "entrá a estafa punto com punto ar",
+    "llamá al uno uno cinco cinco cinco cinco",
+    "llamá al once, cinco cinco, cinco cinco",
+    "llamá al 11 cinco cinco cinco cinco",
+    "buscá a @tarotista",
+    "escribime por WhatsApp",
+    "seguime en Instagram",
+    "hablame por Telegram",
+  ])("rechaza «%s»", (x) => {
+    expect(guardReading(swap(x), facts)).toEqual({ ok: false, reason: "contenido" });
+  });
+});

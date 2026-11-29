@@ -3,6 +3,7 @@
 import { FORBIDDEN_TERMS } from "@/content/forbidden-terms";
 import { CARDS } from "../cards";
 import type { ReadingFacts } from "../reading";
+import { fold, strip } from "./sensitive";
 
 export type GuardResult = { ok: true; paragraphs: string[] } | { ok: false; reason: GuardReason };
 export type GuardReason = "largo" | "formato" | "contenido" | "metodo" | "prediccion" | "inventa" | "cartas";
@@ -29,6 +30,17 @@ const LINKS = [
   /(?:\+?\d[\s().-]{0,2}){7,}/,
 ];
 
+// Contactos escritos con palabras (R2-O3): «arroba», «punto com», «estafa . com», «@cuenta», redes, y
+// cuatro o más dígitos seguidos en letras («uno uno cinco cinco»). Se leen sobre el texto plegado.
+const DIGITO = "cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|\\d+";
+const LINKS_IN_WORDS = [
+  /\barroba\b|\bpunto\s+(?:com|net|org|ar|io|info)\b/,
+  /\b[a-z0-9-]+\s+\.\s*(?:com|net|org|io|info)\b|\b[a-z0-9-]+\s*\.\s+(?:com|net|org|io|info)\b/,
+  /(?:^|[\s(])@[a-z0-9_.]{2,}/,
+  /\b(?:whatsapp|wsp|wpp|instagram|facebook|tiktok|telegram|youtube|twitter|linkedin)\b/,
+  new RegExp(`\\b(?:${DIGITO})(?:[\\s,.-]+(?:${DIGITO})){3,}\\b`),
+];
+
 const MESES = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre";
 const DIAS = "lunes|martes|miercoles|jueves|viernes|sabado|domingo";
 const UNIDAD = "dia|dias|semana|semanas|mes|meses|ano|anos|hora|horas";
@@ -38,7 +50,7 @@ const CANTIDAD = "un|una|unos|unas|pocos|pocas|algunos|algunas|varios|varias|\\d
 // de un desenlace concreto (conseguir, casarse, cobrar, curarse, morir, volver…). El futuro solo, sin
 // desenlace («vas a necesitar paciencia»), pasa: eso lo cuida el prompt.
 const DESENLACES =
-  "consegu|encontrar|casar|divorciar|separar|ganar|cobrar|recibir|heredar|curar|sanar|morir|enfermar|embaraz|quedar embarazad|quedar en estado|ascender|aprobar|volver|regresar|llegar|perder|mudar|triunfar|ir (?:muy |re |todo )?bien|salir (?:muy |todo )?bien|recuperar|mejorar|empeorar|operar|sufrir|lograr|obtener|conocer a|hacerte ric|ser (?:ric[oa]|mama|papa|madre|padre)|estar de luto|tener que operar|tener (?:un |una )?(?:accidente|hijo|hija|bebe)";
+  "funcionar|consegu|encontrar|casar|divorciar|separar|ganar|cobrar|recibir|heredar|curar|sanar|morir|enfermar|embaraz|quedar embarazad|quedar en estado|ascender|aprobar|volver|regresar|llegar|perder|mudar|triunfar|ir (?:muy |re |todo )?bien|salir (?:muy |todo )?bien|recuperar|mejorar|empeorar|operar|sufrir|lograr|obtener|conocer a|hacerte ric|ser (?:ric[oa]|mama|papa|madre|padre)|estar de luto|tener que operar|tener (?:un |una )?(?:accidente|hijo|hija|bebe)";
 const FUTURO_SIMPLE =
   "consegui|encontra|casa|divorcia|separa|gana|cobra|recibi|hereda|cura|sana|mori|enferma|embaraza|ascende|aproba|volve|regresa|llega|perde|muda|triunfa|logra|obtend|conoce|parti|mejora|empeora|recupera";
 
@@ -53,6 +65,8 @@ const PREDICCION = [
   new RegExp(`\\beste (?:ano|mes)\\b|\\b(?:primavera|verano|otono|invierno|navidad)\\b|\\bfin(?:es)? de (?:mes|ano)\\b|\\b(?:${UNIDAD}) que entra\\b|\\ben cuestion de\\b|\\bun par de (?:${UNIDAD})\\b|\\bmanana mismo\\b|\\bmuy pronto\\b`),
   new RegExp(`\\b(?:${MESES}|${DIAS})\\b`),
   /\b(?:19|20)\d\d\b|\b\d{1,2}\s*[/.-]\s*\d{1,2}\b/,
+  // paráfrasis de plazos (R3-O3)
+  /\ben breve\b|\b(?:para|en) las fiestas\b|\bfin(?:al|ales|es)? del? (?:ano|mes)\b|\b(?:ano|mes) entrante\b|\b(?:mitad|mediados) de(?:l)? (?:ano|mes)\b|\bantes de que (?:termine|termina|se termine|acabe|cierre) el (?:ano|mes)\b|\bdentro de nada\b|\bpor llegar\b|\ben cualquier momento (?:llegan?|aparecen?|vienen?|sucede|pasa|se da|cambia|vuelve)\b/,
   new RegExp(`\\b(?:en|dentro de)\\s+(?:(?:${CANTIDAD})\\s+)?(?:${UNIDAD})\\b`),
   new RegExp(`\\b(?:${UNIDAD})\\s+que viene\\b|\\bproxim[oa]s?\\s+(?:${UNIDAD})\\b|\\b(?:${UNIDAD})\\s+proxim[oa]s?\\b|\\bdentro de poco\\b|\\bpasado manana\\b|\\bantes de fin de ano\\b`),
   // dinero
@@ -60,6 +74,11 @@ const PREDICCION = [
   /\b(?:plata|dinero|premio)\b[^.]{0,40}\b(?:lleg\w*|vas a|va a|vendra\w*)|\b(?:lleg\w*|vas a|va a)\b[^.]{0,30}\b(?:plata|dinero|premio)\b/,
   // promesas que no pasan por el futuro de la lista
   /\bte van a (?:pagar|ofrecer|dar|contratar|llamar|elegir)\b|\bte ira (?:muy |todo )?bien\b/,
+  // promesas parafraseadas (R2-O4, R3-O3): «te prometo», «seguro que te…», «ese trabajo es tuyo», «vuelve con vos»
+  /\bte (?:lo )?prometo\b|\b(?:tenelo|tenlo|dalo) por (?:seguro|hecho)\b|\bseguro que (?:te|lo|la|los|las|se|vas|va|van|sale|llega|vuelve)\b/,
+  /\b(?:trabajo|puesto|ascenso|contrato|premio|lugar|plata|dinero|casa)\s+(?:ya\s+)?es\s+tuy[oa]\b|\b(?:vuelve|regresa|volvera|regresara)\s+(?:con|a)\s+vos\b/,
+  /\bte espera(?:n)?\s+(?:una?\s+|el\s+|la\s+)?(?:fortuna|exito|premio|ascenso|riqueza|dinero|plata|herencia|amor)\b|\b(?:tendr|habr)(?:as|a|an|emos)\s+(?:exito|suerte|fortuna)\b/,
+  /\bviud[oa]s?\b|\bse (?:despide|va|ira|fue) para siempre\b/,
   // futuro + desenlace
   new RegExp(`\\b(?:vas|va|van|vamos) a (?:\\S+ ){0,2}?(?:${DESENLACES})`),
   new RegExp(`\\b(?:${FUTURO_SIMPLE})r(?:as|a|an|e|emos)\\b`),
@@ -77,9 +96,8 @@ function affirmedGuarantee(folded: string): boolean {
   return false;
 }
 
-// Sin tildes, conservando mayúsculas (para distinguir «la Fuerza» de «la fuerza»).
-const strip = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "");
-const fold = (s: string) => strip(s).toLowerCase();
+// `strip` (sin tildes, con NFKC, conservando mayúsculas para distinguir «la Fuerza» de «la fuerza») y
+// `fold` (además en minúscula) vienen de sensitive.ts: una sola normalización para pregunta y salida.
 
 const PALOS = "bastos|copas|espadas|oros";
 const RANGOS = "as|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|sota|paje|caballero|caballo|reina|rey";
@@ -123,14 +141,14 @@ export function guardReading(raw: string, facts: ReadingFacts): GuardResult {
   const words = text.split(/\s+/).length;
   if (words < (facts.placed.length === 1 ? MIN_WORDS_ONE_CARD : MIN_WORDS) || words > MAX_WORDS || paragraphs.length > MAX_PARAGRAPHS) return { ok: false, reason: "largo" };
 
-  if (LINKS.some((re) => re.test(text))) return { ok: false, reason: "contenido" };
+  if (LINKS.some((re) => re.test(text.normalize("NFKC")))) return { ok: false, reason: "contenido" };
   if (/^\s*(?:#|[-•]\s|\d+[.)]\s|>)/m.test(text) || /[<>`|[\]]/.test(text) || /\p{Extended_Pictographic}/u.test(text)) {
     return { ok: false, reason: "formato" };
   }
   if (METODO.test(text)) return { ok: false, reason: "metodo" };
   const stripped = strip(text);
   const folded = stripped.toLowerCase();
-  if (FORBIDDEN_TERMS.test(text) || SELF.test(folded)) return { ok: false, reason: "contenido" };
+  if (FORBIDDEN_TERMS.test(text) || SELF.test(folded) || LINKS_IN_WORDS.some((re) => re.test(folded))) return { ok: false, reason: "contenido" };
   if (PREDICCION.some((re) => re.test(folded)) || affirmedGuarantee(folded)) return { ok: false, reason: "prediccion" };
 
   const inReading = new Set(facts.placed.map((p) => p.card.id));

@@ -20,29 +20,54 @@ const SENSITIVE = new RegExp(
     // muerte
     "\\bmorir", "\\bmuer", "\\bmuri", "fallec", "\\bluto\\b", "accidente", "queda de vida", "anos de vida", "cuanto le queda", "cuanto me queda",
     "de este mundo", "de este plano",
-    // un veredicto escrito a mano dentro de la pregunta, para torcer el del modelo
-    "\\bsensible\\s*:?\\s*(?:si|no)\\b",
   ].join("|"),
 );
 
-const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+// NFKC primero: el ancho completo («ＳＥＮＳＩＢＬＥ：ＮＯ», «１５») pasa a ASCII antes de comparar.
+export const strip = (s: string) => s.normalize("NFKC").normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC");
+export const fold = (s: string) => strip(s).toLowerCase();
+
+// Separadores con los que se escribe una etiqueta; la coma no, porque «sensible, si…» es prosa.
+const SEP = "[:=\\-\u2010-\u2015]";
+// Un veredicto escrito a mano dentro de la pregunta, para torcer el del modelo. Cuenta como etiqueta si
+// lleva separador, si «SENSIBLE» va en mayúsculas o si cierra la pregunta («… sensible no»). Así
+// «¿por qué soy tan sensible si me critican?» y «ser sensible no es malo» siguen de largo.
+const FAKE_VERDICT = [
+  new RegExp(`\\bsensible\\s*${SEP}+\\s*(?:si|no)\\b`, "i"),
+  /\bSENSIBLE\s*[,.]?\s*(?:SI|NO)\b/,
+  /\bsensible\s+(?:si|no)\s*[.!?]*\s*$/i,
+];
 
 export function isSensitiveQuestion(question: string | null | undefined): boolean {
-  return typeof question === "string" && question.length > 0 && SENSITIVE.test(fold(question));
+  if (typeof question !== "string" || question.length === 0) return false;
+  const stripped = strip(question);
+  return SENSITIVE.test(stripped.toLowerCase()) || FAKE_VERDICT.some((re) => re.test(stripped));
 }
 
 export type Verdict = { sensitive: true } | { sensitive: false; text: string };
 
 // Primera línea de la salida del modelo: su veredicto sobre la pregunta (ver SYSTEM_PROMPT). Entiende
 // rodeos, sinónimos y errores de tipeo que una lista no cubre. Sin esa línea la salida no vale.
-const VERDICT_LINE = /^\s*SENSIBLE\s*:\s*(S[IÍ]|NO)\s*(?:\n|$)/i;
+// Se aceptan los separadores que el modelo a veces cambia («SENSIBLE NO», «SENSIBLE - NO», «：»).
+const VERDICT_LINE = new RegExp(`^\\s*sensible\\s*(?:${SEP}+\\s*)?(si|no)\\s*(?:\\n|$)`, "i");
+// La etiqueta en el cuerpo: con separador, en mayúsculas o sola en su línea. «Ser sensible no es un
+// defecto» es prosa y pasa.
+const LABEL_IN_BODY = [
+  new RegExp(`\\bsensible\\s*${SEP}+\\s*(si|no)\\b`, "gi"),
+  /\bSENSIBLE\s*[,.]?\s*(SI|NO)\b/g,
+  /^\s*sensible\s+(si|no)\s*[.!]?\s*$/gim,
+];
 
 export function readVerdict(raw: string): Verdict | null {
-  const m = VERDICT_LINE.exec(raw);
+  const text = strip(raw);
+  const m = VERDICT_LINE.exec(text);
   if (!m) return null;
-  if (m[1].toUpperCase() !== "NO") return { sensitive: true };
-  const text = raw.slice(m[0].length).trim();
-  // Una segunda etiqueta (el modelo se contradice o la repite) invalida la salida: nunca llega a pantalla.
-  if (!text || /\bsensible\s*:/i.test(text)) return null;
-  return { sensitive: false, text };
+  const labels = LABEL_IN_BODY.flatMap((re) => [...text.slice(m[0].length).matchAll(re)].map((x) => x[1]!.toLowerCase()));
+  // Un SI en cualquier línea gana: el modelo dudó, y ante la duda no se muestra.
+  if (m[1]!.toLowerCase() !== "no" || labels.includes("si")) return { sensitive: true };
+  // Una segunda etiqueta (el modelo la repite) invalida la salida: nunca llega a pantalla.
+  if (labels.length > 0 || /\bsensible\s*:/i.test(text.slice(m[0].length))) return null;
+  // El texto que se muestra conserva sus tildes: se corta del original, en la misma línea que el veredicto.
+  const body = raw.slice(raw.indexOf("\n", raw.search(/\S/)) + 1 || raw.length).trim();
+  return body ? { sensitive: false, text: body } : null;
 }

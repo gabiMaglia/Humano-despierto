@@ -4,7 +4,7 @@ import { readCapped } from "@/lib/http/read-capped";
 import { log } from "@/lib/server/log";
 import { humanCheckFromEnv, type HumanCheck, type HumanCheckResult } from "@/lib/server/turnstile";
 import { clientIpFrom } from "@/lib/rate-limit/core";
-import { geminiModel, GeminiError, type ModelCall } from "@/lib/server/gemini";
+import { GEMINI_CALLS_PER_MINUTE, geminiModel, GeminiError, minuteCap, ModelCapError, withMinuteCap, type ModelCall } from "@/lib/server/gemini";
 import { guardReading, type GuardReason, type GuardResult } from "@/lib/tarot/ai/guard";
 import { isSensitiveQuestion, readVerdict } from "@/lib/tarot/ai/sensitive";
 import { buildUserMessage, SYSTEM_PROMPT } from "@/lib/tarot/ai/prompt";
@@ -33,9 +33,12 @@ export function isTarotAiEnabled(): boolean {
   return tarotAiConfig(process.env) !== null;
 }
 
+// Uno por instancia: lo comparten todos los pedidos que atiende esta función.
+const siteCap = minuteCap(GEMINI_CALLS_PER_MINUTE);
+
 function modelFromEnv(): ModelCall | null {
   const config = tarotAiConfig(process.env);
-  return config ? geminiModel(config) : null;
+  return config ? withMinuteCap(geminiModel(config), siteCap) : null;
 }
 
 function fail(reason: string, extra: Record<string, unknown> = {}): null {
@@ -78,6 +81,7 @@ export async function writeTarotReading(facts: ReadingFacts, deps: { model: Mode
       if (attempt >= MAX_ATTEMPTS || !RETRYABLE.has(checked.reason)) return fail("guard", { guard: checked.reason, attempt });
     }
   } catch (err) {
+    if (err instanceof ModelCapError) return fail("cap");
     if (err instanceof GeminiError) return fail("http", { status: err.status });
     return fail(controller.signal.aborted ? "timeout" : "network", { error: err instanceof Error ? err.name : "unknown" });
   } finally {

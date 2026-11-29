@@ -42,7 +42,7 @@ como Edge Function y lee `SITE_URL`, `CSP_ENFORCE` y las de Supabase en cada req
 | `YOUTUBE_API_KEY` | **secreta** | Google Cloud, YouTube Data API v3. Sin ella no se publica una lección |
 | `GEMINI_API_KEY` | **secreta**, opcional | Google AI Studio > Get API key, en la cuenta de la escuela, nivel gratuito (T-106). Vacía = el tarot muestra solo la lectura por plantillas. Nunca con `NEXT_PUBLIC_` |
 | `GEMINI_MODEL` | no secreta, opcional | Vacía = `gemini-3.5-flash-lite`. Otro modelo con nivel gratuito, si ese se retira |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | pública, opcional | Cloudflare > Turnstile > Add widget (modo Managed, hostname del sitio) > Site key (T-106). Va junto con la de abajo |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | pública, opcional | Cloudflare > Turnstile > Add widget (modo Managed, hostname del sitio) > Site key (T-106). Va junto con la de abajo; el hostname del widget tiene que ser el de `SITE_URL` (T-108) |
 | `TURNSTILE_SECRET_KEY` | **secreta**, opcional | El Secret key del mismo widget. **Con las dos cargadas** la lectura redactada exige Turnstile y la CSP suma `https://challenges.cloudflare.com`; si falta cualquiera, funciona sin captcha. Nunca con `NEXT_PUBLIC_` |
 | `CRON_SECRET` | **secreta** | ≥16 caracteres al azar (`openssl rand -hex 32`). **Obligatoria desde T-098:** la usa la Scheduled Function `mail-retry` para llamar a `/api/mail/retry` (sección 6). Scope: Functions y Runtime |
 | `CSP_ENFORCE` | no secreta | Vacía (= enforce desde 2026-11-09). `false` vuelve a Report-Only sin redeploy de código: interruptor de emergencia |

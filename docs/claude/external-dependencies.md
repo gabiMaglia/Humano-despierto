@@ -39,7 +39,10 @@ Several things block work and require the repo owner's accounts:
   2026-11-18) and its quota is not published per model, so a `429` can come at any time and only means the
   fallback. Optional `GEMINI_MODEL` (default `gemini-3.5-flash-lite`). The free tier is not offered in every
   country (`400 FAILED_PRECONDITION`); it was checked from Argentina with a real key on 2026-11-18 and works.
-  It also has a per-minute cap: about 20 calls in a row produced one `429`. Health, pregnancy and death
+  It also has a per-minute cap: about 20 calls in a row produced one `429`. So the server itself stops at
+  `GEMINI_CALLS_PER_MINUTE` (12, retries included, `src/lib/server/gemini.ts`, T-108) and answers with the
+  template reading past it. The count lives in the memory of each function instance, not in a shared store: several
+  Netlify instances at once can add up to more, so it brakes bursts and is not an exact site quota. Health, pregnancy and death
   questions never get a model reading: an unambiguous word list (`src/lib/tarot/ai/sensitive.ts`) cuts them
   before the call, and the model itself must open its answer with `SENSIBLE: SI|NO` (anything but a clean `NO`
   shows the template reading).
@@ -47,8 +50,12 @@ Several things block work and require the repo owner's accounts:
   Cloudflare account of the school, Managed mode, the site's hostname. With **both** set, `POST /api/tarot/lectura-ia`
   requires a token verified by `siteverify` before calling Gemini (no token or a rejected one: `403 {parrafos:null}`)
   and the CSP adds `https://challenges.cloudflare.com` to `script-src`, `frame-src` and `connect-src`; with either
-  missing, the endpoint works without it. Only the written reading is protected. Local test keys and their behaviour
-  are in `webApp/.env.example`.
+  missing, the endpoint works without it, and the server logs `tarot_ai_turnstile_misconfigured` once per instance
+  with the name of the missing variable (never a value; T-108). `siteverify` must also return the action
+  `lectura-ia` and, when `SITE_URL` is set, the hostname of `SITE_URL` (a token solved on another hostname is a
+  `403`); with Cloudflare's test secrets the hostname is not compared, because they always answer `example.com`.
+  A visitor on a hostname other than `SITE_URL`'s (for example the `*.netlify.app` one) gets only the template
+  reading. Only the written reading is protected. Local test keys and their behaviour are in `webApp/.env.example`.
 - **Gmail App Password** (T-090, stopgap until a domain exists): 2-step verification on
   `despiertohumano@gmail.com`, an App Password, then `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`,
   `SMTP_SECURE=true`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM_ADDRESS=despiertohumano@gmail.com`.

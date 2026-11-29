@@ -37,6 +37,19 @@ describe("classifyDomain", () => {
   });
 });
 
+// T-108 · R5-O3: «medicina» como carrera y el dolor de una separación no son el tema salud.
+describe("classifyDomain · salud sin cortes de más (T-108)", () => {
+  it.each(["¿Me conviene estudiar medicina?", "¿Supero el dolor de la separación?", "¿La medicina como carrera es para mí?", "Me duele que no me llame"])("%s no es salud", (q) => {
+    expect(classifyDomain(q)).not.toBe("salud");
+  });
+  it.each(["¿Qué dice el médico?", "¿Sirve la medicación?", "tengo dolor de cabeza todos los días", "dolores de espalda", "¿cómo sigue mi embarazo?", "¿Me va bien la operación?", "¿funciona el tratamiento?"])(
+    "%s sigue siendo salud",
+    (q) => {
+      expect(classifyDomain(q)).toBe("salud");
+    },
+  );
+});
+
 describe("buildReading", () => {
   const ppf: Reading = { spread: "pasado-presente-futuro", cards: [{ indice: idx("la-torre"), reversed: false }, { indice: idx("el-sol"), reversed: true }, { indice: idx("reina-de-copas"), reversed: false }] };
 
