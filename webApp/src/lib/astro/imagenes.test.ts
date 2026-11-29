@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BODY_NAMES, BODY_IDS, SIGNS, SIGN_IDS } from "./zodiac";
 import { HOUSE_KEYS } from "./prose";
-import { CASA_IMAGES, CREDITO_DIOSES, CREDITO_NUMERALES, CREDITO_PLANETAS, CREDITO_PUNTOS, CREDITO_SIGNOS, PLANET_IMAGES, POINT_IMAGES, SIGN_IMAGES, figuraDeCasa, figuraDeCuerpo, figuraDePlaneta } from "./imagenes";
+import { CASA_IMAGES, CREDITO_DIOSES, CREDITO_LILITH, CREDITO_NUMERALES, CREDITO_URANO, CREDITO_PLANETAS, CREDITO_PUNTOS, CREDITO_SIGNOS, PLANET_IMAGES, POINT_IMAGES, SIGN_IMAGES, figuraDeCasa, figuraDeCuerpo, figuraDePlaneta } from "./imagenes";
 
 // La imagen es la lámina entera dentro de un marco (T-114, T-115): ~125 a 225 kB medidos a 500 px de encuadre y calidad 66 (T-115, marco de Cranach).
 // Con 250 kB queda margen para rehacerlas con el papel original sin cambiar el tope; la silueta anterior pesaba <120 kB.
@@ -53,11 +53,12 @@ describe("T-109 · figuras de los signos", () => {
 
 const CLASICOS = ["sol", "luna", "mercurio", "venus", "marte", "jupiter", "saturno"] as const;
 const DIOSES = ["neptuno", "pluton"] as const;
+const CON_PLANCHA_PROPIA = ["urano"] as const;
 
 describe("T-111 · figuras de los planetas clásicos", () => {
-  it("hay figura para los siete planetas clásicos (Beham) y para Neptuno y Plutón (Caraglio), y para ningún otro cuerpo", () => {
-    expect(Object.keys(PLANET_IMAGES).sort()).toEqual([...CLASICOS, ...DIOSES].sort());
-    for (const id of BODY_IDS) expect(figuraDePlaneta(id) !== undefined).toBe(([...CLASICOS, ...DIOSES] as readonly string[]).includes(id));
+  it("hay figura para los siete clásicos (Beham), Neptuno y Plutón (Caraglio) y Urano (Pencz); los puntos van en su catálogo", () => {
+    expect(Object.keys(PLANET_IMAGES).sort()).toEqual([...CLASICOS, ...DIOSES, ...CON_PLANCHA_PROPIA].sort());
+    for (const id of BODY_IDS) expect(figuraDePlaneta(id) !== undefined).toBe(([...CLASICOS, ...DIOSES, ...CON_PLANCHA_PROPIA] as readonly string[]).includes(id));
   });
 
   it.each(CLASICOS)("%s: el archivo existe, es WebP con alfa y sus medidas son las declaradas", (id) => {
@@ -80,7 +81,7 @@ describe("T-111 · figuras de los planetas clásicos", () => {
   });
 
   it("«alta» sale de la proporción real del archivo: los siete de Beham y los dos de Caraglio lo son", () => {
-    for (const id of [...CLASICOS, ...DIOSES]) expect(PLANET_IMAGES[id].alta).toBe(true);
+    for (const id of [...CLASICOS, ...DIOSES, ...CON_PLANCHA_PROPIA]) expect(PLANET_IMAGES[id].alta).toBe(true);
     for (const f of [...Object.values(SIGN_IMAGES), ...Object.values(POINT_IMAGES), ...Object.values(PLANET_IMAGES)]) expect(f.alta).toBe(f.height > f.width * 1.15);
   });
 
@@ -104,14 +105,13 @@ describe("T-111 · figuras de los planetas clásicos", () => {
   });
 });
 
-const PUNTOS = ["quiron", "nodo_norte"] as const;
+const PUNTOS = ["quiron", "nodo_norte", "lilith_media"] as const;
 
 describe("T-112 · figuras de Quirón y del Nodo Norte", () => {
-  it("hay figura para esos dos puntos y para ningún otro; los planetas siguen en su catálogo", () => {
+  it("hay figura para los tres puntos y ya no queda ningún cuerpo sin figura", () => {
     expect(Object.keys(POINT_IMAGES).sort()).toEqual([...PUNTOS].sort());
     for (const id of BODY_IDS) {
-      const esperado = ([...CLASICOS, ...DIOSES, ...PUNTOS] as readonly string[]).includes(id);
-      expect(figuraDeCuerpo(id) !== undefined, id).toBe(esperado);
+      expect(figuraDeCuerpo(id), id).toBeDefined();
     }
     expect(figuraDePlaneta("quiron")).toBeUndefined();
     expect(figuraDeCuerpo("marte")).toBe(PLANET_IMAGES.marte);
@@ -160,8 +160,10 @@ describe("T-113 · Neptuno y Plutón de Caraglio", () => {
 
   it("cada serie lleva su crédito en cada figura", () => {
     for (const id of CLASICOS) expect(PLANET_IMAGES[id].credito).toBe(CREDITO_PLANETAS);
+    expect(PLANET_IMAGES.urano.credito).toBe(CREDITO_URANO);
+    expect(POINT_IMAGES.lilith_media.credito).toBe(CREDITO_LILITH);
     for (const id of SIGN_IDS) expect(SIGN_IMAGES[id].credito).toBe(CREDITO_SIGNOS);
-    for (const id of PUNTOS) expect(POINT_IMAGES[id].credito).toBe(CREDITO_PUNTOS);
+    for (const id of (["quiron", "nodo_norte"] as const)) expect(POINT_IMAGES[id].credito).toBe(CREDITO_PUNTOS);
   });
 });
 
@@ -195,5 +197,29 @@ describe("T-113 · numerales de las 12 casas", () => {
   it("el crédito del alfabeto nombra autor, obra, año, museo y dominio público, con comillas dobles", () => {
     expect(CREDITO_NUMERALES).toBe("Letras de Luca Pacioli, “De divina proportione” (1509), Metropolitan Museum, dominio público");
     expect(CREDITO_NUMERALES).not.toMatch(/[«»]/);
+  });
+});
+
+describe("T-116 · Urano (Pencz) y Lilith (Saenredam)", () => {
+  it("Urano: archivo, medidas, peso, alt que dice lo que se ve y crédito de Pencz", () => {
+    const img = PLANET_IMAGES.urano;
+    expect(img.src).toBe("/astro/planetas/urano.webp");
+    expect(medidas(publico(img.src))).toEqual({ width: img.width, height: img.height });
+    expect(readFileSync(publico(img.src)).length / 1024).toBeLessThan(TOPE_KB);
+    expect(img.alt).toBe(`La Astronomía: grabado de Georg Pencz, hacia 1540,${ORLA}`);
+    expect(img.alt).not.toMatch(/Urano/);
+    expect(img.credito).toBe(CREDITO_URANO);
+    expect(CREDITO_URANO).toBe("Georg Pencz, “Astronomía” de las siete artes liberales (1539–1543), Rijksmuseum, dominio público (CC0). Marco: Lucas Cranach el Viejo y taller, Metropolitan Museum, dominio público (CC0).");
+  });
+
+  it("Lilith: archivo, medidas, peso, alt que dice lo que se ve y crédito de Saenredam", () => {
+    const img = POINT_IMAGES.lilith_media;
+    expect(img.src).toBe("/astro/puntos/lilith_media.webp");
+    expect(medidas(publico(img.src))).toEqual({ width: img.width, height: img.height });
+    expect(readFileSync(publico(img.src)).length / 1024).toBeLessThan(TOPE_KB);
+    expect(img.alt).toBe(`La Caída, con la serpiente de rostro de mujer: grabado de Jan Saenredam, 1597,${ORLA}`);
+    expect(img.alt).not.toMatch(/Lilith/);
+    expect(img.credito).toBe(CREDITO_LILITH);
+    expect(CREDITO_LILITH).toBe("Jan Saenredam, “La Caída” (1597), Rijksmuseum, dominio público. Marco: Lucas Cranach el Viejo y taller, Metropolitan Museum, dominio público (CC0).");
   });
 });
