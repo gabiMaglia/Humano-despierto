@@ -217,9 +217,9 @@ describe("T-116 · Urano (Pencz) y Lilith (Saenredam)", () => {
     expect(img.src).toBe("/astro/puntos/lilith_media.webp");
     expect(medidas(publico(img.src))).toEqual({ width: img.width, height: img.height });
     expect(readFileSync(publico(img.src)).length / 1024).toBeLessThan(TOPE_KB);
-    expect(img.alt).toBe(`La Caída, con la serpiente de rostro de mujer: grabado de Jan Saenredam según Hendrick Goltzius, 1597,${ORLA}`);
+    expect(img.alt).toBe(`La Caída, con la serpiente de rostro de mujer: grabado de Jan Saenredam, 1597,${ORLA}`);
     expect(img.alt).not.toMatch(/Lilith/);
     expect(img.credito).toBe(CREDITO_LILITH);
-    expect(CREDITO_LILITH).toBe("Jan Saenredam según Hendrick Goltzius, “La Caída” (1597), Rijksmuseum, dominio público. Marco: Lucas Cranach el Viejo y taller, Metropolitan Museum, dominio público (CC0).");
+    expect(CREDITO_LILITH).toBe("Jan Saenredam, “La Caída” (1597), Rijksmuseum, dominio público. Marco: Lucas Cranach el Viejo y taller, Metropolitan Museum, dominio público (CC0).");
   });
 });

@@ -24,7 +24,7 @@ export const CREDITO_PUNTOS = CREDITO_SIGNOS;
 export const CREDITO_PLANETAS = `Hans Sebald Beham, “Los siete planetas con los signos del zodíaco” (1539), Rijksmuseum, dominio público (CC0). ${CREDITO_ORLA}`;
 export const CREDITO_DIOSES = `Jacopo Caraglio según Rosso Fiorentino, “Dioses y diosas en nichos” (1526), Metropolitan Museum, dominio público (CC0). ${CREDITO_ORLA}`;
 export const CREDITO_URANO = `Georg Pencz, “Astronomía” de las siete artes liberales (1539–1543), Rijksmuseum, dominio público (CC0). ${CREDITO_ORLA}`;
-export const CREDITO_LILITH = `Jan Saenredam según Hendrick Goltzius, “La Caída” (1597), Rijksmuseum, dominio público. ${CREDITO_ORLA}`;
+export const CREDITO_LILITH = `Jan Saenredam, “La Caída” (1597), Rijksmuseum, dominio público. ${CREDITO_ORLA}`;
 export const CREDITO_NUMERALES = "Letras de Luca Pacioli, “De divina proportione” (1509), Metropolitan Museum, dominio público";
 
 const figura = (src: string, [width, height]: [number, number], alt: string, credito: string): Figura => ({
@@ -97,7 +97,7 @@ const NOMBRE_FIGURA: Record<PuntoConFigura, string> = { quiron: "del Centauro", 
 
 export const POINT_IMAGES = Object.fromEntries(
   (Object.keys(MEDIDAS_PUNTOS) as PuntoConFigura[]).map((id) => id === "lilith_media"
-    ? [id, figura("/astro/puntos/lilith_media.webp", [...MEDIDAS_PUNTOS.lilith_media], `La Caída, con la serpiente de rostro de mujer: grabado de Jan Saenredam según Hendrick Goltzius, 1597${ALT_ORLA}`, CREDITO_LILITH)]
+    ? [id, figura("/astro/puntos/lilith_media.webp", [...MEDIDAS_PUNTOS.lilith_media], `La Caída, con la serpiente de rostro de mujer: grabado de Jan Saenredam, 1597${ALT_ORLA}`, CREDITO_LILITH)]
     : [
     id,
     figura(`/astro/puntos/${id}.webp`, [...MEDIDAS_PUNTOS[id]], `Figura ${NOMBRE_FIGURA[id]}: grabado de Johannes Hevelius, 1690${ALT_ORLA}`, CREDITO_PUNTOS),
