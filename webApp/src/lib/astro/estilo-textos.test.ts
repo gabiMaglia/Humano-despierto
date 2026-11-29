@@ -55,7 +55,7 @@ describe("sombras de signo sin muletilla (T-104)", () => {
 // Raíz de cinco letras de las palabras de cinco o más: «intimidad» e «íntimo» cuentan como la misma idea, y «celos» y «libre» también entran.
 // Las palabras de relleno no cuentan: se repiten en cualquier texto sin que sea la misma idea.
 const RELLENO = new Set(
-  "perso tradi posic puede puedo puedes pueda cuand quien tiene tenes sabes desde donde entre sobre hasta cosas lugar forma tiemp otros otras otro otra estas estos esta este ellos aunqu porqu tambi siempre sient mucho mucha muchos muchas veces hacen hacer cada mismo misma algun alguna vos tuyo tuyas aquel aquella ahora entonces tanto tanta cuyo prime mejor vuelv suele haces quere ayuda parte apare falta ideas creas actua sumas dific conve ajena claro vagos".split(" "),
+  "perso tradi posic puede puedo puedes pueda cuand quien tiene tenes sabes desde donde entre sobre hasta cosas lugar forma tiemp otros otras otro otra estas estos esta este ellos aunqu porqu tambi siempre sient mucho mucha muchos muchas veces hacen hacer cada mismo misma algun alguna vos tuyo tuyas aquel aquella ahora entonces tanto tanta cuyo prime mejor vuelv suele haces quere".split(" "),
 );
 const raices = (t: string): Set<string> =>
   new Set(
