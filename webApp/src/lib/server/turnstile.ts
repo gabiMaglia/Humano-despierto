@@ -59,13 +59,23 @@ export async function verifyTurnstile(token: unknown, deps: VerifyDeps): Promise
 
 const normalizeHost = (h: string) => h.trim().toLowerCase().replace(/\.+$/, "");
 
-/** Hostname de SITE_URL aunque venga sin esquema («dominio.com», «//dominio.com») o con punto final. */
+// Un hostname plausible: etiquetas DNS separadas por puntos (al menos dos), o «localhost».
+const PLAUSIBLE_HOST = /^(?:localhost|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]{2,})$/;
+
+/**
+ * Hostname de SITE_URL aunque venga sin esquema («dominio.com», «//dominio.com»), en mayúsculas o con
+ * punto final. Si no sale uno plausible (comillas, «https:/host», una sola etiqueta, una lista), undefined.
+ */
 export function siteHostname(siteUrl: string | undefined): string | undefined {
   const raw = siteUrl?.trim();
   if (!raw) return undefined;
-  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw.replace(/^\/+/, "")}`;
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^[^:/]+:\d+(?:\/|$)/.test(raw);
+  // Con esquema, tiene que seguir «//»: «https:/host» o «https:host» no son una URL que alguien quiso escribir.
+  if (hasScheme && !/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) return undefined;
+  const withScheme = hasScheme ? raw : `https://${raw.replace(/^\/+/, "")}`;
   try {
-    return normalizeHost(new URL(withScheme).hostname) || undefined;
+    const host = normalizeHost(new URL(withScheme).hostname);
+    return PLAUSIBLE_HOST.test(host) ? host : undefined;
   } catch {
     return undefined;
   }

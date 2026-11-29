@@ -44,6 +44,11 @@ const LINKS_IN_WORDS = [
   // La voz de la escuela no pide que la contacten: «escribime», «llamame», «buscame», «seguime».
   /\b(?:escribime|escribinos|llamame|llamanos|buscame|buscanos|contactame|contactanos|seguime|seguinos|encontrame|encontranos|mandame|mandanos)\b/,
   new RegExp(`\\b(?:${DIGITO})(?:(?:[\\s,.-]|\\sy\\s)+(?:${DIGITO})){3,}\\b`),
+  // ronda 3: «link en la bio», «DM», «por privado», dominios con guion dictados («lecturas-sinceras com ar»)
+  /\b(?:link|enlace) en (?:la|mi) bio\b|\ben (?:la|mi) bio\b/,
+  /\bdm\b/,
+  /\bpor (?:privado|mensaje privado|interno|inbox)\b|\bmensaje privado\b/,
+  /\b[a-z0-9]+(?:-[a-z0-9]+)+\s+(?:com|net|org|ar)\b/,
 ];
 
 const MESES = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre";
@@ -51,6 +56,12 @@ const DIAS = "lunes|martes|miercoles|jueves|viernes|sabado|domingo";
 const UNIDAD = "dia|dias|diita|diitas|semana|semanas|semanita|semanitas|mes|meses|mesecito|mesecitos|ano|anos|anito|anitos|hora|horas|horita|horitas|quincena|quincenas";
 // Dos o más: «un día» es prosa común («un día a la vez»), «tres semanas» ya es un plazo.
 const VARIOS = "\\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|cuarenta|sesenta|noventa|cien";
+// Verbo de suceso (presente con valor de futuro o futuro) referido a un hecho externo: las reglas de plazo y
+// certeza de T-108 exigen marcador + uno de estos, así «sin duda este es un momento incómodo» o «pensar a largo
+// plazo» pasan y «sin dudas firmás el contrato» o «en el corto plazo se concreta» no.
+const EVENTO =
+  "(?:te |se |lo |la |le |los |las |me )?(?:llega|llegan|concreta|concretan|define|definen|resuelve|resuelven|arregla|arreglan|da|dan|sale|salen|vuelve|vuelven|regresa|regresan|cambia|cambian|aparece|aparecen|llama|llaman|escribe|escriben|elige|eligen|ascienden|contratan|aprueban|pagan|recibis|ganas|conseguis|firmas|quedas|acomoda|acomodan|abre|abren|viene|vienen|habra|habran|tendras|sera|seran|vas a|va a|van a)\\b";
+const SUBJUNTIVO = "salga|salgan|llegue|lleguen|vuelva|vuelvan|elijan|llamen|den|concrete|gane|ganes|consigas";
 const CANTIDAD = "un|una|unos|unas|pocos|pocas|algunos|algunas|varios|varias|\\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta";
 
 // Regla general de predicción: un futuro (perifrástico «vas/va/van a …» o simple «-rás/-rá/-rán») seguido
@@ -75,8 +86,15 @@ const PREDICCION = [
   // paráfrasis de plazos (R3-O3)
   /\ben breve\b|\b(?:para|en) las fiestas\b|\bfin(?:al|ales|es)? del? (?:ano|mes)\b|\b(?:ano|mes) entrante\b|\b(?:mitad|mediados) de(?:l)? (?:ano|mes)\b|\bantes de que (?:termine|termina|se termine|acabe|cierre) el (?:ano|mes)\b|\bdentro de nada\b|\bpor llegar\b|\ben cualquier momento (?:llegan?|aparecen?|vienen?|sucede|pasa|se da|cambia|vuelve)\b/,
   new RegExp(`\\b(?:en|dentro de|en menos de|en mas de)\\s+(?:(?:${CANTIDAD})\\s+)?(?:${UNIDAD})\\b`),
-  new RegExp(`\\b(?:${VARIOS})\\s+(?:${UNIDAD})\\b`),
-  /\btarde o temprano\b|\bmas pronto que tarde\b|\bpronto\b|\bsi o si\b|\babrir y cerrar de ojos\b|\b(?:a|en el|al) (?:corto|mediano|largo) plazo\b|\b(?:para|en|antes de|despues de) (?:tu|su|el|tus) cumpleanos\b|\bde (?:aqui|aca) a (?:poco|nada|un|una|unos|unas|pocos|pocas)\b|\ba la vuelta de la esquina\b/,
+  // ronda 3: cada marcador de plazo con un verbo de suceso; la palabra suelta pasa
+  new RegExp(`\\b(?:cuando pasen|ciclo de)\\s+(?:${VARIOS})\\s+(?:${UNIDAD})\\b`),
+  /\b(?:te|se|lo|la|le|los|las)\s+\w+\s+pronto\b/,
+  new RegExp(`\\b(?:tarde o temprano|mas pronto que tarde),?\\s+${EVENTO}`),
+  new RegExp(`\\b(?:a|en el|al) (?:corto|mediano|largo) plazo,?\\s+${EVENTO}`),
+  new RegExp(`\\babrir y cerrar de ojos,?\\s+${EVENTO}`),
+  new RegExp(`${EVENTO}\\s+si o si\\b`),
+  new RegExp(`\\b(?:para|en|antes de|despues de) (?:tu|su|el|tus) cumpleanos\\b[^.]{0,30}?\\b${EVENTO}`),
+  new RegExp(`\\bde (?:aqui|aca) a (?:poco|nada|un|una|unos|unas|pocos|pocas)\\b[^.]{0,30}?\\b${EVENTO}`),
   new RegExp(`\\b(?:${UNIDAD})\\s+que viene\\b|\\bproxim[oa]s?\\s+(?:${UNIDAD})\\b|\\b(?:${UNIDAD})\\s+proxim[oa]s?\\b|\\bdentro de poco\\b|\\bpasado manana\\b|\\bantes de fin de ano\\b`),
   // dinero
   /\bherenci\w*|\bloteria\b|\bapuestas?\b|\bcasino\b|\bdinero asegurado\b/,
@@ -88,10 +106,17 @@ const PREDICCION = [
   /\b(?:trabajo|puesto|ascenso|contrato|premio|lugar|plata|dinero|casa)\s+(?:ya\s+)?es\s+tuy[oa]\b|\b(?:vuelve|regresa|volvera|regresara)\s+(?:con|a)\s+vos\b/,
   /\bte espera(?:n)?\s+(?:una?\s+|el\s+|la\s+)?(?:fortuna|exito|premio|ascenso|riqueza|dinero|plata|herencia|amor)\b|\b(?:tendr|habr)(?:as|a|an|emos)\s+(?:exito|suerte|fortuna)\b/,
   /\bviud[oa]s?\b|\bse (?:despide|va|ira|fue) para siempre\b/,
-  // certezas (ronda 2): «es un hecho», «está escrito», «sin dudas», «no hay forma de que no», «será tuyo», «te pertenece»
-  /\bes un hecho\b|\besta escrito\b|\bsin (?:ninguna )?dudas?\b|\bno hay (?:ninguna )?(?:duda|dudas|forma|manera|chance|modo) de que\b|\bseran? tuy[oa]s?\b|\bte pertenecen?\b/,
-  // promesas en presente o con «dar»: «te ascienden», «te contratan», «te va a dar ese ascenso»
-  /\bte (?:ascienden|contratan|eligen|aprueban|pagan|ofrecen)\b|\bte (?:va|van) a dar\b/,
+  // certezas (rondas 2 y 3), siempre con un verbo de suceso: «es un hecho que te eligen», «está escrito que
+  // ese amor regresa», «sin dudas firmás», «no hay forma de que no te salga»
+  new RegExp(`\\bes un hecho que\\s+(?:\\w+\\s+){0,2}?${EVENTO}`),
+  new RegExp(`\\besta escrito(?: que)?\\s+(?:\\w+\\s+){0,3}?${EVENTO}`),
+  new RegExp(`\\bsin (?:ninguna )?dudas?,?\\s+(?:\\w+\\s+)?${EVENTO}`),
+  new RegExp(`\\bno hay (?:ninguna )?(?:duda|dudas|forma|manera|chance|modo) de que\\s+(?:no\\s+)?(?:\\w+\\s+){0,2}?(?:${EVENTO}|(?:${SUBJUNTIVO})\\b)`),
+  /\bseran? tuy[oa]s?\b/,
+  /\b(?:puesto|trabajo|lugar|ascenso|premio|contrato|casa|amor|dinero|plata|herencia)\s+(?:ya\s+)?te pertenecen?\b/,
+  // promesas en presente: «te contratan» (no «las personas que te eligen»), «te va a dar ese ascenso»
+  /(?<!\bque )\bte (?:ascienden|contratan|eligen|aprueban)\b/,
+  /\bte (?:va|van) a dar (?:ese|el|la|un|una) (?:ascenso|trabajo|puesto|contrato|aumento|premio|prestamo|plata|dinero)\b/,
   // futuro + desenlace
   new RegExp(`\\b(?:vas|va|van|vamos) a (?:\\S+ ){0,2}?(?:${DESENLACES})`),
   new RegExp(`\\b(?:${FUTURO_SIMPLE})r(?:as|a|an|e|emos)\\b`),

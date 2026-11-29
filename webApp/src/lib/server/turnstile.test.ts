@@ -195,3 +195,23 @@ describe("humanCheckFromEnv · SITE_URL normalizada (T-108 V4)", () => {
     expect(warn.mock.calls.filter((c) => String(c[0]).includes("turnstile_hostname_unchecked"))).toHaveLength(0);
   });
 });
+
+// T-108 ronda 3: un SITE_URL del que no sale un hostname plausible es inválido: aviso único y sin comparar.
+describe("siteHostname · plausible (T-108 ronda 3)", () => {
+  it.each(['"https://humano-despierto.netlify.app"', "https:/humano-despierto.netlify.app", "https://intranet", "https://humano-despierto.netlify.app,https://otra", "https:humanodespierto.com", "javascript:alert(1)"])(
+    "%j no da hostname",
+    async (url) => {
+      const { siteHostname } = await import("./turnstile");
+      expect(siteHostname(url)).toBeUndefined();
+    },
+  );
+  it.each([
+    ["localhost:3000", "localhost"],
+    ["http://localhost:3000", "localhost"],
+    ["humano-despierto.netlify.app:443", "humano-despierto.netlify.app"],
+    [" HTTPS://HUMANO-DESPIERTO.NETLIFY.APP./ ", "humano-despierto.netlify.app"],
+  ])("%j da %s", async (url, host) => {
+    const { siteHostname } = await import("./turnstile");
+    expect(siteHostname(url)).toBe(host);
+  });
+});

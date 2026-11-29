@@ -6,10 +6,9 @@ import { humanCheckFromEnv, type HumanCheck, type HumanCheckResult } from "@/lib
 import { clientIpFrom } from "@/lib/rate-limit/core";
 import { GEMINI_CALLS_PER_MINUTE, geminiModel, GeminiError, minuteCap, ModelCapError, withMinuteCap, type ModelCall } from "@/lib/server/gemini";
 import { guardReading, type GuardReason, type GuardResult } from "@/lib/tarot/ai/guard";
-import { isSensitiveQuestion, readVerdict } from "@/lib/tarot/ai/sensitive";
+import { isQuestionCut, readVerdict } from "@/lib/tarot/ai/sensitive";
 import { buildUserMessage, SYSTEM_PROMPT } from "@/lib/tarot/ai/prompt";
 import { decodeReading } from "@/lib/tarot/codec";
-import { isHealthTopic } from "@/lib/tarot/health-words";
 import { sanitizeQuestion } from "@/lib/tarot/question";
 import { buildReading, type ReadingFacts } from "@/lib/tarot/reading";
 
@@ -58,8 +57,8 @@ export async function writeTarotReading(facts: ReadingFacts, deps: { model: Mode
   if (!deps.model) return null;
   // Salud, embarazo o muerte: no se le preguntan al modelo. El tema detectado no alcanza ("amor" le gana a
   // "salud" en "¿voy a quedar embarazada de mi novio?"), por eso además se mira la pregunta.
-  // `isHealthTopic` mira la salud aunque el tema de las plantillas sea otro («¿dolor de pecho es del corazón?» es "amor").
-  if (facts.domain === "salud" || isHealthTopic(facts.question) || isSensitiveQuestion(facts.question)) return null;
+  // `isQuestionCut` mira la salud aunque el tema de las plantillas sea otro («¿dolor de pecho es del corazón?» es "amor").
+  if (facts.domain === "salud" || isQuestionCut(facts.question)) return null;
   const model = deps.model;
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,10 +74,11 @@ export async function writeTarotReading(facts: ReadingFacts, deps: { model: Mode
     for (let attempt = 1; ; attempt++) {
       const raw = await Promise.race([model(request), deadline]);
       if (raw === null) return fail("empty");
-      // El modelo declara primero si la pregunta trata de salud, embarazo o muerte: ahí no se muestra nada.
+      // El modelo declara primero si la pregunta trata de salud, embarazo o muerte. Todo lo que no sea un NO
+      // limpio (también un veredicto ilegible) cierra sin reintento: el reintento es solo para el cuerpo.
       const verdict = readVerdict(raw);
-      if (verdict?.sensitive) return fail("sensible");
-      const checked: GuardResult = verdict ? guardReading(verdict.text, facts) : { ok: false, reason: "formato" };
+      if (verdict.sensitive) return fail("sensible");
+      const checked: GuardResult = guardReading(verdict.text, facts);
       if (checked.ok) return checked.paragraphs;
       if (attempt >= MAX_ATTEMPTS || !RETRYABLE.has(checked.reason)) return fail("guard", { guard: checked.reason, attempt });
     }
@@ -135,6 +135,8 @@ export async function handleTarotAiRequest(
   // Se vuelve a decodificar la tirada: del cliente solo llega la misma codificación que la URL.
   const reading = decodeReading(t, c);
   if (!reading) return bad();
+  // La pregunta original también pasa por el corte: el saneado quita invisibles que a veces separaban palabras.
+  if (typeof q === "string" && isQuestionCut(q)) return NextResponse.json({ parrafos: null });
   const facts = buildReading(reading, sanitizeQuestion(typeof q === "string" ? q : null));
   const parrafos = await writeTarotReading(facts, { model, timeoutMs: TAROT_AI_TIMEOUT_MS });
   return NextResponse.json({ parrafos });

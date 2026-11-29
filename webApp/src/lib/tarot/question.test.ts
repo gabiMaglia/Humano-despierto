@@ -23,6 +23,12 @@ describe("sanitizeQuestion", () => {
   it("solo caracteres de ancho cero → null", () => {
     expect(sanitizeQuestion("\u200B\u200C\u200D\uFEFF\u2028\u2029")).toBeNull();
   });
+  // T-108 ronda 3: los de ancho cero se quitan (no se cambian por un espacio): «embara\u200Bzo» es «embarazo».
+  it("quita los caracteres de ancho cero sin partir la palabra", () => {
+    expect(sanitizeQuestion("¿embara\u200Bzo?")).toBe("¿embarazo?");
+    expect(sanitizeQuestion("can\u200C\u200Dcer\uFEFF\u2060")).toBe("cancer");
+    expect(sanitizeQuestion("sen\u00ADsible")).toBe("sensible");
+  });
   it("colapsa un NBSP interior en un espacio normal", () => {
     expect(sanitizeQuestion("hola\u00A0\u00A0mundo")).toBe("hola mundo");
   });

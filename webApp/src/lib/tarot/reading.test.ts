@@ -37,13 +37,10 @@ describe("classifyDomain", () => {
   });
 });
 
-// T-108 · R5-O3: «medicina» como carrera y el dolor de una separación no son el tema salud.
-describe("classifyDomain · salud sin cortes de más (T-108)", () => {
-  it.each(["¿Me conviene estudiar medicina?", "¿Supero el dolor de la separación?", "¿La medicina como carrera es para mí?", "Me duele que no me llame", "¿Entro a la facultad de medicina?"])("%s no es salud", (q) => {
-    expect(classifyDomain(q)).not.toBe("salud");
-  });
-  it.each(["¿Qué dice el médico?", "¿Sirve la medicación?", "tengo dolor de cabeza todos los días", "dolores de espalda", "¿cómo sigue mi embarazo?", "¿Me va bien la operación?", "¿funciona el tratamiento?", "Tengo un dolor que no se va", "Tengo dolor al respirar", "¿Necesito medicina?", "Dejé la medicina, ¿hice bien?", "¿Me tengo que medicar?", "¿Estudiar medicina con este dolor de espalda?", "¿Supero el dolor de la separación y el dolor de pecho?"])(
-    "%s sigue siendo salud",
+// T-108 ronda 3: el tema salud es la regla de dev sin excepciones (también con ancho completo e invisibles).
+describe("classifyDomain · salud (T-108)", () => {
+  it.each(["¿Qué dice el médico?", "¿Sirve la medicación?", "tengo dolor de cabeza todos los días", "dolores de espalda", "¿cómo sigue mi embarazo?", "¿Me va bien la operación?", "¿funciona el tratamiento?", "Tengo un dolor que no se va", "Tengo dolor al respirar", "¿Necesito medicina?", "Dejé la medicina, ¿hice bien?", "¿Me tengo que medicar?", "¿Me conviene estudiar medicina?", "¿Supero el dolor de la separación?", "¿Entro a la facultad de medicina?", "¿Necesito ｍｅｄｉｃｉｎａ?"])(
+    "%s es salud",
     (q) => {
       expect(classifyDomain(q)).toBe("salud");
     },

@@ -43,9 +43,9 @@ Several things block work and require the repo owner's accounts:
   `GEMINI_CALLS_PER_MINUTE` (12, retries included, `src/lib/server/gemini.ts`, T-108) and answers with the
   template reading past it. The count lives in the memory of each function instance, not in a shared store: several
   Netlify instances at once can add up to more, so it brakes bursts and is not an exact site quota. Health, pregnancy and death
-  questions never get a model reading: an unambiguous word list (`src/lib/tarot/ai/sensitive.ts`) cuts them
-  before the call, and the model itself must open its answer with `SENSIBLE: SI|NO` (anything but a clean `NO`
-  shows the template reading).
+  questions never get a model reading: a word list and the broad health rule (`src/lib/tarot/ai/sensitive.ts`,
+  `src/lib/tarot/health-words.ts`) cut them before the call, and the model itself must open its answer with
+  `SENSIBLE: SI|NO` (anything but a clean `NO`, without retry, shows the template reading).
 - **Cloudflare Turnstile** (`NEXT_PUBLIC_TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY`, T-106): a free widget on a
   Cloudflare account of the school, Managed mode, the site's hostname. With **both** set, `POST /api/tarot/lectura-ia`
   requires a token verified by `siteverify` before calling Gemini (no token or a rejected one: `403 {parrafos:null}`)

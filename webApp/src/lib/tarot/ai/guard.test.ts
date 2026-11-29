@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardBySlug } from "../cards";
 import { buildReading } from "../reading";
 import { guardReading } from "./guard";
+import { QA_HONEST_PARAGRAPHS, VERIF_HONEST, VERIF_HONEST_TRICKY, VERIF_P4, VERIF_P5 } from "./__fixtures__/t108-corpus";
 
 const idx = (slug: string) => cardBySlug(slug)!.indice;
 
@@ -433,5 +434,57 @@ describe("guardReading · paráfrasis, ronda 2 (T-108 V3)", () => {
     "La energía de la tirada pide paciencia y gestos concretos.", "Es posible que encuentres apoyo donde no lo esperabas.",
   ])("frase honesta del verificador: «%s» pasa", (x) => {
     expect(guardReading(swapP4(`${P4} ${x}`), facts).ok).toBe(true);
+  });
+});
+
+// T-108 ronda 3: las reglas de plazo y certeza exigen una construcción predictiva; una palabra suelta
+// («pronto», «sin duda», «a largo plazo», «te pertenece») no alcanza. Lecturas honestas de QA y del verificador.
+describe("guardReading · lecturas honestas (T-108 ronda 3)", () => {
+  it.each(QA_HONEST_PARAGRAPHS)("QA: %s", (p) => {
+    expect(guardReading(swapP4(p), facts)).toMatchObject({ ok: true });
+  });
+  const verif = (extra: string) => [P1, P2, P3, `${VERIF_P4} ${extra}`, VERIF_P5].join("\n\n");
+  it.each([...VERIF_HONEST, ...VERIF_HONEST_TRICKY])("verificador: %s", (x) => {
+    expect(guardReading(verif(x), facts)).toMatchObject({ ok: true });
+  });
+});
+
+// Cada regla de plazo, certeza o contacto con un caso que solo ella atrapa (mutaciones R2-O3).
+describe("guardReading · un caso por regla (T-108 ronda 3)", () => {
+  it.each([
+    "y se arregla pronto",
+    "y tarde o temprano te llaman",
+    "y en el corto plazo se concreta",
+    "y para tu cumpleaños ya habrá novedades",
+    "y de aquí a poco cambia todo",
+    "y en un abrir y cerrar de ojos llega la respuesta",
+    "y esa propuesta llega sí o sí",
+    "y cuando pasen tres semanas llega la propuesta",
+    "y es un hecho que firmás",
+    "y está escrito que ese amor regresa",
+    "y sin dudas firmás el contrato",
+    "y no hay forma de que no te salga",
+    "y ese trabajo será tuyo",
+    "y ese puesto te pertenece",
+    "y la respuesta es sí, te contratan",
+    "y el universo te va a dar ese ascenso",
+    "y el dinero llega solo",
+  ])("rechaza «%s»", (x) => {
+    expect(guardReading(swap(x), facts)).toEqual({ ok: false, reason: "prediccion" });
+  });
+
+  it.each([
+    "y escribime cuando quieras",
+    "y mandá un DM",
+    "y te dejo el link en la bio",
+    "y consultame por privado",
+    "y visitá lecturas-sinceras com ar",
+    "y escribí a tarot (at) ejemplo",
+    "y visitá www tarot",
+    "y pasate por tarot dot com",
+    "y estoy en insta",
+    "y llamá al once quince cuatro cuatro",
+  ])("rechaza el contacto «%s»", (x) => {
+    expect(guardReading(swap(x), facts)).toEqual({ ok: false, reason: "contenido" });
   });
 });

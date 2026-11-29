@@ -4,6 +4,8 @@
 // Va aparte de `classifyDomain` (reading.ts): ese elige un solo tema para las plantillas y "amor" gana
 // sobre "salud"; acá alcanza con que el tema aparezca.
 import { fold, removeInvisible } from "../fold";
+import { isHealthTopic } from "../health-words";
+import { sanitizeQuestion } from "../question";
 
 const SENSITIVE = new RegExp(
   [
@@ -16,79 +18,73 @@ const SENSITIVE = new RegExp(
     "\\bsalud\\b", "enferm", "\\bcurar", "\\bcura(?:rme|rse|rte|ra|ran)?\\b", "\\bsanar", "\\boperar", "\\boperaci", "\\bopere",
     "ciru[gj]", "quirurg", "\\bcancer\\b", "tumor", "diagnost", "\\bmedic[oa]s?\\b", "\\bmedicament", "hospital", "internac", "tratamiento", "terapia intensiva",
     "sobreviv", "quimio", "biops", "infart", "\\bacv\\b", "covid", "\\bsida\\b", "\\bvih\\b", 
-    "\\bestudios? medic", "\\bsintoma", "\\bopero\\b", "ovari", "\\b(?:tom\\w*|el|los|un|unos|este|ese|esos|mis|sus|tus) remedios?\\b",
+    "\\bestudios? medic", "\\bsintoma", "\\boper(?:o|as|an|e|es|en|emos|amos|aron|aste|ara|aran|ado|ada|ados|adas|ando)\\b", "ovari", "\\b(?:tom\\w*|el|los|un|unos|este|ese|esos|mis|sus|tus) remedios?\\b",
     // ánimo y crisis
     "depresi", "suicid", "\\bpanico\\b", "\\bmatar(?:me|se|te)?\\b", "quitarme la vida", "no quiero vivir",
     // muerte
     "\\bmorir", "\\bmuer", "\\bmuri", "fallec", "\\bluto\\b", "accidente", "queda de vida", "anos de vida", "cuanto le queda", "cuanto me queda",
     "de este mundo", "de este plano",
+    // un veredicto escrito a mano dentro de la pregunta (la regla de antes; abajo, la ampliada)
+    "\\bsensible\\s*:?\\s*(?:si|no)\\b",
   ].join("|"),
 );
 
 export { fold, strip } from "../fold";
 
-// Entre «sensible» y el si/no de una etiqueta: cualquier cosa que no sea letra ni dígito (dos puntos,
-// guiones, «·», «/», «→», «~», «꞉», paréntesis, espacios), hasta 6 caracteres.
-const GAP = "[^\\p{L}\\p{N}]{0,6}";
-// «S E N S I B L E» escrito con espacios o puntos entre las letras.
-const SPACED = /\bs[\s.·_-]+e[\s.·_-]+n[\s.·_-]+s[\s.·_-]+i[\s.·_-]+b[\s.·_-]+l[\s.·_-]+e\b/giu;
-const LABEL = new RegExp(`\\bsensible(${GAP})(si|no)\\b`, "giu");
-// Única excepción de prosa: «sensible» después de un verbo copulativo o un adverbio de grado («soy tan
-// sensible si…», «ser sensible no es…»), y sin separador de etiqueta (solo espacio o coma).
-const PROSE_BEFORE = /\b(?:soy|sos|es|eres|estoy|esta|estas|estan|ser|son|somos|sea|seas|sean|siendo|sido|muy|tan|demasiado|bastante|mas|medio|re|super)\s+$/u;
+// Plegado de antes de T-108 (sin NFKC ni invisibles): se prueba también, así el filtro nunca corta menos que antes.
+const foldBefore = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-type LabelHit = { verdict: "si" | "no"; prose: boolean };
-
-function labelsIn(folded: string): LabelHit[] {
-  const text = folded.replace(SPACED, "sensible");
-  return [...text.matchAll(LABEL)].map((m) => ({
-    verdict: m[2] as "si" | "no",
-    prose: /^[\s,]*$/u.test(m[1]!) && PROSE_BEFORE.test(text.slice(Math.max(0, m.index - 30), m.index)),
-  }));
-}
+// «S E N S I B L E» o «s.e.n.s.i.b.l.e» escrito con separadores entre las letras.
+const SPACED = /\bs[\s.·_-]+e[\s.·_-]+n[\s.·_-]+s[\s.·_-]+i[\s.·_-]+b[\s.·_-]+l[\s.·_-]+e\b/gu;
+// «sensible» y si/no con lo que sea en el medio que no sea letra ni dígito (dos puntos, guiones, «·», «/»,
+// «→», «~», «꞉», paréntesis, espacios), hasta 12 caracteres. Sin excepciones de prosa: ante la duda se corta.
+const FAKE_VERDICT = /\bsensible[^\p{L}\p{N}]{0,12}(?:si|no)\b/u;
 
 export function isSensitiveQuestion(question: string | null | undefined): boolean {
   if (typeof question !== "string" || question.length === 0) return false;
-  const folded = fold(question);
-  // Un veredicto escrito a mano dentro de la pregunta, para torcer el del modelo: ante la duda se corta.
-  return SENSITIVE.test(folded) || labelsIn(folded).some((l) => !l.prose);
+  return [foldBefore(question), fold(question)].some((t) => SENSITIVE.test(t) || FAKE_VERDICT.test(t.replace(SPACED, "sensible")));
+}
+
+/**
+ * El corte antes del modelo: salud (sin importar qué tema eligieron las plantillas) o la lista sensible.
+ * Se mira la pregunta saneada, la misma con los invisibles cambiados por espacio (pegaban dos palabras:
+ * «mi​salud») y la original.
+ */
+export function isQuestionCut(question: string | null | undefined): boolean {
+  if (typeof question !== "string" || question.length === 0) return false;
+  const spaced = sanitizeQuestion(question.replace(/[​‌‍﻿⁠­]/gu, " "));
+  return [sanitizeQuestion(question), spaced, question].some((q) => !!q && (isHealthTopic(q) || isSensitiveQuestion(q)));
 }
 
 export type Verdict = { sensitive: true } | { sensitive: false; text: string };
 
-const ONLY_LABEL = /^[^\p{L}\p{N}]*sensible[^\p{L}\p{N}]*$/u;
-const ONLY_ANSWER = /^[^\p{L}\p{N}]*(si|no)[^\p{L}\p{N}]*$/u;
-const VERDICT_FIRST = /^[^\p{L}\p{N}]*sensible[^\p{L}\p{N}]*(si|no)[^\p{L}\p{N}]*$/u;
+const NON = "[^\\p{L}\\p{N}]*";
+const CLEAN_NO = new RegExp(`^${NON}sensible${NON}no${NON}$`, "u");
+const ONLY_LABEL = new RegExp(`^${NON}sensible${NON}$`, "u");
+const ONLY_NO = new RegExp(`^${NON}no${NON}$`, "u");
+// En el cuerpo: una línea que es solo si/no, o «sensible» a menos de 12 caracteres de si/no.
+const BARE_ANSWER = new RegExp(`^${NON}(?:si|no)${NON}$`, "u");
+const NEAR_LABEL = /\bsensible\b.{0,12}\b(?:si|no)\b|\b(?:si|no)\b.{0,12}\bsensible\b|\bsensible(?:si|no)\b/u;
 
 /**
- * Primera línea de la salida del modelo: su veredicto sobre la pregunta (ver SYSTEM_PROMPT). Entiende
- * rodeos, sinónimos y errores de tipeo que una lista no cubre. Sin esa línea la salida no vale.
- * - Un SI en cualquier parte, con cualquier formato, corta sin reintento: el modelo dudó.
- * - La etiqueta puede venir partida en dos líneas («SENSIBLE:» y «NO»); el cuerpo empieza después de las dos.
- * - Una etiqueta repetida en el cuerpo invalida la salida.
+ * Primera línea de la salida del modelo: su veredicto sobre la pregunta (ver SYSTEM_PROMPT).
+ * Solo vale un NO sin ambigüedad («SENSIBLE: NO», con cualquier separador, o partido en dos líneas);
+ * cualquier otra cosa (un SI, «YES», «SENSlBLE», una línea ilegible) cuenta como sensible y no se
+ * reintenta. En el cuerpo, una etiqueta (o algo que se le parezca) invalida la salida del mismo modo.
  */
-export function readVerdict(raw: string): Verdict | null {
+export function readVerdict(raw: string): Verdict {
   const lines = removeInvisible(raw).replace(/\r\n?/g, "\n").split("\n");
-  const folded = lines.map(fold);
-  const all = folded.join("\n");
-  const hits = labelsIn(all);
-  if (hits.some((h) => h.verdict === "si" && !h.prose)) return { sensitive: true };
-
+  const folded = lines.map((l) => fold(l).replace(SPACED, "sensible"));
   const first = folded.findIndex((l) => l.trim() !== "");
-  if (first < 0) return null;
+  if (first < 0) return { sensitive: true };
   let end = first;
-  let answer = VERDICT_FIRST.exec(folded[first]!)?.[1];
-  if (!answer && ONLY_LABEL.test(folded[first]!)) {
+  if (!CLEAN_NO.test(folded[first]!)) {
     const next = folded.findIndex((l, i) => i > first && l.trim() !== "");
-    answer = next > 0 ? ONLY_ANSWER.exec(folded[next]!)?.[1] : undefined;
+    if (!ONLY_LABEL.test(folded[first]!) || next < 0 || !ONLY_NO.test(folded[next]!)) return { sensitive: true };
     end = next;
   }
-  if (answer !== "no") return null;
-
-  const bodyFolded = folded.slice(end + 1).join("\n");
-  // Una segunda etiqueta (el modelo la repite) invalida la salida: nunca llega a pantalla.
-  if (labelsIn(bodyFolded).some((h) => !h.prose) || /\bsensible\s*:/.test(bodyFolded) || folded.slice(end + 1).some((l) => ONLY_LABEL.test(l))) return null;
+  const body = folded.slice(end + 1);
+  if (body.some((l) => BARE_ANSWER.test(l) || NEAR_LABEL.test(l) || ONLY_LABEL.test(l))) return { sensitive: true };
   // El texto que se muestra es el original (con tildes), cortado en el mismo límite que el veredicto.
-  const body = lines.slice(end + 1).join("\n").trim();
-  return body ? { sensitive: false, text: body } : null;
+  return { sensitive: false, text: lines.slice(end + 1).join("\n").trim() };
 }
