@@ -149,3 +149,49 @@ describe("humanCheckFromEnv · configuración a medias (T-108)", () => {
     expect(warn.mock.calls.filter((c) => String(c[0]).includes("turnstile_misconfigured"))).toHaveLength(0);
   });
 });
+
+// T-108 ronda 2 (verificador V4): SITE_URL sin esquema, «//host», con punto final o en mayúsculas se normaliza;
+// si aun así no da un hostname, se avisa una vez en lugar de apagar la comparación en silencio.
+describe("humanCheckFromEnv · SITE_URL normalizada (T-108 V4)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+  const keys = { NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAAsite", TURNSTILE_SECRET_KEY: "0x4AAAAAAAsecret-real" };
+
+  it.each(["humano-despierto.netlify.app", "//humano-despierto.netlify.app", "https://humano-despierto.netlify.app.", "HTTPS://Humano-Despierto.Netlify.App", "  humano-despierto.netlify.app/ruta  "])(
+    "SITE_URL %j: compara contra humano-despierto.netlify.app",
+    async (SITE_URL) => {
+      const env = { ...keys, SITE_URL };
+      expect(await humanCheckFromEnv(env, ok({ success: true, hostname: "evil.example" }))!("t", "unknown")).toMatchObject({ ok: false, reason: "hostname" });
+      expect(await humanCheckFromEnv(env, ok({ success: true, hostname: "humano-despierto.netlify.app" }))!("t", "unknown")).toEqual({ ok: true });
+      expect(await humanCheckFromEnv(env, ok({ success: true, hostname: "Humano-Despierto.netlify.app." }))!("t", "unknown")).toEqual({ ok: true });
+    },
+  );
+
+  it.each([
+    ["inválida", "http://", "site_url_invalid"],
+    ["vacía", "", "site_url_missing"],
+  ])("SITE_URL %s con claves reales: lo registra una sola vez, sin valores", async (_n, SITE_URL, reason) => {
+    vi.resetModules();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fresh = await import("./turnstile");
+    expect(fresh.humanCheckFromEnv({ ...keys, SITE_URL })).toBeTypeOf("function");
+    expect(fresh.humanCheckFromEnv({ ...keys, SITE_URL })).toBeTypeOf("function");
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 10));
+    const lines = warn.mock.calls.map((c) => String(c[0])).filter((l) => l.includes("turnstile_hostname_unchecked"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(reason);
+    expect(lines[0]).not.toContain("secret-real");
+  });
+
+  it("con las claves de prueba no avisa (no se compara a propósito)", async () => {
+    vi.resetModules();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fresh = await import("./turnstile");
+    fresh.humanCheckFromEnv({ NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA", TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA", SITE_URL: "" });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("turnstile_hostname_unchecked"))).toHaveLength(0);
+  });
+});

@@ -3,7 +3,7 @@
 import { FORBIDDEN_TERMS } from "@/content/forbidden-terms";
 import { CARDS } from "../cards";
 import type { ReadingFacts } from "../reading";
-import { fold, strip } from "./sensitive";
+import { fold, strip } from "../fold";
 
 export type GuardResult = { ok: true; paragraphs: string[] } | { ok: false; reason: GuardReason };
 export type GuardReason = "largo" | "formato" | "contenido" | "metodo" | "prediccion" | "inventa" | "cartas";
@@ -32,18 +32,25 @@ const LINKS = [
 
 // Contactos escritos con palabras (R2-O3): «arroba», «punto com», «estafa . com», «@cuenta», redes, y
 // cuatro o más dígitos seguidos en letras («uno uno cinco cinco»). Se leen sobre el texto plegado.
-const DIGITO = "cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|\\d+";
+// También de a pares, como se dictan en Argentina («once quince cuatro cuatro», «treinta y dos»).
+const DIGITO =
+  "cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieci\\w+|veinte|veinti\\w+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|\\d+";
 const LINKS_IN_WORDS = [
   /\barroba\b|\bpunto\s+(?:com|net|org|ar|io|info)\b/,
   /\b[a-z0-9-]+\s+\.\s*(?:com|net|org|io|info)\b|\b[a-z0-9-]+\s*\.\s+(?:com|net|org|io|info)\b/,
   /(?:^|[\s(])@[a-z0-9_.]{2,}/,
-  /\b(?:whatsapp|wsp|wpp|instagram|facebook|tiktok|telegram|youtube|twitter|linkedin)\b/,
-  new RegExp(`\\b(?:${DIGITO})(?:[\\s,.-]+(?:${DIGITO})){3,}\\b`),
+  /\b(?:whatsapp|whats|wsp|wpp|wasap|guasap|watsap|instagram|insta|ig|facebook|tiktok|telegram|youtube|twitter|linkedin|google|gmail|hotmail|yahoo|outlook)\b/,
+  /\(\s*(?:at|dot|arroba|punto)\s*\)|\[\s*(?:at|dot|arroba|punto)\s*\]|\bdot\s+(?:com|net|org|ar|io)\b|\bwww\b/,
+  // La voz de la escuela no pide que la contacten: «escribime», «llamame», «buscame», «seguime».
+  /\b(?:escribime|escribinos|llamame|llamanos|buscame|buscanos|contactame|contactanos|seguime|seguinos|encontrame|encontranos|mandame|mandanos)\b/,
+  new RegExp(`\\b(?:${DIGITO})(?:(?:[\\s,.-]|\\sy\\s)+(?:${DIGITO})){3,}\\b`),
 ];
 
 const MESES = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre";
 const DIAS = "lunes|martes|miercoles|jueves|viernes|sabado|domingo";
-const UNIDAD = "dia|dias|semana|semanas|mes|meses|ano|anos|hora|horas";
+const UNIDAD = "dia|dias|diita|diitas|semana|semanas|semanita|semanitas|mes|meses|mesecito|mesecitos|ano|anos|anito|anitos|hora|horas|horita|horitas|quincena|quincenas";
+// Dos o más: «un día» es prosa común («un día a la vez»), «tres semanas» ya es un plazo.
+const VARIOS = "\\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta|cuarenta|sesenta|noventa|cien";
 const CANTIDAD = "un|una|unos|unas|pocos|pocas|algunos|algunas|varios|varias|\\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|veinte|treinta";
 
 // Regla general de predicción: un futuro (perifrástico «vas/va/van a …» o simple «-rás/-rá/-rán») seguido
@@ -67,7 +74,9 @@ const PREDICCION = [
   /\b(?:19|20)\d\d\b|\b\d{1,2}\s*[/.-]\s*\d{1,2}\b/,
   // paráfrasis de plazos (R3-O3)
   /\ben breve\b|\b(?:para|en) las fiestas\b|\bfin(?:al|ales|es)? del? (?:ano|mes)\b|\b(?:ano|mes) entrante\b|\b(?:mitad|mediados) de(?:l)? (?:ano|mes)\b|\bantes de que (?:termine|termina|se termine|acabe|cierre) el (?:ano|mes)\b|\bdentro de nada\b|\bpor llegar\b|\ben cualquier momento (?:llegan?|aparecen?|vienen?|sucede|pasa|se da|cambia|vuelve)\b/,
-  new RegExp(`\\b(?:en|dentro de)\\s+(?:(?:${CANTIDAD})\\s+)?(?:${UNIDAD})\\b`),
+  new RegExp(`\\b(?:en|dentro de|en menos de|en mas de)\\s+(?:(?:${CANTIDAD})\\s+)?(?:${UNIDAD})\\b`),
+  new RegExp(`\\b(?:${VARIOS})\\s+(?:${UNIDAD})\\b`),
+  /\btarde o temprano\b|\bmas pronto que tarde\b|\bpronto\b|\bsi o si\b|\babrir y cerrar de ojos\b|\b(?:a|en el|al) (?:corto|mediano|largo) plazo\b|\b(?:para|en|antes de|despues de) (?:tu|su|el|tus) cumpleanos\b|\bde (?:aqui|aca) a (?:poco|nada|un|una|unos|unas|pocos|pocas)\b|\ba la vuelta de la esquina\b/,
   new RegExp(`\\b(?:${UNIDAD})\\s+que viene\\b|\\bproxim[oa]s?\\s+(?:${UNIDAD})\\b|\\b(?:${UNIDAD})\\s+proxim[oa]s?\\b|\\bdentro de poco\\b|\\bpasado manana\\b|\\bantes de fin de ano\\b`),
   // dinero
   /\bherenci\w*|\bloteria\b|\bapuestas?\b|\bcasino\b|\bdinero asegurado\b/,
@@ -79,6 +88,10 @@ const PREDICCION = [
   /\b(?:trabajo|puesto|ascenso|contrato|premio|lugar|plata|dinero|casa)\s+(?:ya\s+)?es\s+tuy[oa]\b|\b(?:vuelve|regresa|volvera|regresara)\s+(?:con|a)\s+vos\b/,
   /\bte espera(?:n)?\s+(?:una?\s+|el\s+|la\s+)?(?:fortuna|exito|premio|ascenso|riqueza|dinero|plata|herencia|amor)\b|\b(?:tendr|habr)(?:as|a|an|emos)\s+(?:exito|suerte|fortuna)\b/,
   /\bviud[oa]s?\b|\bse (?:despide|va|ira|fue) para siempre\b/,
+  // certezas (ronda 2): «es un hecho», «está escrito», «sin dudas», «no hay forma de que no», «será tuyo», «te pertenece»
+  /\bes un hecho\b|\besta escrito\b|\bsin (?:ninguna )?dudas?\b|\bno hay (?:ninguna )?(?:duda|dudas|forma|manera|chance|modo) de que\b|\bseran? tuy[oa]s?\b|\bte pertenecen?\b/,
+  // promesas en presente o con «dar»: «te ascienden», «te contratan», «te va a dar ese ascenso»
+  /\bte (?:ascienden|contratan|eligen|aprueban|pagan|ofrecen)\b|\bte (?:va|van) a dar\b/,
   // futuro + desenlace
   new RegExp(`\\b(?:vas|va|van|vamos) a (?:\\S+ ){0,2}?(?:${DESENLACES})`),
   new RegExp(`\\b(?:${FUTURO_SIMPLE})r(?:as|a|an|e|emos)\\b`),

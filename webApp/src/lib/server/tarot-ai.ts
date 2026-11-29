@@ -9,6 +9,7 @@ import { guardReading, type GuardReason, type GuardResult } from "@/lib/tarot/ai
 import { isSensitiveQuestion, readVerdict } from "@/lib/tarot/ai/sensitive";
 import { buildUserMessage, SYSTEM_PROMPT } from "@/lib/tarot/ai/prompt";
 import { decodeReading } from "@/lib/tarot/codec";
+import { isHealthTopic } from "@/lib/tarot/health-words";
 import { sanitizeQuestion } from "@/lib/tarot/question";
 import { buildReading, type ReadingFacts } from "@/lib/tarot/reading";
 
@@ -57,7 +58,8 @@ export async function writeTarotReading(facts: ReadingFacts, deps: { model: Mode
   if (!deps.model) return null;
   // Salud, embarazo o muerte: no se le preguntan al modelo. El tema detectado no alcanza ("amor" le gana a
   // "salud" en "¿voy a quedar embarazada de mi novio?"), por eso además se mira la pregunta.
-  if (facts.domain === "salud" || isSensitiveQuestion(facts.question)) return null;
+  // `isHealthTopic` mira la salud aunque el tema de las plantillas sea otro («¿dolor de pecho es del corazón?» es "amor").
+  if (facts.domain === "salud" || isHealthTopic(facts.question) || isSensitiveQuestion(facts.question)) return null;
   const model = deps.model;
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;

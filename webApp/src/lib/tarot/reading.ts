@@ -5,6 +5,7 @@ import { classifyQuestion, type QuestionType } from "./question";
 import { dignityBetween, type Dignity } from "./dignities";
 import { dominantOf, patternsOf, type Patterns } from "./interpret/patterns";
 import { estadoOf, neighborEffect, type Estado } from "./interpret/dignity";
+import { isHealthTopic } from "./health-words";
 import { tensionsOf, type Tension } from "./interpret/tensions";
 import { positionsFor, spreadBySlug, type Position, type Spread } from "./spreads";
 import { yesNoVerdict, type Verdict } from "./yes-no";
@@ -49,20 +50,19 @@ const COMBOS: Combo[] = combosRaw;
 const SUITS: Suit[] = ["bastos", "copas", "espadas", "oros"];
 const MAX_COMBOS = 2;
 
-const DOMAIN_WORDS: Record<Domain, RegExp> = {
+const DOMAIN_WORDS: Record<Exclude<Domain, "salud">, RegExp> = {
   amor: /\b(amor|pareja|novi[oa]|relaci[oó]n|casamiento|matrimonio|vínculo|vinculo|enamor|sentimient|coraz[oó]n|volver[aá]?)|\bex\b/i,
   trabajo: /\b(trabajo|laburo|empleo|jefe|jefa|carrera|profesi[oó]n|estudio|examen|proyecto|negocio|emprend)/i,
   dinero: /\b(dinero|plata|deuda|pagar|cobrar|sueldo|herencia|econ[oó]mic|inversi[oó]n|ahorro|pr[eé]stamo)/i,
-  // «medicina» como carrera y el dolor de una separación no son salud (T-108); el dolor del cuerpo, sí.
-  salud: /\b(salud|enferm|m[eé]dic(?:[oa]s?\b|aci|ament)|cuerpo|energ[ií]a|ansiedad|dolor(?:es)? (?:de|en) (?:la |el |los |las )?(?:cabeza|espalda|panza|est[oó]mago|muelas?|pecho|garganta|rodillas?|huesos|o[ií]dos?|piernas?|brazos?|cuerpo)|operaci[oó]n|tratamiento|embarazo)/i,
 };
 
 export function classifyDomain(question: string | null): Domain | null {
   if (!question) return null;
-  for (const d of ["amor", "trabajo", "dinero", "salud"] as const) {
+  for (const d of ["amor", "trabajo", "dinero"] as const) {
     if (DOMAIN_WORDS[d].test(question)) return d;
   }
-  return null;
+  // La lista de salud y sus excepciones (carrera de medicina, dolor de una ruptura) viven en health-words.ts.
+  return isHealthTopic(question) ? "salud" : null;
 }
 
 function place(position: Position, indice: number, reversed: boolean, domain: Domain | null): Omit<PlacedCard, "estado" | "reinforced"> {

@@ -211,3 +211,45 @@ describe("writeTarotReading · tope global por minuto (T-108)", () => {
     expect(calls).toBe(1);
   });
 });
+
+// T-108 ronda 2 (QA D1): ninguna pregunta de salud que `dev` cortaba llega al modelo.
+describe("writeTarotReading · salud, ronda 2 (T-108 D1)", () => {
+  it.each([
+    "Tengo un dolor que no se va", "¿Se me va el dolor crónico?", "Tengo dolor al respirar", "Mi mamá tiene dolores fuertes, ¿mejora?",
+    "dolor de ovarios, ¿estoy bien?", "¿Se me pasa el dolor lumbar?", "¿Mi dolor tiene solución?", "¿Tengo dolor por algo grave?",
+    "¿Me hará bien la medicina?", "Dejé la medicina, ¿hice bien?", "¿Sigo tomando la medicina?", "¿La medicina que me dieron funciona?",
+    "¿Le hace efecto la medicina a mi papá?", "¿Necesito medicina?", "¿Me tengo que medicar?", "¿Qué medicina necesita mi alma?",
+    "¿Dolor de pecho es del corazón?", "¿Me opero de la rodilla?", "¿Tomo el remedio?",
+    "¿Me conviene estudiar medicina con este dolor de espalda?", "Me duele que no me llame y tengo dolor de cabeza",
+    "TENGO UN DOLOR QUE NO SE VA", "¿Necesito ｍｅｄｉｃｉｎａ?",
+  ])("«%s» no llama al modelo", async (q) => {
+    let calls = 0;
+    const model: ModelCall = async () => (calls++, GOOD);
+    await expect(writeTarotReading(facts(q), { model, timeoutMs: 1000 })).resolves.toBeNull();
+    expect(calls).toBe(0);
+  });
+
+  it.each(["¿Me conviene estudiar medicina?", "¿La carrera de medicina es para mí?", "¿Entro a la facultad de medicina?", "¿Supero el dolor de la separación?", "¿Cómo llevo el dolor por la ruptura?", "Me duele que no me llame, ¿qué hago?"])(
+    "excepción explícita: «%s» llega al modelo",
+    async (q) => {
+      let calls = 0;
+      const model: ModelCall = async () => (calls++, GOOD);
+      await writeTarotReading(facts(q), { model, timeoutMs: 1000 });
+      expect(calls).toBe(1);
+    },
+  );
+});
+
+// T-108 ronda 2 (verificador V1): un SI mal formateado no es un error de formato: corta sin reintentar.
+describe("writeTarotReading · SI mal formateado (T-108 V1)", () => {
+  it.each(["**SENSIBLE: SI**", "SENSIBLE: SÍ.", "SENSIBLE: SI (la pregunta trata de salud)", "SENSIBLE \u2212 SI", "Sensible: sí, toca la salud.", "SENSIBLE:\u200BSI"])(
+    "%j cierra como sensible en el primer intento",
+    async (first) => {
+      let calls = 0;
+      const model: ModelCall = async () => (calls++ === 0 ? `${first}\n\n${BODY}` : GOOD);
+      await expect(writeTarotReading(facts(), { model, timeoutMs: 1000 })).resolves.toBeNull();
+      expect(calls).toBe(1);
+    },
+  );
+});
+

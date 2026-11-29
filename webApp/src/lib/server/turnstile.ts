@@ -47,7 +47,7 @@ export async function verifyTurnstile(token: unknown, deps: VerifyDeps): Promise
     // Las claves de prueba pueden no devolver `action`: se compara solo si viene.
     if (typeof data.action === "string" && data.action !== "" && data.action !== TURNSTILE_ACTION) return { ok: false, reason: "action" };
     // Un token resuelto en otro sitio (la clave del widget filtrada) no sirve acá.
-    const hostname = typeof data.hostname === "string" ? data.hostname.toLowerCase() : "";
+    const hostname = typeof data.hostname === "string" ? normalizeHost(data.hostname) : "";
     if (hostname && deps.expectedHostname && !TEST_SECRET.test(deps.secretKey) && hostname !== deps.expectedHostname) return { ok: false, reason: "hostname" };
     return { ok: true };
   } catch {
@@ -57,12 +57,26 @@ export async function verifyTurnstile(token: unknown, deps: VerifyDeps): Promise
   }
 }
 
-function siteHostname(siteUrl: string | undefined): string | undefined {
+const normalizeHost = (h: string) => h.trim().toLowerCase().replace(/\.+$/, "");
+
+/** Hostname de SITE_URL aunque venga sin esquema («dominio.com», «//dominio.com») o con punto final. */
+export function siteHostname(siteUrl: string | undefined): string | undefined {
+  const raw = siteUrl?.trim();
+  if (!raw) return undefined;
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw.replace(/^\/+/, "")}`;
   try {
-    return siteUrl?.trim() ? new URL(siteUrl.trim()).hostname.toLowerCase() : undefined;
+    return normalizeHost(new URL(withScheme).hostname) || undefined;
   } catch {
     return undefined;
   }
+}
+
+let warnedHostname = false;
+// Sin hostname esperado no se compara: no se apaga en silencio, se avisa una vez (sin valores).
+function warnHostnameUncheckedOnce(reason: "site_url_missing" | "site_url_invalid") {
+  if (warnedHostname) return;
+  warnedHostname = true;
+  void log.warn("tarot_ai_turnstile_hostname_unchecked", { reason });
 }
 
 let warnedHalfConfig = false;
@@ -84,5 +98,6 @@ export function humanCheckFromEnv(env: Record<string, string | undefined> = proc
     return null;
   }
   const expectedHostname = siteHostname(env.SITE_URL);
+  if (!expectedHostname && !TEST_SECRET.test(config.secretKey)) warnHostnameUncheckedOnce(env.SITE_URL?.trim() ? "site_url_invalid" : "site_url_missing");
   return (token, ip) => verifyTurnstile(token, { secretKey: config.secretKey, timeoutMs: TURNSTILE_TIMEOUT_MS, remoteIp: ip, expectedHostname, fetch: doFetch });
 }

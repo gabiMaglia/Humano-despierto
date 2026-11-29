@@ -52,10 +52,15 @@ Several things block work and require the repo owner's accounts:
   and the CSP adds `https://challenges.cloudflare.com` to `script-src`, `frame-src` and `connect-src`; with either
   missing, the endpoint works without it, and the server logs `tarot_ai_turnstile_misconfigured` once per instance
   with the name of the missing variable (never a value; T-108). `siteverify` must also return the action
-  `lectura-ia` and, when `SITE_URL` is set, the hostname of `SITE_URL` (a token solved on another hostname is a
-  `403`); with Cloudflare's test secrets the hostname is not compared, because they always answer `example.com`.
-  A visitor on a hostname other than `SITE_URL`'s (for example the `*.netlify.app` one) gets only the template
-  reading. Only the written reading is protected. Local test keys and their behaviour are in `webApp/.env.example`.
+  `lectura-ia` and the hostname of `SITE_URL` (a token solved on another hostname is a `403`). `SITE_URL` is read
+  without scheme, as `//host`, in capitals or with a trailing dot; if no hostname comes out of it (empty or
+  unparseable) the hostname is not compared and the server logs `tarot_ai_turnstile_hostname_unchecked` once per
+  instance (reason only). With Cloudflare's test secrets it is not compared, because they always answer
+  `example.com`. **Hostnames (the only place this is written):** only the exact hostname of `SITE_URL` gets the
+  written reading. `www.<domain>` and the bare `<domain>` are different hostnames, and so is
+  `humano-despierto.netlify.app`: a visitor on any of the others gets only the template reading (the tirada still
+  works; the log shows `tarot_ai_turnstile_failed` with `reason: "hostname"`). When a custom domain arrives, set
+  `SITE_URL` to the hostname visitors actually land on and redirect the others to it. Only the written reading is protected. Local test keys and their behaviour are in `webApp/.env.example`.
 - **Gmail App Password** (T-090, stopgap until a domain exists): 2-step verification on
   `despiertohumano@gmail.com`, an App Password, then `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`,
   `SMTP_SECURE=true`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM_ADDRESS=despiertohumano@gmail.com`.
