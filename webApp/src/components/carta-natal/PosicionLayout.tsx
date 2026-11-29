@@ -5,13 +5,16 @@ import { posicionPath, tituloPosicion, vecinosDe, type PosicionRef } from "@/lib
 import { AVISO_MARCO, TEMPLATES } from "@/lib/astro/prose";
 import { figuraDePlaneta, SIGN_IMAGES } from "@/lib/astro/imagenes";
 import { BODY_NAMES, SIGNS, bodySlug } from "@/lib/astro/zodiac";
+import JsonLd from "@/components/seo/JsonLd";
+import { articleLd, breadcrumbLd } from "@/lib/seo/jsonld";
+import { posicionDescription } from "@/lib/seo/meta";
 import { getSiteUrl } from "@/lib/server/site-url";
 import AstroEthicsNote from "./AstroEthicsNote";
 import FiguraAstro from "./FiguraAstro";
 
 const linkCls = "inline-flex min-h-10 items-center text-miel-800 hover:underline";
 
-export default function PosicionLayout({ posicion }: { posicion: PosicionRef }) {
+export default function PosicionLayout({ posicion, nonce }: { posicion: PosicionRef; nonce?: string }) {
   const { planeta, tipo, clave, entrada } = posicion;
   const titulo = tituloPosicion(planeta, tipo, clave);
   const path = posicionPath(planeta, tipo, clave);
@@ -25,17 +28,20 @@ export default function PosicionLayout({ posicion }: { posicion: PosicionRef }) 
     { href: `/carta-natal/planetas/${bodySlug(planeta)}`, nombre: BODY_NAMES[planeta], frase: TEMPLATES.cuerpos[planeta].frase },
     fichaPunto,
   ];
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    headline: `${titulo} en la carta natal`,
-    about: { "@type": "Thing", name: titulo },
-    url: `${getSiteUrl()}${path}`,
-    inLanguage: "es-AR",
-  };
+  const site = getSiteUrl();
+  const planetaPath = `/carta-natal/planetas/${bodySlug(planeta)}`;
+  const jsonLd = [
+    articleLd(site, { headline: `${titulo} en la carta natal`, description: posicionDescription(entrada), path, about: titulo }),
+    breadcrumbLd(site, [
+      { name: "Inicio", path: "/" },
+      { name: "Carta natal", path: "/carta-natal" },
+      { name: BODY_NAMES[planeta], path: planetaPath },
+      { name: titulo, path },
+    ]),
+  ];
   return (
     <div className="min-h-screen bg-fondo text-tinta">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={jsonLd} nonce={nonce} />
       <div className="mx-auto max-w-[900px] px-6 pt-8">
         <Link href="/carta-natal" className={`${linkCls} gap-2 text-sm font-semibold`}>
           <Icon name="arrow-left" />
