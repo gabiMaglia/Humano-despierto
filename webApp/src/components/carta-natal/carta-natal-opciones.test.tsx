@@ -12,6 +12,7 @@ import ChartWheel from "./ChartWheel";
 import { FiguraCarta } from "./ChartFigure";
 import LunaSinHora from "./LunaSinHora";
 import OrbControls from "./OrbControls";
+import { OrbesEtiqueta } from "./OrbesEtiqueta";
 
 const BA = { lat: -34.60372, lon: -58.38159 };
 const carta = computeChart({ utc: new Date("1990-03-15T17:30:00Z"), ...BA, houseSystem: "placidus", hasTime: true });
@@ -101,6 +102,19 @@ describe("orbes editables", () => {
     expect(def).toMatch(/<button[^>]*disabled=""[^>]*>Volver a los valores del sitio/);
   });
 
+  it("la cabecera dice los orbes del sitio por defecto y orbes personalizados si no", () => {
+    expect(renderToStaticMarkup(<OrbesEtiqueta orbs={DEFAULT_ORBS} />)).toBe("orbes Urania Trust");
+    expect(renderToStaticMarkup(<OrbesEtiqueta orbs={{ ...DEFAULT_ORBS, sextil: 5 }} />)).toBe("orbes personalizados");
+    expect(renderToStaticMarkup(<ChartResult view={vista(carta)} />)).toMatch(/Lilith \(Luna Negra media\) · (<!-- -->)?orbes Urania Trust<\/p>/);
+  });
+
+  it("en la hoja corta la nota de orbes propios es una línea con texto propio", () => {
+    const html = figura({ ...DEFAULT_ORBS, sextil: 5 });
+    const nota = html.match(/<p data-nota="orbes-propios"[\s\S]*?<\/p>/)![0];
+    expect(nota).toMatch(/<span data-print-largo="true">[^<]*interpretación de más abajo[^<]*<\/span>/);
+    expect(nota).toMatch(/<span data-solo-corta="true" class="hidden">Orbes personalizados: conjunción 8°, sextil 5°, cuadratura 5°, trígono 5°, oposición 8°\.<\/span>/);
+  });
+
   it("con orbes propios la lista, la grilla y la rueda cambian juntas y se avisa", () => {
     const amplio: Orbs = { conjuncion: 12, sextil: 12, cuadratura: 12, trigono: 12, oposicion: 12 };
     const esperados = aspectsFor(carta, amplio);
@@ -139,6 +153,11 @@ describe("hora desconocida", () => {
 
 describe("PDF corto", () => {
   const html = renderToStaticMarkup(<ChartResult view={vista(carta)} />);
+
+  it("cada parte de la hoja corta tiene su zona", () => {
+    for (const z of ["cab", "rueda", "pos", "grilla", "ley", "marco"]) expect(html).toContain(`data-zona="${z}"`);
+    expect(figura({ ...DEFAULT_ORBS, sextil: 5 })).toContain('data-zona="nota"');
+  });
 
   it("hay dos botones de PDF y el de imagen sigue", () => {
     expect(html).toContain("Guardar como PDF");

@@ -6,6 +6,7 @@ import AstroEthicsNote from "./AstroEthicsNote";
 import ChartDownloads from "./ChartDownloads";
 import ChartFigure from "./ChartFigure";
 import LunaSinHora from "./LunaSinHora";
+import OrbesDeLaCarta from "./OrbesEtiqueta";
 
 function Caras({ caras }: { caras: NonNullable<Paragraph["caras"]> }) {
   const luz = { rotulo: "Luz", texto: caras.luz };
@@ -62,10 +63,10 @@ export default function ChartResult({ view }: { view: ChartView }) {
   const casas = facts.houses ? (facts.houses.system === "placidus" ? "Placidus" : "signo entero (Whole Sign)") : null;
   return (
     <section aria-labelledby="carta-resultado" data-print-area className="space-y-10">
-      <header className="space-y-2">
+      <header data-zona="cab" className="space-y-2">
         <h2 id="carta-resultado" className="text-3xl font-bold text-bosque">Carta natal</h2>
         <p className="text-sm text-suave">
-          {view.placeLabel} · {view.zoneLabel}{casas ? ` · casas ${casas}` : ""} · nodo verdadero · Lilith (Luna Negra media) · orbes Urania Trust
+          {view.placeLabel} · {view.zoneLabel}{casas ? ` · casas ${casas}` : ""} · nodo verdadero · Lilith (Luna Negra media) · <OrbesDeLaCarta />
         </p>
         {text.avisos.length > 0 && (
           <ul className="space-y-1 rounded-md border border-miel-800 bg-miel-100 p-4 text-sm text-tinta">
@@ -89,7 +90,7 @@ export default function ChartResult({ view }: { view: ChartView }) {
         <p className="max-w-[65ch] text-tinta">{text.balance}</p>
       </div>
 
-      <AstroEthicsNote text={text.marco} />
+      <div data-zona="marco"><AstroEthicsNote text={text.marco} /></div>
     </section>
   );
 }

@@ -11,11 +11,20 @@ function area() {
   };
 }
 function ventana() {
-  let despues: (() => void) | null = null;
+  const oyentes: Record<string, () => void> = {};
+  let alCambiarMedio: ((e: { matches: boolean }) => void) | null = null;
   return {
     print: vi.fn(),
-    addEventListener: vi.fn((_: string, fn: () => void) => { despues = fn; }),
-    terminar: () => despues?.(),
+    addEventListener: vi.fn((tipo: string, fn: () => void) => { oyentes[tipo] = fn; }),
+    removeEventListener: vi.fn(),
+    matchMedia: vi.fn(() => ({
+      addEventListener: (_: "change", fn: (e: { matches: boolean }) => void) => { alCambiarMedio = fn; },
+      removeEventListener: vi.fn(),
+    })),
+    terminar: () => oyentes.afterprint?.(),
+    enfocar: () => oyentes.focus?.(),
+    salirDeImpresion: () => alCambiarMedio?.({ matches: false }),
+    entrarEnImpresion: () => alCambiarMedio?.({ matches: true }),
   };
 }
 
@@ -26,9 +35,21 @@ describe("imprimir: PDF completo y corto (T-117)", () => {
     imprimir(a, "corta", w);
     expect(a.hasAttribute(ATTR_CORTA)).toBe(true);
     expect(w.print).toHaveBeenCalledOnce();
-    expect(w.addEventListener).toHaveBeenCalledWith("afterprint", expect.any(Function), { once: true });
+    expect(w.addEventListener).toHaveBeenCalledWith("afterprint", expect.any(Function));
     w.terminar();
     expect(a.hasAttribute(ATTR_CORTA)).toBe(false);
+  });
+
+  it("si afterprint no llega, la marca se limpia al volver el foco o al salir del medio impresión", () => {
+    for (const salir of ["enfocar", "salirDeImpresion"] as const) {
+      const a = area();
+      const w = ventana();
+      imprimir(a, "corta", w);
+      w.entrarEnImpresion();
+      expect(a.hasAttribute(ATTR_CORTA)).toBe(true);
+      w[salir]();
+      expect(a.hasAttribute(ATTR_CORTA)).toBe(false);
+    }
   });
 
   it("la completa nunca queda marcada como corta", () => {

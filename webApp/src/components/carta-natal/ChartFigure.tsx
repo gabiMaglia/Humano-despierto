@@ -14,6 +14,8 @@ import CuspsTable from "./CuspsTable";
 import OrbControls from "./OrbControls";
 import PositionsTable from "./PositionsTable";
 
+const lista = (orbs: Orbs) => ASPECTS.map((a) => `${NOMBRE_ASPECTO[a.id].toLowerCase()} ${String(orbs[a.id]).replace(".", ",")}°`).join(", ");
+
 type Props = { facts: ChartFacts; orbs: Orbs; onOrbs: (o: Orbs) => void; onReset: () => void };
 
 /** Rueda, tablas y grilla con los orbes que se le pasen. Con los del sitio usa los aspectos que ya
@@ -24,26 +26,27 @@ export function FiguraCarta({ facts, orbs, onOrbs, onReset }: Props) {
   const hayLimite = cercaDelLimite(facts).size > 0;
   return (
     <figure data-figura aria-labelledby="carta-figura" className="space-y-8">
-      <div className="mx-auto max-w-[600px]"><ChartWheel facts={facts} aspects={aspects} /></div>
+      <div data-zona="rueda" className="mx-auto max-w-[600px]"><ChartWheel facts={facts} aspects={aspects} /></div>
       <div className="print:hidden"><OrbControls orbs={orbs} onOrbs={onOrbs} onReset={onReset} /></div>
       {propios && (
-        <p data-nota="orbes-propios" data-print-ancho className="max-w-[65ch] rounded-md border border-linea p-3 text-sm text-tinta">
-          Estás viendo orbes propios ({ASPECTS.map((a) => `${NOMBRE_ASPECTO[a.id].toLowerCase()} ${String(orbs[a.id]).replace(".", ",")}°`).join(", ")}). La interpretación de más abajo usa los orbes del sitio.
+        <p data-nota="orbes-propios" data-zona="nota" className="max-w-[65ch] rounded-md border border-linea p-3 text-sm text-tinta">
+          <span data-print-largo>{`Estás viendo orbes propios (${lista(orbs)}). La interpretación de más abajo usa los orbes del sitio.`}</span>
+          <span data-solo-corta className="hidden">{`Orbes personalizados: ${lista(orbs)}.`}</span>
         </p>
       )}
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div data-zona="pos" className="grid gap-8 lg:grid-cols-2">
         <PositionsTable facts={facts} />
         {/* Como la de posiciones: en celular se desplazan dentro de su marco, no la página. */}
         <div data-print-largo role="region" aria-label="Tabla de aspectos" tabIndex={0} className="overflow-x-auto print:overflow-visible"><AspectsTable aspects={aspects} /></div>
         {facts.houses && <div data-print-largo role="region" aria-label="Tabla de cúspides" tabIndex={0} className="overflow-x-auto print:overflow-visible"><CuspsTable facts={facts} /></div>}
       </div>
-      <div data-print-ancho><AspectGrid facts={facts} aspects={aspects} /></div>
+      <div data-zona="grilla"><AspectGrid facts={facts} aspects={aspects} /></div>
       {hayLimite && (
         <p data-nota="limite-casa" data-print-largo className="max-w-[65ch] text-sm text-tinta">
           Cuando un planeta queda a {LIMITE_CASA_GRADOS}° o menos de la casa que sigue, su tema suele sentirse también en esa casa: puede ayudar mirar las dos. Es una invitación a explorar, no una regla. Además, unos minutos de diferencia en la hora de nacimiento pueden correr las casas.
         </p>
       )}
-      <figcaption id="carta-figura" data-print-ancho className="text-sm text-suave">
+      <figcaption id="carta-figura" data-zona="ley" className="text-sm text-suave">
         Rueda de la carta: {facts.angles ? "el Ascendente (AC) a la izquierda y las casas en sentido antihorario" : "0° de Aries a la izquierda, sin casas ni ángulos"}. Las tablas de abajo muestran lo mismo en texto.
         <span className="mt-2 flex flex-wrap gap-4">
           {(Object.entries(ASPECT_STYLE) as [keyof typeof ASPECT_STYLE, (typeof ASPECT_STYLE)[keyof typeof ASPECT_STYLE]][]).map(([tipo, s]) => (
