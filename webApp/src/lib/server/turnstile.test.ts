@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { humanCheckFromEnv, verifyTurnstile } from "./turnstile";
 
 type Call = { url: string; init: RequestInit };
@@ -76,5 +76,142 @@ describe("humanCheckFromEnv", () => {
     expect(humanCheckFromEnv({ ...both, TURNSTILE_SECRET_KEY: "" })).toBeNull();
     expect(humanCheckFromEnv({ ...both, NEXT_PUBLIC_TURNSTILE_SITE_KEY: undefined })).toBeNull();
     expect(humanCheckFromEnv({})).toBeNull();
+  });
+});
+
+// T-108 · R2-O2: siteverify trae `hostname` (donde se resolvió el desafío). Las claves de prueba siempre
+// devuelven example.com (developers.cloudflare.com/turnstile/troubleshooting/testing), así que con ellas no se compara.
+describe("verifyTurnstile · hostname (T-108)", () => {
+  const real = { secretKey: "0x4AAAAAAAreal-secret", timeoutMs: 1000, expectedHostname: "humanodespierto.com" };
+
+  it("otro hostname: falla", async () => {
+    const r = await verifyTurnstile("t", { ...real, fetch: ok({ success: true, hostname: "estafa.example", action: "lectura-ia" }) });
+    expect(r).toMatchObject({ ok: false, reason: "hostname" });
+  });
+
+  it("el hostname del sitio: pasa", async () => {
+    expect(await verifyTurnstile("t", { ...real, fetch: ok({ success: true, hostname: "humanodespierto.com", action: "lectura-ia" }) })).toEqual({ ok: true });
+  });
+
+  it("sin hostname en la respuesta: no se compara", async () => {
+    expect(await verifyTurnstile("t", { ...real, fetch: ok({ success: true }) })).toEqual({ ok: true });
+  });
+
+  it("con una clave de prueba no se compara (siempre devuelve example.com)", async () => {
+    for (const secretKey of ["1x0000000000000000000000000000000AA", "3x0000000000000000000000000000000AA"]) {
+      expect(await verifyTurnstile("t", { ...real, secretKey, fetch: ok({ success: true, hostname: "example.com" }) })).toEqual({ ok: true });
+    }
+  });
+
+  it("sin hostname esperado (SITE_URL vacía) no se compara", async () => {
+    expect(await verifyTurnstile("t", { secretKey: real.secretKey, timeoutMs: 1000, fetch: ok({ success: true, hostname: "otro.example" }) })).toEqual({ ok: true });
+  });
+
+  it("humanCheckFromEnv toma el hostname de SITE_URL", async () => {
+    const env = { NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAAsite", TURNSTILE_SECRET_KEY: real.secretKey, SITE_URL: "https://humanodespierto.com/" };
+    const check = humanCheckFromEnv(env, ok({ success: true, hostname: "estafa.example" }))!;
+    expect(await check("t", "unknown")).toMatchObject({ ok: false, reason: "hostname" });
+    const good = humanCheckFromEnv(env, ok({ success: true, hostname: "humanodespierto.com" }))!;
+    expect(await good("t", "unknown")).toEqual({ ok: true });
+  });
+});
+
+// T-108 · R2-O1: con una sola de las dos claves queda apagado como antes, pero ya no en silencio.
+describe("humanCheckFromEnv · configuración a medias (T-108)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it.each([
+    ["falta el secreto", { NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAAsite-valor" }, "TURNSTILE_SECRET_KEY"],
+    ["falta la clave del sitio", { TURNSTILE_SECRET_KEY: "0x4AAAAAAAsecret-valor" }, "NEXT_PUBLIC_TURNSTILE_SITE_KEY"],
+  ])("%s: apagado, y lo registra una sola vez y sin valores", async (_n, env, missing) => {
+    vi.resetModules();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fresh = await import("./turnstile");
+    expect(fresh.humanCheckFromEnv(env)).toBeNull();
+    expect(fresh.humanCheckFromEnv(env)).toBeNull();
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 10));
+    const lines = warn.mock.calls.map((c) => String(c[0])).filter((l) => l.includes("turnstile_misconfigured"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(missing);
+    expect(lines[0]).not.toContain("valor");
+  });
+
+  it("sin ninguna de las dos (local, sin captcha) no registra nada", async () => {
+    vi.resetModules();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fresh = await import("./turnstile");
+    expect(fresh.humanCheckFromEnv({})).toBeNull();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("turnstile_misconfigured"))).toHaveLength(0);
+  });
+});
+
+// T-108 ronda 2 (verificador V4): SITE_URL sin esquema, «//host», con punto final o en mayúsculas se normaliza;
+// si aun así no da un hostname, se avisa una vez en lugar de apagar la comparación en silencio.
+describe("humanCheckFromEnv · SITE_URL normalizada (T-108 V4)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+  const keys = { NEXT_PUBLIC_TURNSTILE_SITE_KEY: "0x4AAAAAAAsite", TURNSTILE_SECRET_KEY: "0x4AAAAAAAsecret-real" };
+
+  it.each(["humano-despierto.netlify.app", "//humano-despierto.netlify.app", "https://humano-despierto.netlify.app.", "HTTPS://Humano-Despierto.Netlify.App", "  humano-despierto.netlify.app/ruta  "])(
+    "SITE_URL %j: compara contra humano-despierto.netlify.app",
+    async (SITE_URL) => {
+      const env = { ...keys, SITE_URL };
+      expect(await humanCheckFromEnv(env, ok({ success: true, hostname: "evil.example" }))!("t", "unknown")).toMatchObject({ ok: false, reason: "hostname" });
+      expect(await humanCheckFromEnv(env, ok({ success: true, hostname: "humano-despierto.netlify.app" }))!("t", "unknown")).toEqual({ ok: true });
+      expect(await humanCheckFromEnv(env, ok({ success: true, hostname: "Humano-Despierto.netlify.app." }))!("t", "unknown")).toEqual({ ok: true });
+    },
+  );
+
+  it.each([
+    ["inválida", "http://", "site_url_invalid"],
+    ["vacía", "", "site_url_missing"],
+  ])("SITE_URL %s con claves reales: lo registra una sola vez, sin valores", async (_n, SITE_URL, reason) => {
+    vi.resetModules();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fresh = await import("./turnstile");
+    expect(fresh.humanCheckFromEnv({ ...keys, SITE_URL })).toBeTypeOf("function");
+    expect(fresh.humanCheckFromEnv({ ...keys, SITE_URL })).toBeTypeOf("function");
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 10));
+    const lines = warn.mock.calls.map((c) => String(c[0])).filter((l) => l.includes("turnstile_hostname_unchecked"));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(reason);
+    expect(lines[0]).not.toContain("secret-real");
+  });
+
+  it("con las claves de prueba no avisa (no se compara a propósito)", async () => {
+    vi.resetModules();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fresh = await import("./turnstile");
+    fresh.humanCheckFromEnv({ NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA", TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA", SITE_URL: "" });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("turnstile_hostname_unchecked"))).toHaveLength(0);
+  });
+});
+
+// T-108 ronda 3: un SITE_URL del que no sale un hostname plausible es inválido: aviso único y sin comparar.
+describe("siteHostname · plausible (T-108 ronda 3)", () => {
+  it.each(['"https://humano-despierto.netlify.app"', "https:/humano-despierto.netlify.app", "https://intranet", "https://humano-despierto.netlify.app,https://otra", "https:humanodespierto.com", "javascript:alert(1)"])(
+    "%j no da hostname",
+    async (url) => {
+      const { siteHostname } = await import("./turnstile");
+      expect(siteHostname(url)).toBeUndefined();
+    },
+  );
+  it.each([
+    ["localhost:3000", "localhost"],
+    ["http://localhost:3000", "localhost"],
+    ["humano-despierto.netlify.app:443", "humano-despierto.netlify.app"],
+    [" HTTPS://HUMANO-DESPIERTO.NETLIFY.APP./ ", "humano-despierto.netlify.app"],
+  ])("%j da %s", async (url, host) => {
+    const { siteHostname } = await import("./turnstile");
+    expect(siteHostname(url)).toBe(host);
   });
 });

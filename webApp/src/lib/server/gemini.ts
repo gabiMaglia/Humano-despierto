@@ -56,3 +56,32 @@ export function geminiModel({ apiKey, model, fetch: doFetch = fetch }: { apiKey:
     return text.length ? text : null;
   };
 }
+
+// T-108 · Tope global de llamadas al modelo por minuto. En memoria de la instancia: cada función de
+// Netlify lleva su propia cuenta, así que el total del sitio puede superarlo si corren varias a la vez.
+// Es un freno contra ráfagas (el nivel gratuito devolvió 429 tras ~20 llamadas seguidas), no un cupo exacto.
+export const GEMINI_CALLS_PER_MINUTE = 12;
+const WINDOW_MS = 60_000;
+
+export class ModelCapError extends Error {
+  override name = "ModelCapError";
+  constructor() {
+    super("tope de llamadas por minuto");
+  }
+}
+
+/** Ventana deslizante de un minuto: `take()` da true y descuenta si queda lugar. */
+export function minuteCap(limit: number, now: () => number = Date.now): () => boolean {
+  const stamps: number[] = [];
+  return () => {
+    const t = now();
+    while (stamps.length && t - stamps[0]! >= WINDOW_MS) stamps.shift();
+    if (stamps.length >= limit) return false;
+    stamps.push(t);
+    return true;
+  };
+}
+
+export function withMinuteCap(model: ModelCall, take: () => boolean): ModelCall {
+  return (req) => (take() ? model(req) : Promise.reject(new ModelCapError()));
+}

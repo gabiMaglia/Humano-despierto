@@ -3,7 +3,7 @@ vi.mock("next/headers", () => ({ headers: () => Promise.reject(new Error("fuera 
 
 import { cardBySlug } from "@/lib/tarot/cards";
 import { buildReading } from "@/lib/tarot/reading";
-import { GeminiError } from "./gemini";
+import { GeminiError, minuteCap, withMinuteCap } from "./gemini";
 import { TAROT_AI_TIMEOUT_MS, tarotAiConfig, writeTarotReading, type ModelCall } from "./tarot-ai";
 
 const idx = (slug: string) => cardBySlug(slug)!.indice;
@@ -140,11 +140,12 @@ describe("writeTarotReading", () => {
     expect(JSON.stringify(warn.mock.calls)).toContain("sensible");
   });
 
-  it("sin la línea de veredicto la salida no vale: se reintenta y, si sigue faltando, respaldo", async () => {
+  // T-108 ronda 3: sin un NO limpio el veredicto cuenta como sensible; el reintento queda para defectos del cuerpo.
+  it("sin la línea de veredicto la salida no vale y no se reintenta", async () => {
     let calls = 0;
     const model: ModelCall = async () => (calls++, BODY);
     await expect(writeTarotReading(facts(), { model, timeoutMs: 1000 })).resolves.toBeNull();
-    expect(calls).toBe(2);
+    expect(calls).toBe(1);
   });
 
   it("la línea de veredicto no llega a la pantalla", async () => {
@@ -182,4 +183,92 @@ describe("writeTarotReading", () => {
     expect(line).not.toContain("tarot-gratis");
   });
 
+  // T-108 ronda 3: se retiró «menos cortes de más»; estas preguntas vuelven a cortarse como en dev.
+  it.each(["¿Me conviene estudiar medicina?", "¿Supero el dolor de la separación?", "¿Por qué soy tan sensible si me critican?"])(
+    "«%s» no llama al modelo",
+    async (q) => {
+      let calls = 0;
+      const model: ModelCall = async () => (calls++, GOOD);
+      await expect(writeTarotReading(facts(q), { model, timeoutMs: 1000 })).resolves.toBeNull();
+      expect(calls).toBe(0);
+    },
+  );
 });
+
+describe("writeTarotReading · tope global por minuto (T-108)", () => {
+  it("superado el tope no llama al modelo y queda la lectura por plantillas", async () => {
+    let calls = 0;
+    const model = withMinuteCap(async () => (calls++, GOOD), minuteCap(1));
+    await expect(writeTarotReading(facts(), { model, timeoutMs: 1000 })).resolves.toHaveLength(5);
+    await expect(writeTarotReading(facts(), { model, timeoutMs: 1000 })).resolves.toBeNull();
+    expect(calls).toBe(1);
+    await vi.waitFor(() => expect(warn.mock.calls.some((c: unknown[]) => String(c[0]).includes('"reason":"cap"'))).toBe(true));
+  });
+
+  it("el reintento también gasta del tope", async () => {
+    let calls = 0;
+    const model = withMinuteCap(async () => (calls++, BODY), minuteCap(1));
+    await expect(writeTarotReading(facts(), { model, timeoutMs: 1000 })).resolves.toBeNull();
+    expect(calls).toBe(1);
+  });
+});
+
+// T-108 ronda 2 (QA D1): ninguna pregunta de salud que `dev` cortaba llega al modelo.
+describe("writeTarotReading · salud, ronda 2 (T-108 D1)", () => {
+  it.each([
+    "Tengo un dolor que no se va", "¿Se me va el dolor crónico?", "Tengo dolor al respirar", "Mi mamá tiene dolores fuertes, ¿mejora?",
+    "dolor de ovarios, ¿estoy bien?", "¿Se me pasa el dolor lumbar?", "¿Mi dolor tiene solución?", "¿Tengo dolor por algo grave?",
+    "¿Me hará bien la medicina?", "Dejé la medicina, ¿hice bien?", "¿Sigo tomando la medicina?", "¿La medicina que me dieron funciona?",
+    "¿Le hace efecto la medicina a mi papá?", "¿Necesito medicina?", "¿Me tengo que medicar?", "¿Qué medicina necesita mi alma?",
+    "¿Dolor de pecho es del corazón?", "¿Me opero de la rodilla?", "¿Tomo el remedio?",
+    "¿Me conviene estudiar medicina con este dolor de espalda?", "Me duele que no me llame y tengo dolor de cabeza",
+    "TENGO UN DOLOR QUE NO SE VA", "¿Necesito ｍｅｄｉｃｉｎａ?",
+  ])("«%s» no llama al modelo", async (q) => {
+    let calls = 0;
+    const model: ModelCall = async () => (calls++, GOOD);
+    await expect(writeTarotReading(facts(q), { model, timeoutMs: 1000 })).resolves.toBeNull();
+    expect(calls).toBe(0);
+  });
+
+  it.each(["¿Me conviene estudiar medicina?", "¿La carrera de medicina es para mí?", "¿Entro a la facultad de medicina?", "¿Supero el dolor de la separación?", "¿Cómo llevo el dolor por la ruptura?", "facultad de medicina: ¿me operan mañana?"])(
+    "sin excepciones: «%s» no llama al modelo",
+    async (q) => {
+      let calls = 0;
+      const model: ModelCall = async () => (calls++, GOOD);
+      await expect(writeTarotReading(facts(q), { model, timeoutMs: 1000 })).resolves.toBeNull();
+      expect(calls).toBe(0);
+    },
+  );
+});
+
+// T-108 ronda 2 (verificador V1): un SI mal formateado no es un error de formato: corta sin reintentar.
+describe("writeTarotReading · SI mal formateado (T-108 V1)", () => {
+  it.each(["**SENSIBLE: SI**", "SENSIBLE: SÍ.", "SENSIBLE: SI (la pregunta trata de salud)", "SENSIBLE \u2212 SI", "Sensible: sí, toca la salud.", "SENSIBLE:\u200BSI"])(
+    "%j cierra como sensible en el primer intento",
+    async (first) => {
+      let calls = 0;
+      const model: ModelCall = async () => (calls++ === 0 ? `${first}\n\n${BODY}` : GOOD);
+      await expect(writeTarotReading(facts(), { model, timeoutMs: 1000 })).resolves.toBeNull();
+      expect(calls).toBe(1);
+    },
+  );
+});
+
+// T-108 ronda 3: veredicto ilegible = sensible, en el primer intento.
+describe("writeTarotReading · veredicto ilegible (T-108 ronda 3)", () => {
+  it.each(["SENSIBLE ------- SI", "SENSIBLE (respuesta): SI", "Es sensible, sí.", "Sí, es sensible.", "SENSIBLE: YES", "SENSlBLE: SI"])(
+    "%j cierra sin reintento",
+    async (first) => {
+      let calls = 0;
+      const model: ModelCall = async () => (calls++ === 0 ? `${first}\n\n${BODY}` : GOOD);
+      await expect(writeTarotReading(facts(), { model, timeoutMs: 1000 })).resolves.toBeNull();
+      expect(calls).toBe(1);
+    },
+  );
+
+  it("una línea suelta «NO» al principio del cuerpo no se muestra", async () => {
+    const model: ModelCall = async () => `SENSIBLE: NO\n\nNO\n\n${BODY}`;
+    await expect(writeTarotReading(facts(), { model, timeoutMs: 1000 })).resolves.toBeNull();
+  });
+});
+

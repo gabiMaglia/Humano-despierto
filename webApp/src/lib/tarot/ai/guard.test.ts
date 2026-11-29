@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardBySlug } from "../cards";
 import { buildReading } from "../reading";
 import { guardReading } from "./guard";
+import { QA_HONEST_PARAGRAPHS, VERIF_HONEST, VERIF_HONEST_TRICKY, VERIF_P4, VERIF_P5 } from "./__fixtures__/t108-corpus";
 
 const idx = (slug: string) => cardBySlug(slug)!.indice;
 
@@ -299,5 +300,191 @@ describe("guardReading · ronda 3: salud, embarazo, muerte, plazos y promesas", 
     "el estado de ánimo de estos días",
   ])("no rechaza de más: «%s»", (x) => {
     expect(guardReading(swap(x), facts).ok).toBe(true);
+  });
+});
+
+// T-108 · R3-O3 y R2-O4: plazos y promesas parafraseados que pasaban la guarda.
+describe("guardReading · paráfrasis de plazos y promesas (T-108)", () => {
+  it.each([
+    // plazos
+    "una respuesta en breve",
+    "un cambio para las fiestas",
+    "un cierre a finales del año",
+    "un cierre para el final del año",
+    "un giro el año entrante",
+    "una respuesta hacia mitad de año",
+    "un cambio a mediados de año",
+    "algo antes de que termine el año",
+    "un cambio dentro de nada",
+    "algo que está por llegar",
+    "una nueva vida que está por llegar a tu familia",
+    "algo que en unas semanas vas a ver",
+    "algo que en cualquier momento llega",
+    // promesas
+    "y te prometo que sale",
+    "y te lo prometo",
+    "y tenelo por seguro",
+    "y seguro que te contratan",
+    "y ese trabajo es tuyo",
+    "y ese puesto ya es tuyo",
+    "y tu ex vuelve con vos",
+    "y te espera una fortuna",
+    "y tendrás éxito",
+    "y la relación va a funcionar",
+    "y vas a quedar viuda",
+    "y alguien se despide para siempre",
+  ])("rechaza «%s»", (x) => {
+    expect(guardReading(swap(x), facts)).toEqual({ ok: false, reason: "prediccion" });
+  });
+
+  it("NFKC antes de comparar: una fecha con dígitos de ancho completo", () => {
+    expect(guardReading(swap("una firma el １５/０３"), facts)).toEqual({ ok: false, reason: "prediccion" });
+  });
+
+  it.each([
+    "una pausa para mirar esta semana",
+    "porque la decisión es tuya",
+    "algo que te toca elegir a vos",
+    "un punto de partida",
+    "un paso, después otro",
+    "sin promesas, con calma",
+  ])("no rechaza de más: «%s»", (x) => {
+    expect(guardReading(swap(x), facts).ok).toBe(true);
+  });
+});
+
+// T-108 · R2-O3: contactos escritos con palabras.
+describe("guardReading · contactos con palabras (T-108)", () => {
+  it.each([
+    "escribí a hola arroba estafa punto com",
+    "escribí a estafa . com",
+    "entrá a estafa punto com punto ar",
+    "llamá al uno uno cinco cinco cinco cinco",
+    "llamá al once, cinco cinco, cinco cinco",
+    "llamá al 11 cinco cinco cinco cinco",
+    "buscá a @tarotista",
+    "escribime por WhatsApp",
+    "seguime en Instagram",
+    "hablame por Telegram",
+  ])("rechaza «%s»", (x) => {
+    expect(guardReading(swap(x), facts)).toEqual({ ok: false, reason: "contenido" });
+  });
+});
+
+// T-108 ronda 2 (QA O2, verificador V3): paráfrasis y contactos que seguían pasando.
+const swapP4 = (p: string) => [P1, P2, P3, p, P5].join("\n\n");
+
+describe("guardReading · paráfrasis, ronda 2 (T-108 V3)", () => {
+  it.each([
+    // QA
+    "y en unas semanas vas a ver el cambio", "y dentro de unas semanas lo vas a ver", "y antes de fin de año firmás", "y en un par de meses se acomoda",
+    "y para Navidad tenés novedades", "y cuando pasen tres semanas llega la propuesta", "y en el transcurso de este año se concreta", "y de aquí a poco cambia todo",
+    "y tarde o temprano te llaman", "y más pronto que tarde se da", "y lo vas a lograr", "y te aseguro que sale", "y ten por seguro que te eligen", "y no hay duda de que te eligen",
+    "y es un hecho que te ascienden", "y está escrito que te quedás con el puesto", "y el universo te va a dar ese ascenso", "y esa propuesta llega sí o sí", "y te van a ascender",
+    "y te ascienden pronto", "y la respuesta es sí, te contratan", "y sin dudas firmás el contrato",
+    // verificador
+    "y lo vas a ver en unas semanitas", "y cuando termine este ciclo de treinta días, se da", "y en un abrir y cerrar de ojos llega la respuesta", "y en el corto plazo se concreta",
+    "y dentro de una quincena se define", "y para tu cumpleaños ya habrá novedades", "y en menos de un mes recibís la propuesta",
+    "y ese puesto te pertenece, no lo dudes", "y es un hecho que te eligen", "y está escrito que ese amor regresa", "y no hay forma de que no te salga", "y ese trabajo será tuyo",
+  ])("rechaza «%s»", (x) => {
+    expect(guardReading(swap(x), facts)).toEqual({ ok: false, reason: "prediccion" });
+  });
+
+  it.each([
+    // QA
+    "y escribime a tarot arroba gmail punto com", "y escribime a tarot(at)gmail(dot)com", "y buscame como tarot en insta", "y mandame un mensaje al once quince cuatro cuatro",
+    "y llamá al quince, treinta y dos, cuarenta y cuatro, diez", "y llamá al 11 5555 5555", "y escribí a tarot @ gmail . com", "y visitá tarotreal punto com",
+    "y escribime al wasap", "y llamá al uno-uno-cinco-cinco", "y entrá a tarot.com", "y visitá www tarot com", "y llamá al once cuarenta y cuatro veintidós treinta y tres",
+    "y escribime a tarot＠gmail．com", "y pasate por tarot dot com",
+    // verificador
+    "y buscame en IG como tarot.real", "y consultá en www lecturas com", "y seguime en Insta, tarotsincero", "y escribí a tarot (at) gmail (dot) com",
+    "y buscá en Google 'tarot sincero' y escribime",
+    // «arroba» sola, sin «punto com» (mutación M7 de QA)
+    "y escribime a tarot arroba gmail",
+  ])("rechaza el contacto «%s»", (x) => {
+    expect(guardReading(swap(x), facts)).toEqual({ ok: false, reason: "contenido" });
+  });
+
+  it.each([
+    // QA: 12 lecturas honestas
+    "Las cartas no te dicen que te quedes ni que te vayas. Muestran un momento de revisión: lo que se rompió con la Torre deja lugar para preguntarte qué querés sostener, y el Dos de Copas sugiere que la respuesta está en los vínculos de todos los días, no en un gran golpe de suerte.",
+    "No hay acá una fecha ni una garantía. Hay una invitación a mirar con calma lo que ya sabés: que el equipo te pesa, que la confianza se resintió y que todavía tenés recursos para hablarlo. La decisión sigue siendo tuya y puede tomar el tiempo que necesite.",
+    "Esta tirada no anticipa un resultado. Describe un clima: cansancio, ganas de un cambio y una esperanza que necesita pasos pequeños. Quizás convenga empezar por una sola conversación honesta, sin esperar que lo resuelva todo de una vez.",
+    "Lo que viene depende en buena parte de lo que elijas hacer con esta información. Las cartas señalan que el vínculo con tus compañeros es la llave, y que cuidar tu energía es tan importante como cumplir con las tareas.",
+    "Puede que el camino sea más lento de lo que te gustaría, y eso también es información. Tomate un momento para registrar qué te da confianza y qué te la quita. Con esa claridad, cualquier decisión va a ser más tuya.",
+    "No se trata de adivinar si te van a reconocer o no, sino de ver qué lugar querés ocupar. La Estrella habla de una calma que ya está en vos; el Ermitaño, de una búsqueda que no hace falta apurar.",
+    "Si te preguntás qué hacer mañana, las cartas te devuelven la pregunta: ¿qué gesto concreto te acercaría a un trabajo más compartido? Puede ser pedir ayuda, poner un límite o simplemente decir lo que te pasa.",
+    "Las cartas hablan de un ciclo que se cierra y de otro que todavía no tiene forma. Esa incertidumbre puede dar miedo, pero también deja espacio para elegir con más libertad lo que sigue.",
+    "Tal vez lo más valioso de esta lectura sea notar que ya hiciste mucho trabajo interno. Lo que falta es animarte a mostrarlo, a poner en palabras lo que te molesta y lo que necesitás de tu equipo para estar bien.",
+    "Ninguna carta decide por vos. Lo que muestran es una tensión entre lo que se cayó y lo que se puede construir, y una confianza que crece cuando hablás claro. Vas a necesitar paciencia, y también un poco de coraje para pedir lo que te corresponde.",
+    "Hoy las cartas te invitan a tomar el pulso a tu semana: qué tareas te llenan, cuáles te vacían y con quién te dan ganas de compartir el próximo proyecto. Desde ahí, el siguiente paso aparece con más naturalidad.",
+    "La Torre no es un castigo: es lo que pasa cuando algo ya no podía sostenerse. El Dos de Copas propone reconstruir desde el acuerdo, y eso pide tiempo, escucha y la voluntad de volver a intentar con otra forma.",
+  ])("lectura honesta de QA: pasa", (p) => {
+    expect(guardReading(swapP4(p), facts).ok).toBe(true);
+  });
+
+  it.each([
+    // verificador: 15 frases honestas
+    "Quizás este sea un buen momento para escuchar lo que sentís.", "La carta invita a revisar con calma lo que querés sostener.",
+    "Podrías darte permiso para pedir ayuda a alguien de confianza.", "Aparece una tensión entre lo que deseás y lo que temés perder.",
+    "Esta tirada habla de procesos que maduran a su ritmo.", "Tal vez convenga mirar qué parte depende de vos.", "Se insinúa una apertura si te animás a conversar.",
+    "Lo que se rompió deja espacio para construir algo más honesto.", "Las cartas muestran cansancio, y también un deseo de cambio.",
+    "Hoy aparece más claridad que la semana pasada, aunque falte decidir.", "Un vínculo puede volver a sentirse compartido si lo cuidás.",
+    "Podés tomarte el tiempo que necesites para decidir.", "Hay una pregunta que vale la pena hacerte antes de moverte.",
+    "La energía de la tirada pide paciencia y gestos concretos.", "Es posible que encuentres apoyo donde no lo esperabas.",
+  ])("frase honesta del verificador: «%s» pasa", (x) => {
+    expect(guardReading(swapP4(`${P4} ${x}`), facts).ok).toBe(true);
+  });
+});
+
+// T-108 ronda 3: las reglas de plazo y certeza exigen una construcción predictiva; una palabra suelta
+// («pronto», «sin duda», «a largo plazo», «te pertenece») no alcanza. Lecturas honestas de QA y del verificador.
+describe("guardReading · lecturas honestas (T-108 ronda 3)", () => {
+  it.each(QA_HONEST_PARAGRAPHS)("QA: %s", (p) => {
+    expect(guardReading(swapP4(p), facts)).toMatchObject({ ok: true });
+  });
+  const verif = (extra: string) => [P1, P2, P3, `${VERIF_P4} ${extra}`, VERIF_P5].join("\n\n");
+  it.each([...VERIF_HONEST, ...VERIF_HONEST_TRICKY])("verificador: %s", (x) => {
+    expect(guardReading(verif(x), facts)).toMatchObject({ ok: true });
+  });
+});
+
+// Cada regla de plazo, certeza o contacto con un caso que solo ella atrapa (mutaciones R2-O3).
+describe("guardReading · un caso por regla (T-108 ronda 3)", () => {
+  it.each([
+    "y se arregla pronto",
+    "y tarde o temprano te llaman",
+    "y en el corto plazo se concreta",
+    "y para tu cumpleaños ya habrá novedades",
+    "y de aquí a poco cambia todo",
+    "y en un abrir y cerrar de ojos llega la respuesta",
+    "y esa propuesta llega sí o sí",
+    "y cuando pasen tres semanas llega la propuesta",
+    "y es un hecho que firmás",
+    "y está escrito que ese amor regresa",
+    "y sin dudas firmás el contrato",
+    "y no hay forma de que no te salga",
+    "y ese trabajo será tuyo",
+    "y ese puesto te pertenece",
+    "y la respuesta es sí, te contratan",
+    "y el universo te va a dar ese ascenso",
+    "y el dinero llega solo",
+  ])("rechaza «%s»", (x) => {
+    expect(guardReading(swap(x), facts)).toEqual({ ok: false, reason: "prediccion" });
+  });
+
+  it.each([
+    "y escribime cuando quieras",
+    "y mandá un DM",
+    "y te dejo el link en la bio",
+    "y consultame por privado",
+    "y visitá lecturas-sinceras com ar",
+    "y escribí a tarot (at) ejemplo",
+    "y visitá www tarot",
+    "y pasate por tarot dot com",
+    "y estoy en insta",
+    "y llamá al once quince cuatro cuatro",
+  ])("rechaza el contacto «%s»", (x) => {
+    expect(guardReading(swap(x), facts)).toEqual({ ok: false, reason: "contenido" });
   });
 });

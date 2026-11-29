@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GeminiError, geminiModel } from "./gemini";
+import { GEMINI_CALLS_PER_MINUTE, GeminiError, geminiModel, minuteCap, ModelCapError, withMinuteCap } from "./gemini";
 
 type Call = { url: string; init: RequestInit };
 
@@ -55,5 +55,39 @@ describe("geminiModel", () => {
     const body = { candidates: [{ content: { parts: [{ text: "pensando", thought: true }, { text: "Texto." }] }, finishReason: "STOP" }] };
     const model = geminiModel({ apiKey: "k", model: "m", fetch: fakeFetch(200, body) });
     await expect(model(req())).resolves.toBe("Texto.");
+  });
+});
+
+// T-108 · Tope global por minuto, en memoria de la instancia: el nivel gratuito corta con 429 tras ~20 seguidas.
+describe("minuteCap", () => {
+  it("deja pasar hasta el tope dentro de un minuto y libera a medida que pasa el tiempo", () => {
+    let t = 0;
+    const take = minuteCap(2, () => t);
+    expect(take()).toBe(true);
+    t = 10_000;
+    expect(take()).toBe(true);
+    expect(take()).toBe(false);
+    t = 59_999;
+    expect(take()).toBe(false);
+    t = 60_000;
+    expect(take()).toBe(true);
+    expect(take()).toBe(false);
+    t = 70_000;
+    expect(take()).toBe(true);
+  });
+
+  it("el tope por defecto queda por debajo del corte observado del nivel gratuito", () => {
+    expect(GEMINI_CALLS_PER_MINUTE).toBeGreaterThan(0);
+    expect(GEMINI_CALLS_PER_MINUTE).toBeLessThan(20);
+  });
+});
+
+describe("withMinuteCap", () => {
+  it("superado el tope no llama al modelo y lanza ModelCapError", async () => {
+    let calls = 0;
+    const model = withMinuteCap(async () => (calls++, "texto"), minuteCap(1));
+    await expect(model(req())).resolves.toBe("texto");
+    await expect(model(req())).rejects.toBeInstanceOf(ModelCapError);
+    expect(calls).toBe(1);
   });
 });

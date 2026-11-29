@@ -39,16 +39,28 @@ Several things block work and require the repo owner's accounts:
   2026-11-18) and its quota is not published per model, so a `429` can come at any time and only means the
   fallback. Optional `GEMINI_MODEL` (default `gemini-3.5-flash-lite`). The free tier is not offered in every
   country (`400 FAILED_PRECONDITION`); it was checked from Argentina with a real key on 2026-11-18 and works.
-  It also has a per-minute cap: about 20 calls in a row produced one `429`. Health, pregnancy and death
-  questions never get a model reading: an unambiguous word list (`src/lib/tarot/ai/sensitive.ts`) cuts them
-  before the call, and the model itself must open its answer with `SENSIBLE: SI|NO` (anything but a clean `NO`
-  shows the template reading).
+  It also has a per-minute cap: about 20 calls in a row produced one `429`. So the server itself stops at
+  `GEMINI_CALLS_PER_MINUTE` (12, retries included, `src/lib/server/gemini.ts`, T-108) and answers with the
+  template reading past it. The count lives in the memory of each function instance, not in a shared store: several
+  Netlify instances at once can add up to more, so it brakes bursts and is not an exact site quota. Health, pregnancy and death
+  questions never get a model reading: a word list and the broad health rule (`src/lib/tarot/ai/sensitive.ts`,
+  `src/lib/tarot/health-words.ts`) cut them before the call, and the model itself must open its answer with
+  `SENSIBLE: SI|NO` (anything but a clean `NO`, without retry, shows the template reading). Any body line that, reduced to its a-z letters, contains `sensible` or is just `si`/`no` also invalidates the output (an honest reading that says «sensible» falls back to templates, accepted). The output guard reads the text with invisible characters as they are, as spaces and removed, and shows a space where one sat between two letters or digits (T-108 rounds 4 and 5: also the exact `dev` fold, line breaks of every kind normalized to `\n`, and a body line made only of si/no, like «Sí / No», invalidates the output).
 - **Cloudflare Turnstile** (`NEXT_PUBLIC_TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY`, T-106): a free widget on a
   Cloudflare account of the school, Managed mode, the site's hostname. With **both** set, `POST /api/tarot/lectura-ia`
   requires a token verified by `siteverify` before calling Gemini (no token or a rejected one: `403 {parrafos:null}`)
   and the CSP adds `https://challenges.cloudflare.com` to `script-src`, `frame-src` and `connect-src`; with either
-  missing, the endpoint works without it. Only the written reading is protected. Local test keys and their behaviour
-  are in `webApp/.env.example`.
+  missing, the endpoint works without it, and the server logs `tarot_ai_turnstile_misconfigured` once per instance
+  with the name of the missing variable (never a value; T-108). `siteverify` must also return the action
+  `lectura-ia` and the hostname of `SITE_URL` (a token solved on another hostname is a `403`). `SITE_URL` is read
+  without scheme, as `//host`, in capitals or with a trailing dot; if no hostname comes out of it (empty or
+  unparseable) the hostname is not compared and the server logs `tarot_ai_turnstile_hostname_unchecked` once per
+  instance (reason only). With Cloudflare's test secrets it is not compared, because they always answer
+  `example.com`. **Hostnames (the only place this is written):** only the exact hostname of `SITE_URL` gets the
+  written reading. `www.<domain>` and the bare `<domain>` are different hostnames, and so is
+  `humano-despierto.netlify.app`: a visitor on any of the others gets only the template reading (the tirada still
+  works; the log shows `tarot_ai_turnstile_failed` with `reason: "hostname"`). When a custom domain arrives, set
+  `SITE_URL` to the hostname visitors actually land on and redirect the others to it. Only the written reading is protected. Local test keys and their behaviour are in `webApp/.env.example`.
 - **Gmail App Password** (T-090, stopgap until a domain exists): 2-step verification on
   `despiertohumano@gmail.com`, an App Password, then `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`,
   `SMTP_SECURE=true`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM_ADDRESS=despiertohumano@gmail.com`.

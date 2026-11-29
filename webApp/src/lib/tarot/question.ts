@@ -3,7 +3,9 @@ export const MAX_QUESTION = 140;
 export function sanitizeQuestion(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const cleaned = raw
-    .replace(/[\u200B\u200C\u200D\uFEFF\u2028\u2029\u202A-\u202E\u2066-\u2069]/gu, " ")
+    // T-108: los de ancho cero se quitan, no se cambian por espacio: «embara\u200Bzo» tiene que seguir siendo «embarazo».
+    .replace(/[\u200B\u200C\u200D\uFEFF\u2060\u00AD]/gu, "")
+    .replace(/[\u2028\u2029\u202A-\u202E\u2066-\u2069]/gu, " ")
     .replace(/\p{Cc}/gu, " ")
     .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")
     .replace(/\s+/g, " ")
