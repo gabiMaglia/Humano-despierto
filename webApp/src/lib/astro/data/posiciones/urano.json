@@ -3,7 +3,7 @@
     "aries": {
       "texto": "Urano pasa unos siete años en cada signo, así que Urano en Aries habla primero de tu generación: un impulso colectivo de independencia y de abrir caminos. En lo personal puede aparecer como una energía original e inquieta, con ingenio para resolver lo imprevisto y poca paciencia con la rutina. Es posible que necesites cambiar de aire seguido. El desafío es que la franqueza no se vuelva brusquedad.",
       "luz": "Cuando fluye, abrís caminos: tu iniciativa es original, ingeniosa y valiente, y sabés encarar lo nuevo con entusiasmo.",
-      "sombra": "Medir el tono cuando hablás o decidís puede costarte. Conviene ver si los cambios repentinos responden a un deseo real o a la incomodidad de quedarte en un lugar."
+      "sombra": "Medir el tono cuando hablás o decidís puede costarte. Conviene ver si los cambios repentinos responden a un deseo real o a la molestia de quedarte en un lugar."
     },
     "tauro": {
       "texto": "Urano en Tauro marca a una generación que se pregunta por el valor de las cosas, la tierra y los recursos; el planeta pasa unos siete años en cada signo, por eso el rasgo es compartido. En vos puede expresarse como una intuición muy concreta y una determinación difícil de torcer: cuando decidís algo, lo sostenés. Si algo cambia de golpe, tu seguridad se pone a prueba, y ahí podés descubrir una capacidad de reinventarte.",
@@ -18,7 +18,7 @@
     "cancer": {
       "texto": "Urano en Cáncer, que recorre el signo durante unos siete años, describe a una generación que vive cambios en la forma de entender la familia y el hogar. Personalmente, puede expresarse como una sensibilidad muy fina, capaz de captar climas emocionales sutiles, y como una necesidad de libertad dentro de los vínculos más cercanos. Es posible que tu idea de familia y de hogar se salga de lo tradicional. Encontrar estabilidad sin sentir que perdés independencia es parte de tu búsqueda.",
       "luz": "Tu intuición emocional puede ser notable: percibís lo que otros sienten y sabés renovar el modo de cuidar y de hacer hogar.",
-      "sombra": "La calma se vuelve esquiva cuando lo emocional se mueve rápido. Ojo con la irritabilidad y la impaciencia que a veces te distancian de tu familia."
+      "sombra": "La serenidad se vuelve esquiva cuando lo emocional se mueve rápido. Ojo con la irritabilidad y la impaciencia que a veces te distancian de los tuyos."
     },
     "leo": {
       "texto": "Con Urano en Leo, tu generación busca expresarse de manera única, rebelde y creativa; es un rasgo compartido, porque el planeta pasa unos siete años en el signo. A nivel personal, puede traducirse en una voluntad fuerte, poca tolerancia a las restricciones y gustos muy marcados. Podés tener un genio original para enseñar, comunicar o entretener, y vivir el amor con intensidad y ganas de libertad. Conviene que la autenticidad no se confunda con desdén por los demás.",
@@ -33,7 +33,7 @@
     "libra": {
       "texto": "Con Urano en Libra, tu generación pone en cuestión las formas tradicionales de vincularse y busca relaciones más libres e igualitarias; el planeta tarda unos siete años en cruzar el signo. Esto puede mostrarse en vos como un talento artístico original, una intuición fina para leer a las personas y una presencia atractiva. Te pueden atraer los vínculos poco convencionales. La pregunta de fondo es cómo sostener la cercanía sin sentir que perdés libertad.",
       "luz": "Cuando fluye, tenés un sentido estético muy propio y la capacidad de crear vínculos donde cada persona puede ser libre y respetada.",
-      "sombra": "Comprometerte con constancia puede pedirte un esfuerzo extra. Fijate si buscás en los vínculos más estímulo que encuentro, o si la independencia se vuelve una forma de no quedarte."
+      "sombra": "Comprometerte con constancia puede pedirte un esfuerzo extra. Chequeá si buscás en los vínculos más estímulo que encuentro, o si la independencia se vuelve una forma de no quedarte."
     },
     "escorpio": {
       "texto": "Urano en Escorpio, que pasa allí unos siete años, describe a una generación que rompe tabúes y quiere ir al fondo de lo oculto. Tu versión de ese rasgo puede ser una voluntad muy fuerte, una mente aguda capaz de concentrarse a fondo y una atracción por la investigación, sea científica o espiritual. Es posible que atravieses transformaciones intensas que te renuevan. Tu trabajo es canalizar esa fuerza sin llevarla a los extremos.",
@@ -53,7 +53,7 @@
     "acuario": {
       "texto": "Urano está en su propio signo en Acuario, y la generación que nace en esos siete años trae un impulso fuerte hacia la libertad, la fraternidad y la innovación. En tu vida puede notarse como una intuición clara, un genio inventivo y un interés genuino por el bien común. Tendés a tener muchas amistades y a moverte en grupos que buscan cambiar algo. Bajar los ideales a pasos posibles es lo que más te ordena.",
       "luz": "En su mejor expresión, unís originalidad y generosidad: trabajás por causas humanitarias, cultivás amistades sinceras y ayudás a que otros se animen a lo nuevo.",
-      "sombra": "Tus ideas no siempre encuentran forma concreta. Mirá si tus proyectos se vuelven tan raros que nadie puede acompañarlos, y si alguien aprovecha tu fervor para sus propios fines."
+      "sombra": "Tus ideas no siempre encuentran forma concreta. Chequeá si tus proyectos se vuelven tan raros que nadie puede acompañarlos, y si alguien aprovecha tu fervor para sus propios fines."
     },
     "piscis": {
       "texto": "Urano en Piscis, que transita el signo durante unos siete años, describe a una generación con una sensibilidad abierta a lo espiritual, lo artístico y lo invisible. Ese rasgo puede llegarte como una intuición difusa pero poderosa, una mente versátil y un interés por lo místico. Muchas personas con esta posición captan climas y señales antes que los demás. Te hace bien darle tierra a esa apertura para que no se vuelva inquietud sin forma.",
@@ -88,13 +88,13 @@
       "sombra": "Conviene preguntarte si el gusto por lo nuevo te empuja a decisiones que no consultaste con vos. La constancia en un amor o en un proyecto creativo también se construye."
     },
     "6": {
-      "texto": "En la casa 6, Urano se ubica en el trabajo cotidiano, las rutinas y los hábitos. Podés necesitar libertad en lo laboral, tareas variadas y un ritmo propio; la rutina rígida suele sentirse como una jaula. Tendés a vivir el día con una inquietud que pide cambio y movimiento en lo que hacés. Te sirven hábitos flexibles, que ordenen la jornada sin apagarte.",
+      "texto": "En la casa 6, Urano se ubica en el trabajo cotidiano, las rutinas y los hábitos. Podés pedir autonomía en lo laboral, tareas variadas y un ritmo propio; la rutina rígida suele sentirse como una jaula. Tendés a vivir el día con una inquietud que pide cambio y movimiento en lo que hacés. Te sirven hábitos flexibles, que ordenen la jornada sin apagarte.",
       "luz": "En el trabajo de cada día renovás procesos: proponés soluciones originales y adaptás la forma de hacer a lo que realmente hace falta.",
       "sombra": "Convivir con jefes o compañeros puede volverse el punto más áspero de la jornada. Bajar la brusquedad en lo laboral te deja más energía para lo que sí querés cambiar."
     },
     "7": {
       "texto": "En la casa 7, Urano toca los vínculos de pareja, las sociedades y los acuerdos. Las relaciones pueden empezar de manera repentina o con personas que nunca imaginaste cerca. Quizás necesites vínculos que respeten mucho tu libertad, o te atraigan personas independientes y originales. Aquí la invitación es construir compromisos con espacio para el cambio sin vivir cada acuerdo como una amenaza.",
-      "luz": "Tus vínculos son libres y estimulantes: compartís con personas que te despiertan y construís acuerdos poco convencionales pero sinceros.",
+      "luz": "Tus relaciones te dejan espacio y te estimulan: compartís con personas que te despiertan y construís acuerdos poco convencionales pero sinceros.",
       "sombra": "¿Buscás afuera la libertad que no te das? La estabilidad en pareja o en sociedades pide mirar cómo manejás los cambios imprevistos en lo compartido."
     },
     "8": {
@@ -113,8 +113,8 @@
       "sombra": "Si la rebeldía frente a la autoridad te cierra puertas que te interesaba abrir, tal vez sea momento de elegir tus batallas. Las estructuras y jerarquías no siempre son el enemigo."
     },
     "11": {
-      "texto": "En la casa 11, Urano está en su terreno más natural: las amistades, los grupos y los proyectos a futuro. Podés atraer amistades originales, creativas e inventivas, y moverte en grupos que buscan cambiar algo. En tus amistades podés encontrar el impulso para concretar tus sueños. Sostener esos vínculos cuando el entusiasmo inicial baja es parte del aprendizaje.",
-      "luz": "Los grupos te impulsan: compartís ideales, proyectos y causas con amistades que te despiertan y te ayudan a crecer.",
+      "texto": "En la casa 11, Urano está en su terreno más natural: las amistades, los grupos y los proyectos a futuro. Podés atraer amistades originales, creativas e inventivas, y participar de grupos que quieren transformar algo. En tus amistades podés encontrar el impulso para concretar tus sueños. Sostener esos vínculos cuando el entusiasmo inicial baja es parte del aprendizaje.",
+      "luz": "Los grupos te impulsan: compartís ideales y proyectos con personas afines que te despiertan y te acompañan a crecer.",
       "sombra": "Un riesgo posible es cambiar de grupo cada vez que algo incomoda. También conviene notar si alguna amistad usa tu entusiasmo para fines que no son los tuyos."
     },
     "12": {

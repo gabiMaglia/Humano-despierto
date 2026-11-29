@@ -13,7 +13,7 @@
     "geminis": {
       "texto": "Con Júpiter en Géminis, la expansión pasa por la curiosidad. Tu mente busca conectar ideas, aprender de muchas fuentes y compartir lo que descubre. La tradición considera a Júpiter en exilio en este signo, porque su búsqueda de sentido tiene que convivir con la dispersión de Géminis. Podés tener talento para escribir, inventar o enseñar, y disfrutar de los viajes, que combinan placer y aprendizaje.",
       "luz": "Cuando fluye, tu mente es amplia y versátil: aprendés con alegría, comunicás con cortesía y tenés el don de volver accesibles las ideas complejas.",
-      "sombra": "Profundizar cuando todo te interesa a la vez puede costarte. Juntar información, ¿reemplaza a veces la búsqueda de una sabiduría propia?"
+      "sombra": "Profundizar cuando todo te interesa a la vez puede costarte. ¿Juntar información reemplaza, a veces, la búsqueda de una sabiduría propia?"
     },
     "cancer": {
       "texto": "Con Júpiter en Cáncer, el planeta está exaltado y la generosidad se expresa como cuidado. Tu manera de crecer tiende a pasar por el hogar, la familia y los lazos de pertenencia. La tradición asocia esta posición con una imaginación fértil, sueños de mundos mejores y un interés por lo místico, sin perder un costado práctico. Es posible que sientas que tu confianza en la vida crece cuando te sabés parte de algo y contás con los tuyos.",
@@ -64,7 +64,7 @@
   "en_casa": {
     "1": {
       "texto": "En la casa 1, la expansión forma parte de tu manera de presentarte. Solés transmitir cordialidad, rectitud y una confianza natural que despierta simpatía. Según la tradición, aquí hay una presencia que invita a acercarse, y es habitual que te confíen responsabilidades. Disfrutás del aire libre, los viajes y los placeres de la vida, y tu manera de estar con otros tiende a ser generosa.",
-      "luz": "Tu presencia genera calma desde el primer encuentro: irradiás buen ánimo, tratás a los demás con nobleza y tu entusiasmo abre puertas a tu paso.",
+      "luz": "Tu presencia tranquiliza y da confianza desde el primer encuentro: irradiás buen ánimo, tratás a los demás con nobleza y tu entusiasmo abre puertas a tu paso.",
       "sombra": "La indulgencia con vos puede pasar inadvertida detrás de tanto buen ánimo. ¿Cuándo el querer siempre un poco más te aleja de lo que de verdad te hace bien?"
     },
     "2": {
@@ -78,8 +78,8 @@
       "sombra": "Lo cotidiano pide atención al detalle. El riesgo es prometer más de lo que podés cumplir, o que el optimismo te haga subestimar los obstáculos."
     },
     "4": {
-      "texto": "En la casa 4, la expansión toca el hogar y las raíces. Tu casa puede ser un lugar de abundancia afectiva, y es posible que sientas un fuerte apoyo de tu familia de origen o de la que elegiste. Según la tradición, esta ubicación se asocia con una vida que busca asentarse sobre bases sólidas y un hogar abierto a quien llega. Sentirte en tu lugar es, aquí, una fuente de confianza y de generosidad.",
-      "luz": "Tu hogar puede ser una casa de puertas abiertas: recibís con calidez, tenés raíces que te sostienen y das a tu familia un clima de confianza.",
+      "texto": "En la casa 4, la expansión toca el hogar y las raíces. Tu casa puede ser un lugar de abundancia afectiva, y puede que sientas un fuerte apoyo de tu familia de origen o de la que elegiste. Según la tradición, esta ubicación se asocia con una vida que busca asentarse sobre bases sólidas y un hogar abierto a quien llega. Sentirte en tu lugar es, aquí, una fuente de confianza y de generosidad.",
+      "luz": "Tu casa puede ser un lugar de puertas abiertas: recibís con calidez, tenés raíces que te sostienen y le das a tu familia un ambiente de confianza.",
       "sombra": "Los hábitos familiares merecen una revisión de vez en cuando: algunos ya no te sirven, y el gusto por lo grande y lo vistoso en tu casa puede desbordar lo posible."
     },
     "5": {

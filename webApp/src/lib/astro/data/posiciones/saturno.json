@@ -13,7 +13,7 @@
     "geminis": {
       "texto": "Con Saturno en Géminis, la mente busca orden y profundidad. Podés tener un pensamiento metódico, con gusto por lo exacto, por las estructuras y por entender cómo funcionan las cosas. Es posible que sientas que tenés que ganarte el derecho a hablar o a opinar, y por eso estudiás a fondo antes de animarte. Con el tiempo, esa seriedad puede volverse una forma clara y precisa de comunicar.",
       "luz": "Bien encauzada, esta posición te da un pensamiento riguroso y flexible: sabés ordenar ideas complejas y transmitirlas de manera simple y confiable.",
-      "sombra": "La liviandad en el intercambio, o el miedo a equivocarte al hablar, pueden ser un obstáculo. Con tus pares y tu entorno más cercano, a veces se juegan viejas tensiones: merecen atención."
+      "sombra": "Lograr liviandad en el intercambio, o perder el miedo a equivocarte al hablar, puede costarte. Observá los vínculos con hermanos o pares: a veces ahí se juegan viejas tensiones."
     },
     "cancer": {
       "texto": "Con Saturno en Cáncer, el mundo emocional y el hogar se vuelven un terreno de aprendizaje. Podés sentir que el cuidado tuvo que ganarse, o que en la infancia te tocó ser responsable antes de tiempo. Con el tiempo podés construir un hogar sereno y ordenado, y aprender a administrar bien lo que tenés. El trabajo interior pasa por permitirte necesitar y recibir sin sentir que es una debilidad.",
@@ -75,15 +75,15 @@
     "3": {
       "texto": "En la casa 3, el área del pensamiento, el aprendizaje y el entorno cercano se vuelve terreno de maduración. Tal vez tengas una mente seria y concentrada, capaz de profundizar en temas complejos y de comunicar con tacto y precisión. Quizás hayas vivido un aprendizaje temprano exigente, o vínculos con hermanos que pidieron paciencia. Bien llevada, esa seriedad se vuelve una voz que otros buscan escuchar.",
       "luz": "Tu palabra es sobria y honesta, y tiene el peso de lo que fue bien pensado: hablás con justicia y aprendés a fondo.",
-      "sombra": "La tensión está entre la seriedad de tu palabra y los pensamientos preocupados que no se apagan. Hay conversaciones con hermanos o vecinos que todavía esperan su momento."
+      "sombra": "La pulseada está entre la seriedad de tu palabra y los pensamientos preocupados que no se apagan. Hay conversaciones con vecinos o parientes que todavía esperan su momento."
     },
     "4": {
-      "texto": "En la casa 4, Saturno habla del hogar, la familia y las raíces. Podés haber sentido en tu casa de origen una atmósfera de responsabilidad, de reglas o de cierta distancia afectiva. Tenés la capacidad de construir un hogar propio sólido y ordenado, y la estabilidad que buscás tiende a crecer cuando la elegís con conciencia. Aquí la tarea pasa por reconciliarte con lo que viene de atrás y elegir qué conservar.",
+      "texto": "En la casa 4, Saturno habla del hogar, la familia y las raíces. Podés haber sentido en tu casa de origen una atmósfera de responsabilidad, de reglas o de cierta distancia afectiva. Tenés la capacidad de levantar un hogar propio sólido y ordenado, y la estabilidad que buscás tiende a crecer cuando la elegís con conciencia. Aquí la tarea pasa por reconciliarte con lo que viene de atrás y elegir qué conservar.",
       "luz": "El hogar que armás tiene raíces firmes: cuidás tu espacio con buen criterio y se vuelve un lugar de sostén para muchos.",
       "sombra": "Si lo familiar despierta viejas tristezas, la tendencia puede ser encerrarte. Sentirte en casa en algún lugar es algo que se construye de a poco."
     },
     "5": {
-      "texto": "En la casa 5, Saturno toca la creatividad, el juego, el romance y todo lo que nace de vos. Tal vez sientas que la alegría espontánea te cuesta o que el placer tiene que estar justificado. Tendés a tomarte muy en serio lo que creás, sean proyectos, obras o vínculos de crianza, y a sostenerlo con responsabilidad. A veces te atraen personas mayores o más maduras. Jugar sin rendir examen también es parte de tu camino.",
+      "texto": "En la casa 5, Saturno toca la creatividad, el juego, el romance y todo lo que nace de vos. Tal vez sientas que la alegría espontánea te cuesta o que el placer tiene que estar justificado. Tendés a tomarte muy en serio lo que creás, sean proyectos, obras o vínculos de crianza, y a sostenerlo con responsabilidad. A veces te atraen personas mayores o más maduras. Jugar sin rendir examen forma parte de tu camino.",
       "luz": "Lo que creás tiene forma duradera, y para quienes cuidás sos una presencia responsable y constante.",
       "sombra": "Conviene cuidar el entusiasmo para que la demora o la autocrítica no lo apaguen antes de que crezca. Entregarte al disfrute o al enamoramiento sin miedo también se aprende."
     },
@@ -118,7 +118,7 @@
       "sombra": "Conviene revisar qué esperás de tus amistades y si algún vínculo se sostiene más por conveniencia que por afecto. Sentirte parte de un grupo puede llevarte más tiempo que a otros."
     },
     "12": {
-      "texto": "En la casa 12, Saturno se ubica en el terreno de lo íntimo, lo retirado y lo invisible. Tal vez te sientas a gusto trabajando lejos del ruido, en instituciones, en tareas de cuidado o en espacios de investigación y silencio. Tenés una vida interior rica y una responsabilidad silenciosa hacia los demás. Ponerle nombre a los miedos difusos les quita peso.",
+      "texto": "En la casa 12, Saturno se ubica en el terreno de lo íntimo, lo retirado y lo invisible. Tal vez te sientas a gusto trabajando en soledad, en instituciones, en tareas de cuidado o en espacios de investigación y silencio. Tenés una vida interior rica y una responsabilidad silenciosa hacia los demás. Ponerle nombre a los miedos difusos les quita peso.",
       "luz": "En silencio trabajás con gran profundidad, y tu servicio a otros se sostiene con discreción y compromiso.",
       "sombra": "Salir del aislamiento cuando ya no te hace bien requiere un gesto consciente. Ante lo que todavía no comprendés, la sensación de que no hay salida suele ser más chica de lo que parece."
     }
