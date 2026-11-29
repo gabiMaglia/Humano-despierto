@@ -41,7 +41,8 @@ export function courseLd(site: string, c: CourseInput) {
     name: c.name,
     ...(c.description ? { description: c.description } : {}),
     url: abs(site, c.path),
-    inLanguage: c.language,
+    // El catálogo en español es rioplatense, igual que el resto de las páginas.
+    inLanguage: c.language === "es" ? LANG : c.language,
     ...(c.level ? { educationalLevel: c.level } : {}),
     provider: orgRef(site),
     hasCourseInstance: {

@@ -32,7 +32,7 @@ describe("T-100 · constructores", () => {
 
   it("Course: solo lo que la ficha muestra; sin precio ni valoraciones", () => {
     const c = courseLd(SITE, { name: "Tarot iniciático", description: "Un recorrido.", path: "/cursos/tarot", teacherName: "Ana", teacherPath: "/guias/ana", level: "Inicial", language: "es" });
-    expect(c).toMatchObject({ "@type": "Course", name: "Tarot iniciático", url: `${SITE}/cursos/tarot`, inLanguage: "es", provider: { "@type": "Organization", name: "Humano Despierto" } });
+    expect(c).toMatchObject({ "@type": "Course", name: "Tarot iniciático", url: `${SITE}/cursos/tarot`, inLanguage: "es-AR", provider: { "@type": "Organization", name: "Humano Despierto" } });
     expect(c.hasCourseInstance).toMatchObject({ "@type": "CourseInstance", courseMode: "online", instructor: { "@type": "Person", name: "Ana", url: `${SITE}/guias/ana` } });
     const json = JSON.stringify(c);
     for (const k of ["offers", "price", "aggregateRating", "review"]) expect(json).not.toContain(k);

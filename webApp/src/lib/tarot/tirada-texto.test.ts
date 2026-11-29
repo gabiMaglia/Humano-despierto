@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { CARDS } from "./cards";
+import { cardVerdict, yesNoVerdict } from "./yes-no";
 import { activeSpreads, spreadBySlug } from "./spreads";
 import { tiradaTexto } from "./tirada-texto";
 
@@ -50,5 +52,22 @@ describe("T-100 · texto de las tiradas (SEO-07), armado con los datos de la tir
       const todo = JSON.stringify(tiradaTexto(s));
       expect(todo).not.toMatch(/herbolaria|reiki|máscara de la esencia|sin vencimiento|acceso ilimitado/i);
     }
+  });
+
+  it("la regla escrita del sí o no coincide con la que aplica yes-no.ts", () => {
+    const texto = t("si-o-no").decision!.join(" ");
+    const por = (v: string) => CARDS.find((c) => c.si_no === v)!;
+    // Invertida: sí -> depende, depende -> no, no -> no.
+    expect(texto).toMatch(/invertida, el sí pasa a depende y el depende pasa a no/);
+    expect(cardVerdict(por("sí"), true)).toBe("depende");
+    expect(cardVerdict(por("depende"), true)).toBe("no");
+    expect(cardVerdict(por("no"), true)).toBe("no");
+    // Con tres cartas gana la respuesta repetida; si las tres difieren, desempata la del centro.
+    expect(texto).toMatch(/gana la respuesta que se repite/);
+    expect(texto).toMatch(/desempata la del centro/);
+    const [s, d, n] = [por("sí"), por("depende"), por("no")];
+    expect(yesNoVerdict([s, s, n].map((card) => ({ card, reversed: false }))).verdict).toBe("sí");
+    const empate = yesNoVerdict([s, d, n].map((card) => ({ card, reversed: false })));
+    expect(empate).toMatchObject({ verdict: "depende", tiebreak: true });
   });
 });
