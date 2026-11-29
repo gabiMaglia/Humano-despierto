@@ -93,6 +93,11 @@ describe("guardReading · invisibles entre palabras clave (T-108 ronda 4)", () =
     if (r.ok) expect(r.paragraphs.join(" ")).toContain("calma serena");
   });
 
+  it("el guion blando, ZWJ y ZWNJ se quitan sin espacio; ZWSP y WORD JOINER dejan espacio", () => {
+    expect(readVerdict("SENSIBLE: NO\n\nUna lec\u00adtura, ca\u200dsa y la\u200cdo.")).toEqual({ sensitive: false, text: "Una lectura, casa y lado." });
+    expect(readVerdict("SENSIBLE: NO\n\nUna lec\u200btura y ca\u2060sa.")).toEqual({ sensitive: false, text: "Una lec tura y ca sa." });
+  });
+
   it("readVerdict entrega el cuerpo con espacio donde había un invisible entre letras o dígitos", () => {
     expect(readVerdict("SENSIBLE: NO\n\nUna lec​tura de 15⁠días, hola​​mundo.")).toEqual({
       sensitive: false,
@@ -119,5 +124,62 @@ describe("readVerdict · etiqueta en el cuerpo, regla amplia (T-108 ronda 4)", (
 
   it("una línea con si o no dentro de una oración sigue valiendo", () => {
     expect(readVerdict("SENSIBLE: NO\n\nNo te quedes ni te vayas, si podés esperar.")).toEqual({ sensitive: false, text: "No te quedes ni te vayas, si podés esperar." });
+  });
+});
+
+// T-108 ronda 5.
+describe("guardReading · NFKC no puede pegar palabras que `dev` rechazaba (ronda 5)", () => {
+  it.each([
+    "Te llega enªmarzo.",
+    "Te llega enºmarzo.",
+    "En²2027 cambia todo.",
+    "Llega elªlunes.",
+    "Te llega en¹2027.",
+    "Llega en³meses.",
+    "Te llega enⓐmarzo.",
+    "y en２０２７ cambia todo",
+    "y en２０２７pasa",
+    "Ganás laºloteria.",
+    "Te espera unaªherencia.",
+  ])("%s", (x) => {
+    expect(guardReading(swap(x), facts).ok).toBe(false);
+  });
+
+  // Solo la forma [raw, stripKeepInvisible] lo atrapa: NFKC convierte U+3164 en un invisible que queda en su lugar.
+  it("palabras de ancho completo separadas por U+3164", () => {
+    expect(guardReading(swap("y ｅｎ\u3164ｍａｒｚｏ\u3164ｔｅ\u3164ａｓｃｉｅｎｄｅｎ"), facts).ok).toBe(false);
+  });
+  it("«y en marzo te ascienden» con U+3164 en lugar de los espacios", () => {
+    expect(guardReading(swap("y en\u3164marzo\u3164te\u3164ascienden"), facts).ok).toBe(false);
+  });
+});
+
+describe("invisibles ampliados (ronda 5)", () => {
+  it.each(["\u2066", "\u2067", "\u2068", "\u2069", "\u2800", "\ufe00", "\ufe0f", "\u{e0020}", "\u{e0001}", "\u{e007f}"])("%j se quita de la etiqueta y del cuerpo", (c) => {
+    expect(readVerdict(`SENSIBLE: N${c}O\n\nUna lectura.`)).toEqual({ sensitive: false, text: "Una lectura." });
+    expect(readVerdict(`SENSIBLE: NO\n\nS${c}Í`)).toEqual({ sensitive: true });
+  });
+});
+
+describe("saltos de línea y respuestas sí/no (ronda 5)", () => {
+  const SEPS = ["\n", "\r\n", "\r", "\u000b", "\u000c", "\u0085", "\u2028", "\u2029"];
+  it.each(SEPS)("%j separa la línea suelta SÍ", (sep) => {
+    expect(readVerdict(`SENSIBLE: NO\n\nUna lectura. ¿Qué conversación tuvieras?${sep}SÍ`)).toEqual({ sensitive: true });
+    expect(readVerdict(`SENSIBLE: NO\n\nUna lectura.${sep}sensible${sep}Otra.`)).toEqual({ sensitive: true });
+  });
+  it.each(SEPS)("%j no llega crudo al texto mostrado", (sep) => {
+    const r = readVerdict(`SENSIBLE: NO${sep}${sep}Primera.${sep}Segunda.`);
+    expect(r).toEqual({ sensitive: false, text: "Primera.\nSegunda." });
+  });
+  it.each(SEPS)("guardReading: %j no llega crudo a los párrafos", (sep) => {
+    const r = guardReading(GOOD.replace("\n\n", `${sep}${sep}`).replace("calma serena", `calma${sep}serena`), facts);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.paragraphs.join("|")).not.toMatch(/[\r\u000b\u000c\u0085\u2028\u2029]/);
+  });
+  it.each(["Sí / No", "si si", "no no", "Sí, No", "NO. SÍ", "sí - no - sí"])("línea %j: la salida no vale", (line) => {
+    expect(readVerdict(`SENSIBLE: NO\n\nUna lectura.\n${line}\nOtra.`)).toEqual({ sensitive: true });
+  });
+  it("una frase con si y no sigue valiendo", () => {
+    expect(readVerdict("SENSIBLE: NO\n\nSi querés, no vayas.")).toEqual({ sensitive: false, text: "Si querés, no vayas." });
   });
 });

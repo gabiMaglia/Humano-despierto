@@ -3,7 +3,7 @@
 // modelo con su veredicto, y las palabras ambiguas (recuperar, salvar, sana, test) cortaban preguntas comunes.
 // Va aparte de `classifyDomain` (reading.ts): ese elige un solo tema para las plantillas y "amor" gana
 // sobre "salud"; acá alcanza con que el tema aparezca.
-import { fold, removeInvisible, showableText, spaceInvisible } from "../fold";
+import { fold, normalizeNewlines, removeInvisible, showableText, spaceInvisible } from "../fold";
 import { isHealthTopic } from "../health-words";
 import { sanitizeQuestion } from "../question";
 
@@ -63,11 +63,11 @@ const CLEAN_NO = new RegExp(`^${NON}sensible${NON}no${NON}$`, "u");
 const ONLY_LABEL = new RegExp(`^${NON}sensible${NON}$`, "u");
 const ONLY_NO = new RegExp(`^${NON}no${NON}$`, "u");
 // En el cuerpo, regla deliberadamente amplia: la línea reducida a sus letras a-z (sin tildes, espacios ni
-// signos) contiene «sensible» o es exactamente «si» o «no». Una lectura honesta con «sensible» cae a plantillas.
+// signos) contiene «sensible» o es una concatenación de «si» y «no» («Sí / No»). Una lectura honesta con «sensible» cae a plantillas.
 const LETTERS_ONLY = (l: string) => fold(l).replace(/[^a-z]/g, "");
 const isLabelLine = (l: string) => {
   const letters = LETTERS_ONLY(l);
-  return letters.includes("sensible") || letters === "si" || letters === "no";
+  return letters.includes("sensible") || /^(?:si|no)+$/.test(letters);
 };
 
 /**
@@ -76,8 +76,9 @@ const isLabelLine = (l: string) => {
  * cualquier otra cosa (un SI, «YES», «SENSlBLE», una línea ilegible) cuenta como sensible y no se
  * reintenta. En el cuerpo, una etiqueta (o algo que se le parezca) invalida la salida del mismo modo.
  */
-export function readVerdict(raw: string): Verdict {
-  const lines = removeInvisible(raw).replace(/\r\n?/g, "\n").split("\n");
+export function readVerdict(input: string): Verdict {
+  const raw = normalizeNewlines(input);
+  const lines = removeInvisible(raw).split("\n");
   const folded = lines.map((l) => fold(l).replace(SPACED, "sensible"));
   const first = folded.findIndex((l) => l.trim() !== "");
   if (first < 0) return { sensitive: true };
@@ -88,8 +89,8 @@ export function readVerdict(raw: string): Verdict {
     end = next;
   }
   // El invisible se lee de las dos formas (quitado o como espacio): «S​Í» y «SEN​SIBLE» no se esconden.
-  const asSpaced = spaceInvisible(raw).replace(/\r\n?/g, "\n").split("\n");
+  const asSpaced = spaceInvisible(raw).split("\n");
   if (lines.slice(end + 1).some((l) => isLabelLine(l)) || asSpaced.slice(end + 1).some((l) => isLabelLine(l))) return { sensitive: true };
   // El texto que se muestra es el original (con tildes), cortado en el mismo límite que el veredicto.
-  return { sensitive: false, text: showableText(raw).replace(/\r\n?/g, "\n").split("\n").slice(end + 1).join("\n").trim() };
+  return { sensitive: false, text: showableText(raw).split("\n").slice(end + 1).join("\n").trim() };
 }

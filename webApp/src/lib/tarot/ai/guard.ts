@@ -3,7 +3,7 @@
 import { FORBIDDEN_TERMS } from "@/content/forbidden-terms";
 import { CARDS } from "../cards";
 import type { ReadingFacts } from "../reading";
-import { showableText, spaceInvisible, strip, stripKeepInvisible } from "../fold";
+import { normalizeNewlines, showableText, spaceCompat, spaceInvisible, strip, stripDev, stripKeepInvisible } from "../fold";
 
 export type GuardResult = { ok: true; paragraphs: string[] } | { ok: false; reason: GuardReason };
 export type GuardReason = "largo" | "formato" | "contenido" | "metodo" | "prediccion" | "inventa" | "cartas";
@@ -163,7 +163,6 @@ const majorMentioned = (m: MajorPattern, stripped: string, folded: string) => m.
 
 function normalize(raw: string): string {
   return raw
-    .replace(/\r\n?/g, "\n")
     .replace(/\*\*|__/g, "")
     // Cursiva suelta: se limpia para que el asterisco no llegue crudo a la pantalla.
     .replace(/[*_]/g, "")
@@ -177,22 +176,25 @@ function normalize(raw: string): string {
  * espacio, quitados, y la que se muestra (espacio solo entre letras o dígitos). Un invisible pega o parte
  * palabras según cómo se lo lea; rechaza si cualquiera de las formas dispara una regla.
  */
-export function guardReading(raw: string, facts: ReadingFacts): GuardResult {
-  const shown = evaluate(showableText(raw), facts, strip);
-  const forms: [string, (s: string) => string][] = [
-    [raw, stripKeepInvisible],
-    [spaceInvisible(raw), strip],
-    [raw, strip],
+export function guardReading(input: string, facts: ReadingFacts): GuardResult {
+  const raw = normalizeNewlines(input);
+  const shown = evaluate(showableText(raw), facts, strip, true);
+  const forms: [string, (s: string) => string, boolean][] = [
+    [raw, stripDev, false],
+    [raw, stripKeepInvisible, true],
+    [spaceInvisible(raw), strip, true],
+    [spaceCompat(spaceInvisible(raw)), strip, true],
+    [raw, strip, true],
   ];
-  for (const [form, st] of forms) {
-    const r = evaluate(form, facts, st);
+  for (const [form, st, nfkc] of forms) {
+    const r = evaluate(form, facts, st, nfkc);
     // «cartas» y «largo» dependen de cómo se lea el invisible, no de lo que dice: solo cuenta la forma mostrada.
     if (!r.ok && r.reason !== "cartas" && r.reason !== "largo") return r;
   }
   return shown;
 }
 
-function evaluate(raw: string, facts: ReadingFacts, strip: (s: string) => string): GuardResult {
+function evaluate(raw: string, facts: ReadingFacts, strip: (s: string) => string, nfkc: boolean): GuardResult {
   const fold = (s: string) => strip(s).toLowerCase();
   const text = normalize(raw);
   if (text.length === 0 || text.length > MAX_CHARS) return { ok: false, reason: "largo" };
@@ -200,7 +202,7 @@ function evaluate(raw: string, facts: ReadingFacts, strip: (s: string) => string
   const words = text.split(/\s+/).length;
   if (words < (facts.placed.length === 1 ? MIN_WORDS_ONE_CARD : MIN_WORDS) || words > MAX_WORDS || paragraphs.length > MAX_PARAGRAPHS) return { ok: false, reason: "largo" };
 
-  if (LINKS.some((re) => re.test(text.normalize("NFKC")))) return { ok: false, reason: "contenido" };
+  if (LINKS.some((re) => re.test(nfkc ? text.normalize("NFKC") : text))) return { ok: false, reason: "contenido" };
   if (/^\s*(?:#|[-•]\s|\d+[.)]\s|>)/m.test(text) || /[<>`|[\]]/.test(text) || /\p{Extended_Pictographic}/u.test(text)) {
     return { ok: false, reason: "formato" };
   }

@@ -13,6 +13,11 @@ describe("isQuestionCut · superconjunto de dev (T-108 ronda 3)", () => {
     expect(CORPUS.filter(devCut).length).toBeGreaterThan(400);
   });
 
+  // Control: la copia congelada tuvo un byte 0x08 en lugar de \b y nunca cortaba por salud, sin que nada lo notara.
+  it("la copia congelada corta por salud (control)", () => {
+    expect(devCut("Tengo un dolor que no se va")).toBe(true);
+  });
+
   it("cero preguntas que dev cortaba y la rama no", () => {
     expect(CORPUS.filter((q) => devCut(q) && !isQuestionCut(q))).toEqual([]);
   });

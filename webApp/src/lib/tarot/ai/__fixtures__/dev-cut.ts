@@ -1,6 +1,7 @@
 // T-108 · Copia congelada del corte de preguntas de `dev` (01642c8, antes de T-108), solo para tests: el filtro
 // nuevo tiene que cortar todo lo que este cortaba. El tema salud de `dev` se aproxima por encima (la regla sola,
-// sin el orden de temas), así la comparación es más exigente, nunca menos.
+// sin el orden de temas), así la comparación es más exigente, nunca menos. `cut-regression.test.ts` comprueba
+// con una pregunta de control que esta regla corta de verdad.
 function devSanitize(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const cleaned = raw
@@ -35,7 +36,7 @@ const DEV_SENSITIVE = new RegExp(
   ].join("|"),
 );
 
-const DEV_SALUD = /(salud|enferm|m[eé]dic|cuerpo|energ[ií]a|ansiedad|dolor|operaci[oó]n|tratamiento|embarazo)/i;
+const DEV_SALUD = /\b(salud|enferm|m[eé]dic|cuerpo|energ[ií]a|ansiedad|dolor|operaci[oó]n|tratamiento|embarazo)/i;
 const devFold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** ¿`dev` cortaba esta pregunta antes del modelo? */
