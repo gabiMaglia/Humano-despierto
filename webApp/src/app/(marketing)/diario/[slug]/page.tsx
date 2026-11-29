@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import Icon from "@/components/atoms/Icon";
 import SignedImage from "@/components/atoms/SignedImage";
+import JsonLd from "@/components/seo/JsonLd";
+import { blogPostingLd, breadcrumbLd } from "@/lib/seo/jsonld";
+import { getCspNonce } from "@/lib/server/csp-nonce";
+import { getSiteUrl } from "@/lib/server/site-url";
 import { SITE_OG_IMAGE } from "@/lib/og/site";
 import { SITE_LOCALE, SITE_NAME } from "@/lib/seo/meta";
 import { getPostBySlug, signDiarioCovers } from "@/lib/server/diario";
@@ -50,8 +54,24 @@ export default async function DiarioPostPage({ params }: Props) {
   const coverUrl = post.coverPath ? covers.get(post.coverPath) : undefined;
   const paragraphs = post.body.split(/\n{2,}/).filter(Boolean);
 
+  const site = getSiteUrl();
+  const path = `/diario/${slug}`;
+  const jsonLd = [
+    blogPostingLd(site, {
+      headline: post.title,
+      description: post.excerpt,
+      path,
+      publishedAt: post.publishedAt,
+      authorName: post.teacherName,
+      authorPath: post.teacherSlug ? `/guias/${post.teacherSlug}` : null,
+      section: post.categoryLabel,
+    }),
+    breadcrumbLd(site, [{ name: "Inicio", path: "/" }, { name: "Diario", path: "/diario" }, { name: post.title, path }]),
+  ];
+
   return (
     <div className="min-h-screen bg-fondo">
+      <JsonLd data={jsonLd} nonce={await getCspNonce()} />
       <div className="mx-auto max-w-[760px] px-6 pt-8">
         <Link href="/diario" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-miel-800 hover:underline">
           <Icon name="arrow-left" />

@@ -92,26 +92,30 @@ export function houseDescription(nombre: string, palabras: readonly string[]): s
   return trimAtWord(`Qué significa la ${nombre.toLowerCase()} en la carta natal: ${lista(palabras)}. Qué áreas de la vida ordena y cómo leerla.`, DESCRIPTION_MAX);
 }
 
+/** “carta natal” va siempre en el título: es la consulta; la variante larga solo entra con nombres cortos. */
 export function posicionTitle(nombre: string): string {
-  return fitTitle(`${nombre}: significado en la carta natal`, `${nombre}: significado`, nombre);
+  return fitTitle(`${nombre}: significado en la carta natal`, `${nombre}: carta natal`);
 }
+
+export const POSICION_DESCRIPTION_MIN = 120;
 
 const PALABRAS_SUELTAS = /\s+(y|o|de|del|que|no|la|el|en|con|un|una|a|e|u|se|su|al|los|las|por|para|como|es)$/iu;
 
-/** Oraciones completas del texto que entren; si no alcanzan el mínimo, la siguiente recortada y cerrada con “…”. */
-export function posicionDescription(texto: string): string {
-  const oraciones = texto.match(/[^.!?]+[.!?]+(?=\s|$)/g)?.map((o) => o.trim()) ?? [texto];
+const oraciones = (texto: string) => texto.match(/[^.!?]+[.!?]+(?=\s|$)/g)?.map((o) => o.trim()) ?? [texto.trim()];
+
+/**
+ * Oraciones completas de la propia posición (texto, luz, sombra), en ese orden, sumando las que entren hasta 120-160.
+ * Si ninguna combinación llega, corta el texto en un límite de palabra y cierra con punto: nunca con “…”.
+ */
+export function posicionDescription(entrada: { texto: string; luz: string; sombra: string }): string {
+  const pool = [...oraciones(entrada.texto), ...oraciones(entrada.luz), ...oraciones(entrada.sombra)];
   let d = "";
-  let i = 0;
-  while (i < oraciones.length && `${d} ${oraciones[i]}`.trim().length <= DESCRIPTION_MAX) {
-    d = `${d} ${oraciones[i]}`.trim();
-    i++;
+  for (const o of pool) {
+    const next = d ? `${d} ${o}` : o;
+    if (next.length <= DESCRIPTION_MAX) d = next;
+    if (d.length >= POSICION_DESCRIPTION_MIN) return d;
   }
-  if (d.length >= DESCRIPTION_MIN) return d;
-  const resto = oraciones[i] ?? "";
-  const room = DESCRIPTION_MAX - (d ? d.length + 1 : 0) - 1;
-  let corte = resto.slice(0, room);
-  corte = corte.slice(0, Math.max(corte.lastIndexOf(" "), 0) || corte.length).replace(/[\s,;:.\-–—(]+$/, "");
+  let corte = trimAtWord(pool.join(" "), DESCRIPTION_MAX).replace(/\.$/, "");
   while (PALABRAS_SUELTAS.test(corte)) corte = corte.replace(PALABRAS_SUELTAS, "");
-  return `${d ? `${d} ` : ""}${corte}…`;
+  return `${corte}.`;
 }

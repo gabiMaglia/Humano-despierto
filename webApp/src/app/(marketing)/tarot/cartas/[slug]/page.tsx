@@ -5,6 +5,9 @@ import Icon from "@/components/atoms/Icon";
 import TarotCard, { cardImageSrc } from "@/components/tarot/TarotCard";
 import { ButtonLink } from "@/components/atoms/Button";
 import { cardDescription, cardImageAlt, cardOgImage, cardTitle, pageOpenGraph } from "@/lib/seo/meta";
+import JsonLd from "@/components/seo/JsonLd";
+import { articleLd, breadcrumbLd } from "@/lib/seo/jsonld";
+import { getCspNonce } from "@/lib/server/csp-nonce";
 import { getSiteUrl } from "@/lib/server/site-url";
 import { CARDS, cardBySlug } from "@/lib/tarot/cards";
 import { cap } from "@/lib/tarot/prose";
@@ -40,18 +43,16 @@ export default async function CartaPage({ params }: { params: Promise<{ slug: st
   const info = suitInfo(card);
   const prev = CARDS[(card.indice + 77) % 78]!;
   const next = CARDS[(card.indice + 1) % 78]!;
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    headline: `${card.nombre_es}: significado en el tarot`,
-    image: `${getSiteUrl()}${cardImageSrc(card.id)}`,
-    about: { "@type": "Thing", name: `${card.nombre_en} (Rider-Waite tarot)` },
-    inLanguage: "es-AR",
-  };
+  const site = getSiteUrl();
+  const path = `/tarot/cartas/${card.id}`;
+  const jsonLd = [
+    articleLd(site, { headline: cardTitle(card), description: cardDescription(card), path, about: `${card.nombre_en} (Rider-Waite tarot)`, image: `${site}${cardImageSrc(card.id)}` }),
+    breadcrumbLd(site, [{ name: "Inicio", path: "/" }, { name: "Tarot", path: "/tarot" }, { name: "Las 78 cartas", path: "/tarot/cartas" }, { name: card.nombre_es, path }]),
+  ];
 
   return (
     <div className="min-h-screen bg-fondo text-tinta">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={jsonLd} nonce={await getCspNonce()} />
       <div className="mx-auto max-w-[1000px] px-6 pt-8">
         <Link href="/tarot/cartas" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-miel-800 hover:underline">
           <Icon name="arrow-left" />

@@ -8,7 +8,7 @@ import { BODY_IDS, SIGNS, SIGN_IDS } from "@/lib/astro/zodiac";
 import { POSICION_RUTAS, resolverPosicion, tituloPosicion } from "@/lib/astro/posicion-rutas";
 import { CATALOGO, DIARIO, DOCENTES } from "@/content/site-copy";
 import {
-  DESCRIPTION_MAX, DESCRIPTION_MIN, TITLE_MAX, TITLE_SUFFIX, bodyDescription, cardDescription, cardImageAlt, cardOgImage,
+  DESCRIPTION_MAX, DESCRIPTION_MIN, POSICION_DESCRIPTION_MIN, TITLE_MAX, TITLE_SUFFIX, bodyDescription, cardDescription, cardImageAlt, cardOgImage,
   cardTitle, fichaTitle, houseDescription, pageOpenGraph, posicionDescription, posicionTitle, signDescription, spreadTitle, trimAtWord,
 } from "./meta";
 import { buildLlmsTxt } from "./llms";
@@ -120,29 +120,33 @@ describe("T-099 · llms.txt", () => {
 describe("T-103 · páginas de posición", () => {
   const todas = POSICION_RUTAS.map((r) => resolverPosicion(r.slug, r.posicion)!);
 
-  it("las 240 descripciones entran en 70-160 y salen del texto de la posición", () => {
+  it("las 240 descripciones: 120-160, oraciones completas, sin “…” ni palabra cortada", () => {
     expect(todas).toHaveLength(240);
     for (const r of todas) {
-      const d = posicionDescription(r.entrada.texto);
+      const d = posicionDescription(r.entrada);
       const id = `${r.planeta}/${r.clave}`;
-      expect(d.length, id).toBeGreaterThanOrEqual(DESCRIPTION_MIN);
+      expect(d.length, id).toBeGreaterThanOrEqual(POSICION_DESCRIPTION_MIN);
       expect(d.length, id).toBeLessThanOrEqual(DESCRIPTION_MAX);
-      expect(r.entrada.texto.startsWith(d.replace(/[….]$/, "")), id).toBe(true);
-      expect(d, id).not.toMatch(/\s(y|o|de|que|no|la|el|en|con|un|una|a)[.…]$/i);
-      expect(d, id).toMatch(/[.!?…]$/);
+      expect(d, id).not.toMatch(/…/);
+      expect(d, id).toMatch(/[.!?]$/);
+      expect(d, id).not.toMatch(/\s(y|o|de|del|que|no|la|el|en|con|un|una|a|e|u|se|su|al|los|las|por|para|como|es)\.$/i);
+      // Cada oración sale de los textos de la posición (texto, luz o sombra), sin inventar.
+      const pool = `${r.entrada.texto} ${r.entrada.luz} ${r.entrada.sombra}`;
+      for (const o of d.match(/[^.!?]+[.!?]/g) ?? []) expect(pool.includes(o.trim().replace(/\.$/, "")), `${id}: ${o}`).toBe(true);
     }
   });
 
   it("la descripción de marte/tauro ya no se corta en una palabra suelta", () => {
-    const d = posicionDescription(resolverPosicion("marte", "tauro")!.entrada.texto);
+    const d = posicionDescription(resolverPosicion("marte", "tauro")!.entrada);
     expect(d).not.toMatch(/ y no\.$/);
   });
 
-  it("los 240 títulos entran en 60 con el sufijo y nombran la posición", () => {
+  it("los 240 títulos nombran la posición, dicen “carta natal” y entran en 60 con el sufijo", () => {
     for (const r of todas) {
       const nombre = tituloPosicion(r.planeta, r.tipo, r.clave);
       const t = posicionTitle(nombre);
       expect(t.startsWith(nombre), nombre).toBe(true);
+      expect(t, nombre).toContain("carta natal");
       expect(`${t}${TITLE_SUFFIX}`.length, t).toBeLessThanOrEqual(TITLE_MAX);
     }
   });

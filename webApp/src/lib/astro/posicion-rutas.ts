@@ -1,3 +1,4 @@
+import { trimAtWord } from "@/lib/seo/meta";
 import { POSICIONES, type Posicion, isPlanetId } from "./posiciones";
 import { HOUSE_KEYS, type HouseKey } from "./prose";
 import { BODY_NAMES, PLANET_IDS, SIGNS, SIGN_IDS, bodySlug, isSignId, type PlanetId, type SignId } from "./zodiac";
@@ -59,3 +60,17 @@ export function vecinosDe(ref: PosicionRef): { prev: PosicionRef; next: Posicion
   return { prev: todas[(i + todas.length - 1) % todas.length]!, next: todas[(i + 1) % todas.length]! };
 }
 
+
+const EXTRACTO_MAX = 220;
+
+/** Las primeras oraciones del texto de la posición que entren en 220 caracteres: el adelanto que va en la ficha del signo, planeta o casa. */
+export function extractoPosicion(entrada: Pick<Posicion, "texto">): string {
+  const oraciones = entrada.texto.match(/[^.!?]+[.!?]+(?=\s|$)/g)?.map((o) => o.trim()) ?? [entrada.texto];
+  let e = "";
+  for (const o of oraciones) {
+    const next = e ? `${e} ${o}` : o;
+    if (next.length > EXTRACTO_MAX) break;
+    e = next;
+  }
+  return e || trimAtWord(oraciones[0]!, EXTRACTO_MAX);
+}

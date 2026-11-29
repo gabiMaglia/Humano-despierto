@@ -3,7 +3,12 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import Button from "@/components/atoms/Button";
 import Icon from "@/components/atoms/Icon";
+import JsonLd from "@/components/seo/JsonLd";
 import Picker from "@/components/tarot/Picker";
+import TiradaTexto from "@/components/tarot/TiradaTexto";
+import { articleLd, breadcrumbLd } from "@/lib/seo/jsonld";
+import { getCspNonce } from "@/lib/server/csp-nonce";
+import { getSiteUrl } from "@/lib/server/site-url";
 import { DESCRIPTION_MAX, pageOpenGraph, spreadTitle, trimAtWord } from "@/lib/seo/meta";
 import { CARDS } from "@/lib/tarot/cards";
 import type { CardName } from "@/lib/tarot/card-names";
@@ -38,10 +43,17 @@ export default async function TiradaPage({ params, searchParams }: { params: Pro
   const n = Number(first(sp.n));
   const count = spread.cartas.includes(n) ? n : spread.cartas[0]!;
   const reversedEnabled = spread.allowReversed && first(sp.inv) !== "0";
+  const site = getSiteUrl();
+  const path = `/tarot/${tirada}`;
+  const jsonLd = [
+    articleLd(site, { headline: spreadTitle(spread.nombre), description: trimAtWord(spread.descripcion, DESCRIPTION_MAX), path, about: spread.nombre }),
+    breadcrumbLd(site, [{ name: "Inicio", path: "/" }, { name: "Tarot", path: "/tarot" }, { name: spread.nombre, path }]),
+  ];
   const names: CardName[] = CARDS.map((c) => ({ indice: c.indice, id: c.id, nombre_es: c.nombre_es }));
 
   return (
     <div className="min-h-screen bg-fondo text-tinta">
+      <JsonLd data={jsonLd} nonce={await getCspNonce()} />
       <div className="mx-auto max-w-[1000px] px-6 pt-8">
         <Link href="/tarot" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-miel-800 hover:underline"><Icon name="arrow-left" />Todas las tiradas</Link>
       </div>
@@ -81,6 +93,7 @@ export default async function TiradaPage({ params, searchParams }: { params: Pro
             <Button type="submit" arrow>Mezclar</Button>
           </form>
         )}
+        <TiradaTexto spread={spread} />
       </main>
     </div>
   );

@@ -1,3 +1,4 @@
+import { getCspNonce } from "@/lib/server/csp-nonce";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import FichaLayout from "@/components/carta-natal/FichaLayout";
@@ -33,6 +34,8 @@ export default async function SignoPage({ params }: { params: Promise<{ slug: st
   const s = SIGNS[slug];
   return (
     <FichaLayout
+      nonce={await getCspNonce()}
+      description={signDescription(s.nombre, TEMPLATES.signos[slug].palabras_clave, s.elemento, s.modalidad)}
       kicker="Signo"
       icon={astroIcon(slug)}
       figura={<FiguraAstro figura={SIGN_IMAGES[slug]} tamano="ficha" />}

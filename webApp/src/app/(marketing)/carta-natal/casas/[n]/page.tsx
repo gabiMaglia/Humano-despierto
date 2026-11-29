@@ -1,3 +1,4 @@
+import { getCspNonce } from "@/lib/server/csp-nonce";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import FichaLayout from "@/components/carta-natal/FichaLayout";
@@ -33,6 +34,8 @@ export default async function CasaPage({ params }: { params: Promise<{ n: string
   const next = String((k % 12) + 1) as HouseKey;
   return (
     <FichaLayout
+      nonce={await getCspNonce()}
+      description={houseDescription(TEMPLATES.casas[n].nombre, TEMPLATES.casas[n].palabras_clave)}
       kicker="Casas"
       entry={TEMPLATES.casas[n]}
       figura={<FiguraAstro figura={figuraDeCasa(n)} tamano="ficha" />}

@@ -17,6 +17,10 @@ import ReviewsSection from "@/components/reviews/ReviewsSection";
 import { COURSE_FAQ } from "@/content/landing";
 import { brandImageForDiscipline } from "@/content/brand-images";
 import ModalityBlock from "@/components/course/ModalityBlock";
+import JsonLd from "@/components/seo/JsonLd";
+import { breadcrumbLd, courseLd } from "@/lib/seo/jsonld";
+import { getCspNonce } from "@/lib/server/csp-nonce";
+import { getSiteUrl } from "@/lib/server/site-url";
 import { SITE_LOCALE, SITE_NAME } from "@/lib/seo/meta";
 import { visibleDescription } from "@/lib/catalog/description";
 import { firstPreviewLesson } from "@/lib/catalog/free-class";
@@ -87,8 +91,24 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
     { icon: "notes", text: "Tus notas personales en cada clase" },
   ];
 
+  const site = getSiteUrl();
+  const path = `/cursos/${slug}`;
+  const jsonLd = [
+    courseLd(site, {
+      name: fullTitle,
+      description: course.subtitle ?? course.intro,
+      path,
+      teacherName: course.teacherName,
+      teacherPath: course.teacherSlug ? `/guias/${course.teacherSlug}` : null,
+      level: course.level,
+      language: course.language,
+    }),
+    breadcrumbLd(site, [{ name: "Inicio", path: "/" }, { name: "Cursos", path: "/cursos" }, { name: fullTitle, path }]),
+  ];
+
   return (
     <div className="min-h-screen bg-fondo">
+      <JsonLd data={jsonLd} nonce={await getCspNonce()} />
       <div className="mx-auto max-w-[1200px] px-6 pt-8">
         <Link href="/cursos" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-miel-800 hover:underline">
           <Icon name="arrow-left" />
