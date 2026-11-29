@@ -139,10 +139,10 @@ describe("PDF corto", () => {
   });
 
   it("la interpretación, la lista de aspectos y las cúspides se marcan como largas; rueda, posiciones y grilla no", () => {
-    expect(html).toMatch(/<div data-print-largo="" class="space-y-8"><h3[^>]*>Interpretación/);
-    expect(html).toMatch(/<div data-print-largo=""[^>]*><table class="w-full border-collapse"><caption[^>]*>Aspectos/);
-    expect(html).toMatch(/<div data-print-largo=""[^>]*><table data-tabla="cuspides"/);
-    expect(html).not.toMatch(/data-print-largo=""[^>]*>\s*<svg data-rueda/);
-    expect(html).not.toMatch(/data-print-largo=""[^>]*><div[^>]*data-grilla/);
+    expect(html).toMatch(/<div data-print-largo="true" class="space-y-8"><h3[^>]*>Interpretación/);
+    expect(html).toMatch(/<div data-print-largo="true"[^>]*><table class="w-full border-collapse"><caption[^>]*>Aspectos/);
+    expect(html).toMatch(/<div data-print-largo="true"[^>]*><table data-tabla="cuspides"/);
+    expect(html).not.toMatch(/data-print-largo="true"[^>]*>\s*<svg data-rueda/);
+    expect(html).not.toMatch(/data-print-largo="true"[^>]*><div[^>]*data-grilla/);
   });
 });

@@ -315,4 +315,42 @@
   [data-print-area] h2, [data-print-area] h3, [data-print-area] h4 {
     break-after: avoid;
   }
+
+  /* T-117 · hoja corta: una página con rueda, posiciones y grilla de aspectos. Lo largo se oculta y la
+     rueda y las posiciones van lado a lado. */
+  [data-print-area][data-print-corta] [data-print-largo] {
+    display: none !important;
+  }
+  [data-print-area][data-print-corta] {
+    font-size: 9pt;
+  }
+  [data-print-area][data-print-corta] > * + * {
+    margin-top: 4mm !important;
+  }
+  [data-print-area][data-print-corta] [data-figura] {
+    display: grid !important;
+    grid-template-columns: 82mm 1fr;
+    gap: 4mm 6mm;
+    align-items: start;
+  }
+  [data-print-area][data-print-corta] [data-figura] > * {
+    margin: 0 !important;
+  }
+  [data-print-area][data-print-corta] [data-figura] > [data-print-ancho] {
+    grid-column: 1 / -1;
+  }
+  [data-print-area][data-print-corta] h2 {
+    font-size: 16pt;
+  }
+  [data-print-area][data-print-corta] caption {
+    font-size: 10pt;
+    padding-bottom: 1mm;
+  }
+  [data-print-area][data-print-corta] th, [data-print-area][data-print-corta] td {
+    font-size: 8pt;
+    padding: 0.6mm 1.5mm;
+  }
+  [data-print-area][data-print-corta] [data-marco] {
+    font-size: 7.5pt;
+  }
 }

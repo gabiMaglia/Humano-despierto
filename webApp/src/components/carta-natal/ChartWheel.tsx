@@ -1,4 +1,4 @@
-import type { AspectId } from "@/lib/astro/aspects";
+import type { Aspect, AspectId } from "@/lib/astro/aspects";
 import type { ChartFacts } from "@/lib/astro/chart";
 import { SvgGlyph, astroIcon } from "@/components/atoms/Icon";
 import { BODY_NAMES, SIGNS, SIGN_IDS, formatDegree, norm360, type PointId } from "@/lib/astro/zodiac";
@@ -61,7 +61,8 @@ function polar(lon: number, r: number, anchor: number) {
   return { x: r2(C - r * Math.cos(th)), y: r2(C + r * Math.sin(th)) };
 }
 
-export default function ChartWheel({ facts }: { facts: ChartFacts }) {
+/** `aspects` permite dibujar los de otros orbes (T-117); sin él, los de la carta. */
+export default function ChartWheel({ facts, aspects = facts.aspects }: { facts: ChartFacts; aspects?: readonly Aspect[] }) {
   const anchor = facts.angles?.asc ?? 0;
   const lonOf = new Map<PointId, number>(facts.bodies.map((b) => [b.id, b.lon]));
   if (facts.angles) {
@@ -105,7 +106,7 @@ export default function ChartWheel({ facts }: { facts: ChartFacts }) {
         );
       })}
 
-      {facts.aspects.filter((a) => a.type !== "conjuncion").map((a) => {
+      {aspects.filter((a) => a.type !== "conjuncion").map((a) => {
         const st = ASPECT_STYLE[a.type as Exclude<AspectId, "conjuncion">];
         const p = polar(lonOf.get(a.a)!, R_HOUSE, anchor);
         const q = polar(lonOf.get(a.b)!, R_HOUSE, anchor);
