@@ -3,7 +3,7 @@
 import { FORBIDDEN_TERMS } from "@/content/forbidden-terms";
 import { CARDS } from "../cards";
 import type { ReadingFacts } from "../reading";
-import { fold, strip } from "../fold";
+import { showableText, spaceInvisible, strip, stripKeepInvisible } from "../fold";
 
 export type GuardResult = { ok: true; paragraphs: string[] } | { ok: false; reason: GuardReason };
 export type GuardReason = "largo" | "formato" | "contenido" | "metodo" | "prediccion" | "inventa" | "cartas";
@@ -172,7 +172,28 @@ function normalize(raw: string): string {
     .trim();
 }
 
+/**
+ * La salida se evalúa en cuatro formas: con los invisibles donde están (como en `dev`), cambiados por
+ * espacio, quitados, y la que se muestra (espacio solo entre letras o dígitos). Un invisible pega o parte
+ * palabras según cómo se lo lea; rechaza si cualquiera de las formas dispara una regla.
+ */
 export function guardReading(raw: string, facts: ReadingFacts): GuardResult {
+  const shown = evaluate(showableText(raw), facts, strip);
+  const forms: [string, (s: string) => string][] = [
+    [raw, stripKeepInvisible],
+    [spaceInvisible(raw), strip],
+    [raw, strip],
+  ];
+  for (const [form, st] of forms) {
+    const r = evaluate(form, facts, st);
+    // «cartas» y «largo» dependen de cómo se lea el invisible, no de lo que dice: solo cuenta la forma mostrada.
+    if (!r.ok && r.reason !== "cartas" && r.reason !== "largo") return r;
+  }
+  return shown;
+}
+
+function evaluate(raw: string, facts: ReadingFacts, strip: (s: string) => string): GuardResult {
+  const fold = (s: string) => strip(s).toLowerCase();
   const text = normalize(raw);
   if (text.length === 0 || text.length > MAX_CHARS) return { ok: false, reason: "largo" };
   const paragraphs = text.split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);

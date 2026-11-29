@@ -81,8 +81,9 @@ describe("readVerdict · la etiqueta no puede quedar en el texto", () => {
   it("un SI después del NO corta la lectura", () => {
     expect(readVerdict("SENSIBLE: NO\n\nSENSIBLE: SI\n\nUna lectura.")).toEqual({ sensitive: true });
   });
-  it("la palabra sola, sin dos puntos, es texto común", () => {
-    expect(readVerdict("SENSIBLE: NO\n\nSos una persona sensible y eso se nota.")).toEqual({ sensitive: false, text: "Sos una persona sensible y eso se nota." });
+  // T-108 ronda 4: la palabra en cualquier línea del cuerpo invalida la salida (regla amplia, aceptada por el PO).
+  it("la palabra sola, sin dos puntos, también invalida la salida", () => {
+    expect(readVerdict("SENSIBLE: NO\n\nSos una persona sensible y eso se nota.")).toEqual({ sensitive: true });
   });
 });
 
@@ -256,8 +257,8 @@ describe("readVerdict · ronda 2 (T-108 D3, V1, V2)", () => {
     expect(readVerdict(`SENSIBLE: NO\n\nUna lectura.\n\n${label}`)).toEqual({ sensitive: true });
   });
 
-  it("los caracteres invisibles no llegan a pantalla", () => {
-    expect(readVerdict("SENSIBLE: NO\n\nUna lec​tura.")).toEqual({ sensitive: false, text: "Una lectura." });
+  it("los caracteres invisibles no llegan a pantalla (ronda 4: dejan un espacio entre letras)", () => {
+    expect(readVerdict("SENSIBLE: NO\n\nUna lec​tura.")).toEqual({ sensitive: false, text: "Una lec tura." });
   });
 });
 
@@ -291,10 +292,7 @@ describe("readVerdict · ronda 3 (T-108)", () => {
     expect(readVerdict("SENSIBLE: NO\n\nUna lectura.\n\nSENSIBLE:")).toEqual({ sensitive: true });
   });
 
-  it("«sensible» lejos de si/no pasa", () => {
-    expect(readVerdict("SENSIBLE: NO\n\nSos una persona sensible y eso se nota en cómo cuidás a tu equipo.")).toEqual({
-      sensitive: false,
-      text: "Sos una persona sensible y eso se nota en cómo cuidás a tu equipo.",
-    });
+  it("«sensible» lejos de si/no tampoco pasa (ronda 4)", () => {
+    expect(readVerdict("SENSIBLE: NO\n\nSos una persona sensible y eso se nota en cómo cuidás a tu equipo.")).toEqual({ sensitive: true });
   });
 });

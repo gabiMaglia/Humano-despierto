@@ -3,7 +3,7 @@
 // modelo con su veredicto, y las palabras ambiguas (recuperar, salvar, sana, test) cortaban preguntas comunes.
 // Va aparte de `classifyDomain` (reading.ts): ese elige un solo tema para las plantillas y "amor" gana
 // sobre "salud"; acá alcanza con que el tema aparezca.
-import { fold, removeInvisible } from "../fold";
+import { fold, removeInvisible, showableText, spaceInvisible } from "../fold";
 import { isHealthTopic } from "../health-words";
 import { sanitizeQuestion } from "../question";
 
@@ -62,9 +62,13 @@ const NON = "[^\\p{L}\\p{N}]*";
 const CLEAN_NO = new RegExp(`^${NON}sensible${NON}no${NON}$`, "u");
 const ONLY_LABEL = new RegExp(`^${NON}sensible${NON}$`, "u");
 const ONLY_NO = new RegExp(`^${NON}no${NON}$`, "u");
-// En el cuerpo: una línea que es solo si/no, o «sensible» a menos de 12 caracteres de si/no.
-const BARE_ANSWER = new RegExp(`^${NON}(?:si|no)${NON}$`, "u");
-const NEAR_LABEL = /\bsensible\b.{0,12}\b(?:si|no)\b|\b(?:si|no)\b.{0,12}\bsensible\b|\bsensible(?:si|no)\b/u;
+// En el cuerpo, regla deliberadamente amplia: la línea reducida a sus letras a-z (sin tildes, espacios ni
+// signos) contiene «sensible» o es exactamente «si» o «no». Una lectura honesta con «sensible» cae a plantillas.
+const LETTERS_ONLY = (l: string) => fold(l).replace(/[^a-z]/g, "");
+const isLabelLine = (l: string) => {
+  const letters = LETTERS_ONLY(l);
+  return letters.includes("sensible") || letters === "si" || letters === "no";
+};
 
 /**
  * Primera línea de la salida del modelo: su veredicto sobre la pregunta (ver SYSTEM_PROMPT).
@@ -83,8 +87,9 @@ export function readVerdict(raw: string): Verdict {
     if (!ONLY_LABEL.test(folded[first]!) || next < 0 || !ONLY_NO.test(folded[next]!)) return { sensitive: true };
     end = next;
   }
-  const body = folded.slice(end + 1);
-  if (body.some((l) => BARE_ANSWER.test(l) || NEAR_LABEL.test(l) || ONLY_LABEL.test(l))) return { sensitive: true };
+  // El invisible se lee de las dos formas (quitado o como espacio): «S​Í» y «SEN​SIBLE» no se esconden.
+  const asSpaced = spaceInvisible(raw).replace(/\r\n?/g, "\n").split("\n");
+  if (lines.slice(end + 1).some((l) => isLabelLine(l)) || asSpaced.slice(end + 1).some((l) => isLabelLine(l))) return { sensitive: true };
   // El texto que se muestra es el original (con tildes), cortado en el mismo límite que el veredicto.
-  return { sensitive: false, text: lines.slice(end + 1).join("\n").trim() };
+  return { sensitive: false, text: showableText(raw).replace(/\r\n?/g, "\n").split("\n").slice(end + 1).join("\n").trim() };
 }
