@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils/cn";
 
 type Props = { figura: Figura; tamano: "ficha" | "posicion"; className?: string };
 
-// La imagen es la lámina entera dentro de la orla de Holbein (T-114): se muestra entera, nunca recortada. La tinta del WebP es
+// La imagen es la lámina entera dentro del marco de Cranach (T-114, T-115): se muestra entera, nunca recortada. La tinta del WebP es
 // oscura sobre transparente: dentro de `.cosmico` se invierte. El ancho tope depende de la proporción: las verticales
 // (planetas, Neptuno y Plutón, Cáncer, Centauro...) son más angostas que las apaisadas; ancho y alto fijos evitan el salto.
 export default function FiguraAstro({ figura, tamano, className }: Props) {

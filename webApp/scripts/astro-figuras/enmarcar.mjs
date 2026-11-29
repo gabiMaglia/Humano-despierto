@@ -1,7 +1,7 @@
 // Arma la imagen final de cada figura: la lámina entera (o un encuadre rectangular que contiene la figura entera, con aire)
-// dentro de una orla xilográfica de Ambrosius Holbein (1517). Reemplaza al recorte por silueta, que siempre amputaba algo.
+// dentro de un marco xilográfico de Lucas Cranach el Viejo y taller (Met, CC0). Reemplaza al recorte por silueta, que siempre amputaba algo.
 // Uso: node scripts/astro-figuras/enmarcar.mjs <signos|planetas|puntos|dioses> <dirLaminas> <dirSalida> --orla=<orla.jpg> [id...]
-//        [--papel=f7f5f0|original] [--friso=completo|recortado] [--lado=560] [--calidad=70]
+//        [--papel=f7f5f0|original] [--escena=uniforme|0.5..1] [--lado=560] [--calidad=70]
 //   --papel f7f5f0 (por defecto): tinta sobre transparente, el papel queda del color del fondo del sitio.
 //   --papel original: el papel amarillento de los impresos, opaco.
 //   --lado: lado mayor del encuadre en píxeles (la orla suma alrededor). --calidad: WebP.
@@ -68,57 +68,44 @@ async function cargar(ruta, [x0, y0, x1, y1], quitarBanda, guia) {
   return { data, w: info.width, h: info.height };
 }
 
-// Marco en partes: arriba, esquinas fijas y tramo central que se repite alternando espejo (es follaje, no se nota);
-// a los lados, tramos que se repiten en vertical; abajo, el friso de personajes ENTERO (es una escena: espejarla o
-// cortarla parte a las figuras), una sola vez a todo el ancho de la orla con escala uniforme.
+// Marco de Lucas Cranach el Viejo (portada de Wittenberg, Met, CC0). Medidas de la lámina en orla.json:
+//  - escena de arriba y escena de abajo: ENTERAS, sin espejar, a todo el ancho del marco;
+//  - columnas de los costados: una figura completa con su arco por tramo; se repite el tramo entero (se corta entre figuras,
+//    nunca por la mitad de un personaje) y se ajusta apenas a la altura de la lámina.
+// --escena=uniforme (por defecto): escala uniforme al ancho, la escena crece en alto; --escena=<0..1>: alto de la escena
+// multiplicado por ese factor sobre el uniforme (deforma). El grosor lateral es una fracción fija del lado menor.
 async function enmarcar(art) {
-  const m = await sharp(flags.orla).metadata(), W = m.width, H = m.height;
-  const px = (f, d) => Math.round(f * d);
-  const [ox0, oy0, ox1, oy1] = [px(orla.ext[0], W), px(orla.ext[1], H), px(orla.ext[2], W), px(orla.ext[3], H)];
-  const [ix0, iy0, ix1, iy1] = [px(orla.int[0], W), px(orla.int[1], H), px(orla.int[2], W), px(orla.int[3], H)];
-  const s = (orla.grosor * Math.min(art.w, art.h)) / (ix0 - ox0); // mismo grosor relativo al lado menor en todas las figuras
-  const L = Math.round((ix0 - ox0) * s), R = Math.round((ox1 - ix1) * s), T = Math.round((iy0 - oy0) * s);
-  const pieza = (x0, y0, x1, y1, w, h) => sharp(flags.orla).extract({ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }).resize(w, h, { fit: "fill" }).removeAlpha().toBuffer();
-  const tramo = async (x0, y0, x1, y1, horizontal, objetivo, gx, gy) => {
-    const baseW = horizontal ? Math.round((x1 - x0) * s) : gx, baseH = horizontal ? gy : Math.round((y1 - y0) * s);
-    const n = Math.max(1, Math.round(objetivo / (horizontal ? baseW : baseH)));
-    const unit = await pieza(x0, y0, x1, y1, baseW, baseH), tiles = [];
-    for (let i = 0; i < n; i++) {
-      let b = sharp(unit); if (i % 2) b = horizontal ? b.flop() : b.flip();
-      tiles.push({ input: await b.toBuffer(), left: horizontal ? i * baseW : 0, top: horizontal ? 0 : i * baseH });
-    }
-    const tira = await sharp({ create: { width: horizontal ? n * baseW : baseW, height: horizontal ? baseH : n * baseH, channels: 3, background: "#ffffff" } }).composite(tiles).png().toBuffer();
-    return sharp(tira).resize(horizontal ? objetivo : baseW, horizontal ? baseH : objetivo, { fit: "fill" }).toBuffer();
+  const [ox0, , ox1] = orla.exterior, [ay0, ay1] = orla.escenaArriba, [by0, by1] = orla.escenaAbajo;
+  const [li0, li1] = orla.columnaIzq, [ri0, ri1] = orla.columnaDer, [cy0, cy1] = orla.columnasY;
+  const s = (orla.grosor * Math.min(art.w, art.h)) / (li1 - li0);
+  const L = Math.round((li1 - li0) * s), R = Math.round((ri1 - ri0) * s);
+  const total = L + art.w + R, sx = total / (ox1 - ox0);
+  const esc = flags.escena ?? orla.escala; // 0.6 por defecto (orla.json): ver design-language
+  const v = esc && esc !== "uniforme" ? Number(esc) : 1;
+  const T = Math.round((ay1 - ay0) * sx * v), Bm = Math.round((by1 - by0) * sx * v);
+  const crop = (x0, y0, x1, y1, w, h) => sharp(flags.orla).extract({ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }).resize(w, h, { fit: "fill" }).removeAlpha().toBuffer();
+  const columna = async (x0, x1, w, x) => {
+    const tileH = (cy1 - cy0) * s, n = Math.max(1, Math.round(art.h / tileH)), alto = Math.round(art.h / n), res = [];
+    const unit = await crop(x0, cy0, x1, cy1, w, alto);
+    for (let i = 0; i < n; i++) res.push({ input: unit, left: x, top: T + i * alto });
+    if (n * alto < art.h) res.push({ input: await crop(x0, cy0, x1, cy1, w, art.h - n * alto), left: x, top: T + n * alto });
+    return res;
   };
-  // Friso: UNA vez, a todo el ancho exterior de la orla, con escala uniforme (como en la portada original). Su alto sale de la
-  // proporción; con --friso=recortado se limita al 22 % del alto total quitando el cielo de arriba (nunca deformando).
-  // El filete exterior del friso queda unos píxeles hacia adentro del borde de los tramos laterales: se recorta ese margen
-  // para que el filete llegue al borde exterior sin escalón.
-  const MARGEN_FRISO = 4;
-  const total = L + art.w + R, sf = total / (ox1 - ox0 - 2 * MARGEN_FRISO);
-  let Bf = Math.round((oy1 - iy1) * sf), recorte = 0;
-  if (flags.friso === "recortado") {
-    const tope = Math.round(((T + art.h) * 0.22) / 0.78);
-    if (Bf > tope) { recorte = Math.round((Bf - tope) / sf); Bf = tope; }
-  }
-  const friso = async () => [{ input: await sharp(flags.orla).extract({ left: ox0 + MARGEN_FRISO, top: iy1 + recorte, width: ox1 - ox0 - 2 * MARGEN_FRISO, height: oy1 - iy1 - recorte }).resize(total, Bf, { fit: "fill" }).removeAlpha().toBuffer(), left: 0, top: T + art.h }];
   const arte = await sharp(art.data, { raw: { width: art.w, height: art.h, channels: 3 } }).png().toBuffer();
   const partes = [
-    { input: await pieza(ox0, oy0, ix0, iy0, L, T), left: 0, top: 0 },
-    { input: await pieza(ix1, oy0, ox1, iy0, R, T), left: L + art.w, top: 0 },
-    { input: await tramo(ix0, oy0, ix1, iy0, true, art.w, 0, T), left: L, top: 0 },
-    ...(await friso()),
-    { input: await tramo(ox0, iy0, ix0, iy1, false, art.h, L, 0), left: 0, top: T },
-    { input: await tramo(ix1, iy0, ox1, iy1, false, art.h, R, 0), left: L + art.w, top: T },
+    { input: await crop(ox0, ay0, ox1, ay1, total, T), left: 0, top: 0 },
+    { input: await crop(ox0, by0, ox1, by1, total, Bm), left: 0, top: T + art.h },
+    ...(await columna(li0, li1, L, 0)), ...(await columna(ri0, ri1, R, L + art.w)),
     { input: arte, left: L, top: T },
   ];
+  const Bf = Bm;
   const { data, info } = await sharp({ create: { width: L + art.w + R, height: T + art.h + Bf, channels: 3, background: "#ffffff" } }).composite(partes).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   return { data, w: info.width, h: info.height };
 }
 
 // Tinta sobre transparente: alfa por luminancia contra el papel local.
 async function entintar({ data, w, h }) {
-  const piso = 0.1, gamma = 1.0, techo = 0.78;
+  const piso = 0.1, gamma = Number(flags.gamma ?? orla.gamma ?? 1.0), techo = 0.78;
   const g = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) g[i] = Math.round(0.2126 * data[i * 3] + 0.7152 * data[i * 3 + 1] + 0.0722 * data[i * 3 + 2]);
   const B = Math.max(12, Math.round(Math.min(w, h) / 36)), bw = Math.ceil(w / B), bh = Math.ceil(h / B), bg = new Uint8Array(bw * bh);

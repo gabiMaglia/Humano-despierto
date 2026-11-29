@@ -14,9 +14,9 @@ export interface Figura {
   numeral?: boolean;
 }
 
-// Toda figura es la lámina entera dentro de una orla xilográfica de Ambrosius Holbein (1517, portada impresa por Froben).
-const CREDITO_ORLA = "Orla: Ambrosius Holbein (1517), dominio público.";
-const ALT_ORLA = ", dentro de una orla de Ambrosius Holbein, 1517";
+// Toda figura es la lámina entera dentro de un marco xilográfico: portada de Lucas Cranach el Viejo y taller (Metropolitan Museum, CC0).
+const CREDITO_ORLA = "Marco: Lucas Cranach el Viejo y taller, Metropolitan Museum, dominio público (CC0).";
+const ALT_ORLA = ", dentro de un marco de Lucas Cranach el Viejo y taller";
 
 export const CREDITO_SIGNOS = `Johannes Hevelius, “Firmamentum Sobiescianum” (1690), dominio público. ${CREDITO_ORLA}`;
 // Quirón y el Nodo Norte salen del mismo atlas de Hevelius que los signos: mismo crédito.
@@ -31,18 +31,18 @@ const figura = (src: string, [width, height]: [number, number], alt: string, cre
 
 // Medidas del WebP ya recortado (scripts/astro-figuras): fijas para que la página no se mueva al cargar.
 const MEDIDAS_SIGNOS: Record<SignId, [number, number]> = {
-  aries: [597, 636],
-  tauro: [623, 751],
-  geminis: [652, 873],
-  cancer: [639, 881],
-  leo: [605, 674],
-  virgo: [596, 633],
-  libra: [636, 806],
-  escorpio: [627, 765],
-  sagitario: [628, 770],
-  capricornio: [620, 736],
-  acuario: [628, 771],
-  piscis: [598, 640],
+  aries: [604, 540],
+  tauro: [632, 637],
+  geminis: [662, 737],
+  cancer: [650, 747],
+  leo: [613, 572],
+  virgo: [603, 538],
+  libra: [645, 682],
+  escorpio: [635, 648],
+  sagitario: [637, 652],
+  capricornio: [628, 624],
+  acuario: [637, 653],
+  piscis: [604, 543],
 };
 
 export const SIGN_IMAGES = Object.fromEntries(
@@ -51,15 +51,15 @@ export const SIGN_IMAGES = Object.fromEntries(
 
 // Los siete planetas clásicos son de Beham; Neptuno y Plutón, de Caraglio (otra mano, otra época).
 const MEDIDAS_PLANETAS = {
-  sol: [456, 772],
-  luna: [450, 769],
-  mercurio: [459, 774],
-  venus: [452, 770],
-  marte: [453, 770],
-  jupiter: [452, 770],
-  saturno: [450, 769],
-  neptuno: [344, 705],
-  pluton: [354, 712],
+  sol: [463, 676],
+  luna: [457, 674],
+  mercurio: [467, 678],
+  venus: [460, 674],
+  marte: [462, 676],
+  jupiter: [460, 674],
+  saturno: [457, 674],
+  neptuno: [350, 633],
+  pluton: [360, 637],
 } as const satisfies Partial<Record<BodyId, [number, number]>>;
 
 export type PlanetaConFigura = keyof typeof MEDIDAS_PLANETAS;
@@ -81,8 +81,8 @@ export const PLANET_IMAGES = Object.fromEntries(
 ) as Record<PlanetaConFigura, Figura>;
 
 const MEDIDAS_PUNTOS = {
-  quiron: [648, 857],
-  nodo_norte: [593, 854],
+  quiron: [659, 726],
+  nodo_norte: [603, 729],
 } as const satisfies Partial<Record<BodyId, [number, number]>>;
 
 export type PuntoConFigura = keyof typeof MEDIDAS_PUNTOS;

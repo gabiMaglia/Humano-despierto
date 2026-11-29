@@ -5,10 +5,10 @@ import { BODY_NAMES, BODY_IDS, SIGNS, SIGN_IDS } from "./zodiac";
 import { HOUSE_KEYS } from "./prose";
 import { CASA_IMAGES, CREDITO_DIOSES, CREDITO_NUMERALES, CREDITO_PLANETAS, CREDITO_PUNTOS, CREDITO_SIGNOS, PLANET_IMAGES, POINT_IMAGES, SIGN_IMAGES, figuraDeCasa, figuraDeCuerpo, figuraDePlaneta } from "./imagenes";
 
-// La imagen es la lámina entera dentro de una orla (T-114): ~140 a 250 kB medidos a 500 px de encuadre y calidad 66.
+// La imagen es la lámina entera dentro de un marco (T-114, T-115): ~125 a 225 kB medidos a 500 px de encuadre y calidad 66 (T-115, marco de Cranach).
 // Con 250 kB queda margen para rehacerlas con el papel original sin cambiar el tope; la silueta anterior pesaba <120 kB.
 const TOPE_KB = 250;
-const ORLA = " dentro de una orla de Ambrosius Holbein, 1517";
+const ORLA = " dentro de un marco de Lucas Cranach el Viejo y taller";
 const publico = (src: string) => join(process.cwd(), "public", src);
 
 // Cabecera de un WebP con alfa (VP8X): ancho y alto menos uno en 3 bytes cada uno.
@@ -47,7 +47,7 @@ describe("T-109 · figuras de los signos", () => {
   });
 
   it("el crédito nombra autor, obra, año y dominio público", () => {
-    expect(CREDITO_SIGNOS).toBe("Johannes Hevelius, “Firmamentum Sobiescianum” (1690), dominio público. Orla: Ambrosius Holbein (1517), dominio público.");
+    expect(CREDITO_SIGNOS).toBe("Johannes Hevelius, “Firmamentum Sobiescianum” (1690), dominio público. Marco: Lucas Cranach el Viejo y taller, Metropolitan Museum, dominio público (CC0).");
   });
 });
 
@@ -84,15 +84,22 @@ describe("T-111 · figuras de los planetas clásicos", () => {
     for (const f of [...Object.values(SIGN_IMAGES), ...Object.values(POINT_IMAGES), ...Object.values(PLANET_IMAGES)]) expect(f.alta).toBe(f.height > f.width * 1.15);
   });
 
-  it("las 23 imágenes llevan el mismo grosor de orla relativo (proporción constante): el alto y el ancho enmarcados son de la misma familia", () => {
+  it("las 23 imágenes enmarcadas miden entre 600 y 800 px de lado mayor (el marco se arma sobre un encuadre de ~500 px)", () => {
     for (const f of [...Object.values(SIGN_IMAGES), ...Object.values(POINT_IMAGES), ...Object.values(PLANET_IMAGES)]) {
-      expect(Math.max(f.width, f.height)).toBeGreaterThan(600);
-      expect(Math.max(f.width, f.height)).toBeLessThan(900);
+      expect(Math.max(f.width, f.height)).toBeGreaterThanOrEqual(600);
+      expect(Math.max(f.width, f.height)).toBeLessThanOrEqual(800);
+    }
+  });
+
+  it("ningún texto vigente nombra a Holbein ni al British Museum", () => {
+    for (const f of [...Object.values(SIGN_IMAGES), ...Object.values(POINT_IMAGES), ...Object.values(PLANET_IMAGES)]) {
+      expect(f.alt + f.credito).not.toMatch(/Holbein|British/);
+      expect(f.credito).toContain("Lucas Cranach el Viejo");
     }
   });
 
   it("el crédito nombra autor, obra, año, museo y licencia, entre comillas dobles", () => {
-    expect(CREDITO_PLANETAS).toBe("Hans Sebald Beham, “Los siete planetas con los signos del zodíaco” (1539), Rijksmuseum, dominio público (CC0). Orla: Ambrosius Holbein (1517), dominio público.");
+    expect(CREDITO_PLANETAS).toBe("Hans Sebald Beham, “Los siete planetas con los signos del zodíaco” (1539), Rijksmuseum, dominio público (CC0). Marco: Lucas Cranach el Viejo y taller, Metropolitan Museum, dominio público (CC0).");
     expect(CREDITO_PLANETAS + CREDITO_SIGNOS).not.toMatch(/[«»]/);
   });
 });
@@ -147,7 +154,7 @@ describe("T-113 · Neptuno y Plutón de Caraglio", () => {
   });
 
   it("el crédito de Caraglio nombra autor, obra, año, museo y licencia, con comillas dobles", () => {
-    expect(CREDITO_DIOSES).toBe("Jacopo Caraglio según Rosso Fiorentino, “Dioses y diosas en nichos” (1526), Metropolitan Museum, dominio público (CC0). Orla: Ambrosius Holbein (1517), dominio público.");
+    expect(CREDITO_DIOSES).toBe("Jacopo Caraglio según Rosso Fiorentino, “Dioses y diosas en nichos” (1526), Metropolitan Museum, dominio público (CC0). Marco: Lucas Cranach el Viejo y taller, Metropolitan Museum, dominio público (CC0).");
     expect(CREDITO_DIOSES).not.toMatch(/[«»]/);
   });
 

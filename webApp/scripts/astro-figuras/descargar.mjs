@@ -1,6 +1,6 @@
 // Baja las láminas de una serie desde Wikimedia Commons a un directorio de trabajo.
 // Uso: node scripts/astro-figuras/descargar.mjs <signos|planetas|puntos|dioses|numerales|marcos> <dirSalida>
-// signos y puntos (Centaurus, Draco): Hevelius 1690 (dominio público). planetas: Beham 1539, Rijksmuseum (CC0). dioses (Neptuno, Plutón): Caraglio según Rosso, 1526, Metropolitan Museum (CC0). numerales: letras I, V, X de Pacioli, De divina proportione, 1509. marcos: la orla de Ambrosius Holbein (1517) que enmarca todas las figuras.
+// signos y puntos (Centaurus, Draco): Hevelius 1690 (dominio público). planetas: Beham 1539, Rijksmuseum (CC0). dioses (Neptuno, Plutón): Caraglio según Rosso, 1526, Metropolitan Museum (CC0). numerales: letras I, V, X de Pacioli, De divina proportione, 1509. marcos: el marco de Lucas Cranach el Viejo y taller (Met, CC0) que enmarca todas las figuras.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
