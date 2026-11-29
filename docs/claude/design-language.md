@@ -61,19 +61,21 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   show `brandImageForDiscipline`. `placeholder-photos.ts` keeps only the two Unsplash photos of the
   auth screens. Line illustration in the landing uses `atoms/SkyIllustration` (moon and stars);
   `LeafIllustration` stays for the panel, auth and empty states.
-- **T-114 supersedes silhouette cutting (2026-11-28).** The 23 figures of the signs, planets and points (not the house numerals) are no longer
-  cut out along a polygon: every cut amputated something (a sickle, an arm, a hoof) and the owner saw it. Each image is now the **whole plate**
-  (Beham and Caraglio) or a **hand-picked rectangle that contains the whole figure with air** (Hevelius, `scripts/astro-figuras/encuadres-<serie>.json`,
-  checked with `previsualizar.mjs`, which draws the rectangle over the plate and dims what is left out), inside a **Renaissance woodcut border**:
-  Ambrosius Holbein's title border with Lucretia and Tarquinius (Froben, 1517), a real print, never a vector. `enmarcar.mjs` builds it from the
-  plate in parts: corners and a mirrored middle strip at the top, vertical strips at the sides, and at the bottom the figure frieze **once, uniformly
-  scaled to the exact outer width of the border** like on the original title page (it is a scene: mirroring, slicing, repeating or squeezing it breaks it; its
-  height follows from the proportion, so it is taller on wide plates; `--friso=recortado`, which trims the sky to 22 %, beheads the figures and was rejected). The border
-  thickness is a constant fraction of the shorter side, so all 23 images look alike. Paper colour is a parameter: `--papel=f7f5f0` (default,
-  ink on transparent, so the paper is exactly the site background) or `--papel=original` (yellowed paper, opaque). On the Hevelius plates
-  the ecliptic band is smoothed away (it cuts every figure in two) but nothing else is erased. Size: 520 px frame side, WebP quality 68,
-  141 to 246 KiB each at 500 px, quality 66 (cap 250 kB in the tests). The polygons of T-109..T-113 were deleted (they live in git history).
-  The rest of this bullet describes the earlier silhouette work and the series; where it says «cut out» it is superseded.
+- **The whole plate inside a Cranach frame (T-114, T-115; 2026-11-28).** The 23 figures of the signs, planets and points (not the house numerals) are
+  no longer cut out along a polygon: every cut amputated something (a sickle, an arm, a hoof) and the owner saw it. Each image is now the **whole
+  plate** (Beham and Caraglio) or a **hand-picked rectangle that contains the whole figure with air** (Hevelius, `scripts/astro-figuras/encuadres-<serie>.json`,
+  checked with `previsualizar.mjs`, which draws the rectangle over the plate and dims what is left out), inside a **woodcut frame**, a real print
+  and never a vector: Lucas Cranach the Elder and workshop's title border with the story of Salome and St John the Baptist (Metropolitan Museum,
+  **CC0**), chosen by the owner over four other frames (T-115; the first frame, Ambrosius Holbein's from the British Museum, was CC BY-NC-SA there
+  and was dropped). `enmarcar.mjs` builds it from the plate using the measurements in `orla.json`: the top scene (a banquet) and the bottom scene
+  (a procession) go whole, unmirrored, across the full width; the side columns (a woman with a platter holding a severed head, a man with a sword)
+  repeat whole, cut between figures never through one. The scenes are **squeezed vertically to 60 %** of what uniform scale would give: uniform
+  scale made the two scenes about half of the height on wide plates, a 25 % squeeze still 39 %, and none of the options reaches the 35 % ceiling
+  without a visible squeeze, so 60 % was chosen as the least deformation that gets there. The side thickness is a constant fraction of the shorter
+  side, so all 23 images look alike. Paper colour is a parameter: `--papel=f7f5f0` (default, ink on transparent, so the paper is exactly the site
+  background) or `--papel=original`. On the Hevelius plates the ecliptic band is smoothed away (it cuts every figure in two) but nothing else is erased.
+  Size: 500 px frame side, WebP quality 66, 126 to 223 KiB each (4.06 MiB in total; cap 250 KiB in the tests). The polygons of T-109..T-113 were
+  deleted (they live in git history). The rest of this section describes the earlier silhouette work and the series; where it says «cut out» it is superseded.
 - **The figures of the signs and of the seven classical planets** (T-109, T-111) are the fourth raster source, two series of
   engravings, both public domain (credits and Commons pages in `public/astro/signos/CREDITS.md` and
   `public/astro/planetas/CREDITS.md`): the 12 signs from Hevelius' «Firmamentum Sobiescianum» (1690) in

@@ -4,6 +4,7 @@
 > the code, change this file — a wrong guide is worse than none, because it is trusted.
 
 ## History
+On 2026-11-28 T-115: the frame of the 23 figures changes from Ambrosius Holbein's (British Museum, non-commercial) to Lucas Cranach the Elder's title border (Metropolitan Museum, CC0), chosen by the owner; scenes whole at 60 % height, side columns repeated whole; `orla.json` now holds measured pixel coordinates.
 On 2026-11-28 T-114: silhouette cutouts (polygons) replaced by the whole plate inside Ambrosius Holbein's 1517 woodcut border for the 23 figures of signs, planets and points; `enmarcar.mjs`, `previsualizar.mjs` and per-series framing files replace the polygon scripts.
 On 2026-11-28 T-113 (trial, not merged until the owner approves): Neptune and Pluto show Caraglio's engravings cut out of their niche, and the 12 house sheets show a Roman numeral composed with Pacioli's letters in a lightened grey ink; `Figura` now carries its own credit and `numeral` flag.
 On 2026-11-28 T-112: the sheets of Chiron and the North Node show Hevelius' Centaur and Dragon (1690, public domain); `imagenes.ts` gains `POINT_IMAGES` and `figuraDeCuerpo`, the scripts a third series (`puntos`).
