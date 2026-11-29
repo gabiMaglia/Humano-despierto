@@ -1,0 +1,202 @@
+{
+ "aspects": [
+  {
+   "a": "neptuno",
+   "b": "lilith_media",
+   "type": "sextil",
+   "orb": 0.3725203529715486,
+   "applying": false
+  },
+  {
+   "a": "nodo_norte",
+   "b": "lilith_media",
+   "type": "cuadratura",
+   "orb": 1.0618780943468664,
+   "applying": true
+  },
+  {
+   "a": "urano",
+   "b": "quiron",
+   "type": "oposicion",
+   "orb": 1.3434304854799848,
+   "applying": true
+  },
+  {
+   "a": "sol",
+   "b": "saturno",
+   "type": "sextil",
+   "orb": 1.5151363246948222,
+   "applying": false
+  },
+  {
+   "a": "jupiter",
+   "b": "asc",
+   "type": "conjuncion",
+   "orb": 1.6058909715143272,
+   "applying": false
+  },
+  {
+   "a": "mercurio",
+   "b": "saturno",
+   "type": "sextil",
+   "orb": 1.695905806021301,
+   "applying": true
+  },
+  {
+   "a": "luna",
+   "b": "neptuno",
+   "type": "sextil",
+   "orb": 1.8220415319615029,
+   "applying": true
+  },
+  {
+   "a": "pluton",
+   "b": "nodo_norte",
+   "type": "cuadratura",
+   "orb": 1.883688499337211,
+   "applying": false
+  },
+  {
+   "a": "luna",
+   "b": "quiron",
+   "type": "trigono",
+   "orb": 1.9073092093061632,
+   "applying": false
+  },
+  {
+   "a": "luna",
+   "b": "lilith_media",
+   "type": "conjuncion",
+   "orb": 2.1945618849330515,
+   "applying": true
+  },
+  {
+   "a": "nodo_norte",
+   "b": "mc",
+   "type": "sextil",
+   "orb": 2.887560830205473,
+   "applying": false
+  },
+  {
+   "a": "pluton",
+   "b": "lilith_media",
+   "type": "conjuncion",
+   "orb": 2.9455665936840774,
+   "applying": true
+  },
+  {
+   "a": "luna",
+   "b": "venus",
+   "type": "cuadratura",
+   "orb": 3.1394051344185243,
+   "applying": false
+  },
+  {
+   "a": "sol",
+   "b": "mercurio",
+   "type": "conjuncion",
+   "orb": 3.211042130716123,
+   "applying": true
+  },
+  {
+   "a": "luna",
+   "b": "urano",
+   "type": "sextil",
+   "orb": 3.2507396947861196,
+   "applying": false
+  },
+  {
+   "a": "luna",
+   "b": "nodo_norte",
+   "type": "cuadratura",
+   "orb": 3.256439979279918,
+   "applying": true
+  },
+  {
+   "a": "neptuno",
+   "b": "pluton",
+   "type": "sextil",
+   "orb": 3.318086946655626,
+   "applying": true
+  },
+  {
+   "a": "neptuno",
+   "b": "quiron",
+   "type": "oposicion",
+   "orb": 3.7293507412676377,
+   "applying": false
+  },
+  {
+   "a": "mercurio",
+   "b": "pluton",
+   "type": "trigono",
+   "orb": 4.042107658675377,
+   "applying": false
+  },
+  {
+   "a": "quiron",
+   "b": "lilith_media",
+   "type": "trigono",
+   "orb": 4.1018710942392005,
+   "applying": false
+  },
+  {
+   "a": "neptuno",
+   "b": "mc",
+   "type": "cuadratura",
+   "orb": 4.321959277523888,
+   "applying": true
+  },
+  {
+   "a": "saturno",
+   "b": "mc",
+   "type": "cuadratura",
+   "orb": 4.734141133828416,
+   "applying": false
+  },
+  {
+   "a": "sol",
+   "b": "asc",
+   "type": "cuadratura",
+   "orb": 4.919189084614345,
+   "applying": true
+  },
+  {
+   "a": "urano",
+   "b": "neptuno",
+   "type": "conjuncion",
+   "orb": 5.072781226747622,
+   "applying": true
+  },
+  {
+   "a": "luna",
+   "b": "pluton",
+   "type": "conjuncion",
+   "orb": 5.140128478617129,
+   "applying": true
+  },
+  {
+   "a": "venus",
+   "b": "marte",
+   "type": "conjuncion",
+   "orb": 6.323678461843485,
+   "applying": false
+  },
+  {
+   "a": "venus",
+   "b": "nodo_norte",
+   "type": "conjuncion",
+   "orb": 6.395845113698442,
+   "applying": true
+  },
+  {
+   "a": "jupiter",
+   "b": "urano",
+   "type": "oposicion",
+   "orb": 7.830901981076579,
+   "applying": true
+  }
+ ],
+ "wheel": "<svg data-rueda=\"true\" viewBox=\"0 0 600 600\" role=\"img\" aria-label=\"Rueda de la carta natal\" class=\"h-auto w-full max-w-[600px]\"><circle cx=\"300\" cy=\"300\" r=\"290\" class=\"fill-papel stroke-linea\" stroke-width=\"1.5\"></circle><circle cx=\"300\" cy=\"300\" r=\"250\" class=\"fill-none stroke-linea\" stroke-width=\"1.5\"></circle><circle cx=\"300\" cy=\"300\" r=\"170\" class=\"fill-salvia-100 stroke-linea\" stroke-width=\"1.5\"></circle><g><line x1=\"299.07\" y1=\"50\" x2=\"298.92\" y2=\"10\" class=\"stroke-linea\"></line><g data-signo=\"aries\"><title>Aries</title><g aria-hidden=\"true\" transform=\"translate(220.15 30.46) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 14V6.5C8 3.8 6.6 2 4.8 2 3.2 2 2 3.2 2 4.7c0 1.2.9 2.1 2 2.1M8 6.5C8 3.8 9.4 2 11.2 2 12.8 2 14 3.2 14 4.7c0 1.2-.9 2.1-2 2.1\"></path></g></g></g><g><line x1=\"174.2\" y1=\"83.96\" x2=\"154.07\" y2=\"49.39\" class=\"stroke-linea\"></line><g data-signo=\"tauro\"><title>Tauro</title><g aria-hidden=\"true\" transform=\"translate(99.37 100.79) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 6.5a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5zM2.5 2c0 2.6 2.5 4.5 5.5 4.5s5.5-1.9 5.5-4.5\"></path></g></g></g><g><line x1=\"83.03\" y1=\"175.8\" x2=\"48.32\" y2=\"155.93\" class=\"stroke-linea\"></line><g data-signo=\"geminis\"><title>Géminis</title><g aria-hidden=\"true\" transform=\"translate(29.94 222.09) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 2.5c3.3 1 6.7 1 10 0M3 13.5c3.3-1 6.7-1 10 0M5.5 3.2v9.6M10.5 3.2v9.6\"></path></g></g></g><g><line x1=\"50\" y1=\"300.93\" x2=\"10\" y2=\"301.08\" class=\"stroke-linea\"></line><g data-signo=\"cancer\"><title>Cáncer</title><g aria-hidden=\"true\" transform=\"translate(30.46 361.85) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.3 5.5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0zM4.5 3.7C7.5 2.4 11.2 2.8 13.5 5M13.3 10.5a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0zM11.5 12.3C8.5 13.6 4.8 13.2 2.5 11\"></path></g></g></g><g><line x1=\"83.96\" y1=\"425.8\" x2=\"49.39\" y2=\"445.93\" class=\"stroke-linea\"></line><g data-signo=\"leo\"><title>Leo</title><g aria-hidden=\"true\" transform=\"translate(100.79 482.63) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.5 10.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM6.3 9.6C5.4 7.6 5 6.1 5 4.9 5 3.3 6.3 2 8 2s3 1.3 3 2.9c0 2.2-2 4.2-2 6.6 0 1.5 1 2.5 2.3 2.5 1 0 1.7-.6 2-1.4\"></path></g></g></g><g><line x1=\"175.8\" y1=\"516.97\" x2=\"155.93\" y2=\"551.68\" class=\"stroke-linea\"></line><g data-signo=\"virgo\"><title>Virgo</title><g aria-hidden=\"true\" transform=\"translate(222.09 552.06) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 4c1-.7 2-.3 2 .9V13M4 4.9C4 3.9 4.7 3 5.75 3S7.5 3.9 7.5 4.9V13M7.5 4.9C7.5 3.9 8.2 3 9.25 3S11 3.9 11 4.9v5.6c0 1.9.9 3 2.5 3.5M11 10.3c1.3-1.7 3-1.8 3-.4 0 1.3-1.4 2.6-3.6 3.3\"></path></g></g></g><g><line x1=\"300.93\" y1=\"550\" x2=\"301.08\" y2=\"590\" class=\"stroke-linea\"></line><g data-signo=\"libra\"><title>Libra</title><g aria-hidden=\"true\" transform=\"translate(361.85 551.54) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 13.5h12M2 10.5h3.6C4.5 9.6 4 8.5 4 7.3 4 5.2 5.8 3.5 8 3.5s4 1.7 4 3.8c0 1.2-.5 2.3-1.6 3.2H14\"></path></g></g></g><g><line x1=\"425.8\" y1=\"516.04\" x2=\"445.93\" y2=\"550.61\" class=\"stroke-linea\"></line><g data-signo=\"escorpio\"><title>Escorpio</title><g aria-hidden=\"true\" transform=\"translate(482.63 481.21) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 4c1-.7 2-.3 2 .9V12M4 4.9C4 3.9 4.7 3 5.75 3S7.5 3.9 7.5 4.9V12M7.5 4.9C7.5 3.9 8.2 3 9.25 3S11 3.9 11 4.9V12c0 .9.6 1.5 1.5 1.5H14M12.5 12l1.5 1.5-1.5 1.5\"></path></g></g></g><g><line x1=\"516.97\" y1=\"424.2\" x2=\"551.68\" y2=\"444.07\" class=\"stroke-linea\"></line><g data-signo=\"sagitario\"><title>Sagitario</title><g aria-hidden=\"true\" transform=\"translate(552.06 359.91) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 13L13 3M8 3h5v5M4.5 8l3.5 3.5\"></path></g></g></g><g><line x1=\"550\" y1=\"299.07\" x2=\"590\" y2=\"298.92\" class=\"stroke-linea\"></line><g data-signo=\"capricornio\"><title>Capricornio</title><g aria-hidden=\"true\" transform=\"translate(551.54 220.15) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 3.5l2.2 2v7.5M4.2 5.5C4.7 4 5.7 3.5 6.7 3.5 8 3.5 8.7 4.5 8.7 6v6.5c0 .8.6 1.5 1.6 1.5h.4a2.1 2.1 0 1 0-1.9-3.1\"></path></g></g></g><g><line x1=\"516.04\" y1=\"174.2\" x2=\"550.61\" y2=\"154.07\" class=\"stroke-linea\"></line><g data-signo=\"acuario\"><title>Acuario</title><g aria-hidden=\"true\" transform=\"translate(481.21 99.37) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2 7l2-2 2 2 2-2 2 2 2-2 2 2M2 11.5l2-2 2 2 2-2 2 2 2-2 2 2\"></path></g></g></g><g><line x1=\"424.2\" y1=\"83.03\" x2=\"444.07\" y2=\"48.32\" class=\"stroke-linea\"></line><g data-signo=\"piscis\"><title>Piscis</title><g aria-hidden=\"true\" transform=\"translate(359.91 29.94) scale(1.13)\" class=\"text-bosque\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 2.5c2.2 1.5 3 3.5 3 5.5s-.8 4-3 5.5M13 2.5c-2.2 1.5-3 3.5-3 5.5s.8 4 3 5.5M2.5 8h11\"></path></g></g></g><g><line data-casa=\"1\" x1=\"130\" y1=\"300\" x2=\"50\" y2=\"300\" class=\"stroke-linea\"></line><text x=\"129.73\" y=\"355.23\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">1</text></g><g><line data-casa=\"2\" x1=\"162.36\" y1=\"399.78\" x2=\"97.59\" y2=\"446.74\" class=\"stroke-linea\"></line><text x=\"198.23\" y=\"447.26\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">2</text></g><g><line data-casa=\"3\" x1=\"255.32\" y1=\"464.02\" x2=\"234.29\" y2=\"541.21\" class=\"stroke-linea\"></line><text x=\"305.61\" y=\"478.91\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">3</text></g><g><line data-casa=\"4\" x1=\"354.87\" y1=\"460.9\" x2=\"380.7\" y2=\"536.62\" class=\"stroke-linea\"></line><text x=\"395.84\" y=\"451.18\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">4</text></g><g><line data-casa=\"5\" x1=\"422.11\" y1=\"418.28\" x2=\"479.57\" y2=\"473.94\" class=\"stroke-linea\"></line><text x=\"450.49\" y=\"396.93\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">5</text></g><g><line data-casa=\"6\" x1=\"458.19\" y1=\"362.26\" x2=\"532.63\" y2=\"391.56\" class=\"stroke-linea\"></line><text x=\"475.86\" y=\"333.36\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">6</text></g><g><line data-casa=\"7\" x1=\"470\" y1=\"300\" x2=\"550\" y2=\"300\" class=\"stroke-linea\"></line><text x=\"470.27\" y=\"244.77\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">7</text></g><g><line data-casa=\"8\" x1=\"437.64\" y1=\"200.22\" x2=\"502.41\" y2=\"153.26\" class=\"stroke-linea\"></line><text x=\"401.77\" y=\"152.74\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">8</text></g><g><line data-casa=\"9\" x1=\"344.68\" y1=\"135.98\" x2=\"365.71\" y2=\"58.79\" class=\"stroke-linea\"></line><text x=\"294.39\" y=\"121.09\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">9</text></g><g><line data-casa=\"10\" x1=\"245.13\" y1=\"139.1\" x2=\"219.3\" y2=\"63.38\" class=\"stroke-linea\"></line><text x=\"204.16\" y=\"148.82\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">10</text></g><g><line data-casa=\"11\" x1=\"177.89\" y1=\"181.72\" x2=\"120.43\" y2=\"126.06\" class=\"stroke-linea\"></line><text x=\"149.51\" y=\"203.07\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">11</text></g><g><line data-casa=\"12\" x1=\"141.81\" y1=\"237.74\" x2=\"67.37\" y2=\"208.44\" class=\"stroke-linea\"></line><text x=\"124.14\" y=\"266.64\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-suave text-[11px]\">12</text></g><line data-aspecto=\"sextil\" x1=\"464.58\" y1=\"257.41\" x2=\"419.96\" y2=\"420.46\" class=\"stroke-musgo\" stroke-width=\"1.25\" stroke-dasharray=\"2 4\"></line><line data-aspecto=\"cuadratura\" x1=\"418.21\" y1=\"177.83\" x2=\"419.96\" y2=\"420.46\" class=\"stroke-miel-800\" stroke-width=\"1.25\" stroke-dasharray=\"8 4\"></line><line data-aspecto=\"oposicion\" x1=\"467.7\" y1=\"272.13\" x2=\"133\" y2=\"331.8\" class=\"stroke-bosque\" stroke-width=\"1.25\"></line><line data-aspecto=\"sextil\" x1=\"314.58\" y1=\"130.63\" x2=\"455.82\" y2=\"232.03\" class=\"stroke-musgo\" stroke-width=\"1.25\" stroke-dasharray=\"2 4\"></line><line data-aspecto=\"sextil\" x1=\"324.04\" y1=\"131.71\" x2=\"455.82\" y2=\"232.03\" class=\"stroke-musgo\" stroke-width=\"1.25\" stroke-dasharray=\"2 4\"></line><line data-aspecto=\"sextil\" x1=\"415.26\" y1=\"424.96\" x2=\"464.58\" y2=\"257.41\" class=\"stroke-musgo\" stroke-width=\"1.25\" stroke-dasharray=\"2 4\"></line><line data-aspecto=\"cuadratura\" x1=\"425.99\" y1=\"414.13\" x2=\"418.21\" y2=\"177.83\" class=\"stroke-miel-800\" stroke-width=\"1.25\" stroke-dasharray=\"8 4\"></line><line data-aspecto=\"trigono\" x1=\"415.26\" y1=\"424.96\" x2=\"133\" y2=\"331.8\" class=\"stroke-musgo\" stroke-width=\"1.25\"></line><line data-aspecto=\"sextil\" x1=\"418.21\" y1=\"177.83\" x2=\"245.13\" y2=\"139.1\" class=\"stroke-musgo\" stroke-width=\"1.25\" stroke-dasharray=\"2 4\"></line><line data-aspecto=\"cuadratura\" x1=\"415.26\" y1=\"424.96\" x2=\"431.09\" y2=\"191.76\" class=\"stroke-miel-800\" stroke-width=\"1.25\" stroke-dasharray=\"8 4\"></line><line data-aspecto=\"sextil\" x1=\"415.26\" y1=\"424.96\" x2=\"467.7\" y2=\"272.13\" class=\"stroke-musgo\" stroke-width=\"1.25\" stroke-dasharray=\"2 4\"></line><line data-aspecto=\"cuadratura\" x1=\"415.26\" y1=\"424.96\" x2=\"418.21\" y2=\"177.83\" class=\"stroke-miel-800\" stroke-width=\"1.25\" stroke-dasharray=\"8 4\"></line><line data-aspecto=\"sextil\" x1=\"464.58\" y1=\"257.41\" x2=\"425.99\" y2=\"414.13\" class=\"stroke-musgo\" stroke-width=\"1.25\" stroke-dasharray=\"2 4\"></line><line data-aspecto=\"oposicion\" x1=\"464.58\" y1=\"257.41\" x2=\"133\" y2=\"331.8\" class=\"stroke-bosque\" stroke-width=\"1.25\"></line><line data-aspecto=\"trigono\" x1=\"324.04\" y1=\"131.71\" x2=\"425.99\" y2=\"414.13\" class=\"stroke-musgo\" stroke-width=\"1.25\"></line><line data-aspecto=\"trigono\" x1=\"133\" y1=\"331.8\" x2=\"419.96\" y2=\"420.46\" class=\"stroke-musgo\" stroke-width=\"1.25\"></line><line data-aspecto=\"cuadratura\" x1=\"464.58\" y1=\"257.41\" x2=\"245.13\" y2=\"139.1\" class=\"stroke-miel-800\" stroke-width=\"1.25\" stroke-dasharray=\"8 4\"></line><line data-aspecto=\"cuadratura\" x1=\"455.82\" y1=\"232.03\" x2=\"245.13\" y2=\"139.1\" class=\"stroke-miel-800\" stroke-width=\"1.25\" stroke-dasharray=\"8 4\"></line><line data-aspecto=\"cuadratura\" x1=\"314.58\" y1=\"130.63\" x2=\"130\" y2=\"300\" class=\"stroke-miel-800\" stroke-width=\"1.25\" stroke-dasharray=\"8 4\"></line><line data-aspecto=\"oposicion\" x1=\"130.07\" y1=\"304.76\" x2=\"467.7\" y2=\"272.13\" class=\"stroke-bosque\" stroke-width=\"1.25\"></line><g><line x1=\"130\" y1=\"300\" x2=\"50\" y2=\"300\" class=\"stroke-bosque\" stroke-width=\"2\"></line><text data-angulo=\"asc\" x=\"146\" y=\"300\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-bosque text-[12px] font-bold\">AC</text></g><g><line x1=\"245.13\" y1=\"139.1\" x2=\"219.3\" y2=\"63.38\" class=\"stroke-bosque\" stroke-width=\"2\"></line><text data-angulo=\"mc\" x=\"250.29\" y=\"154.24\" text-anchor=\"middle\" dominant-baseline=\"central\" class=\"fill-bosque text-[12px] font-bold\">MC</text></g><g><line x1=\"321.44\" y1=\"50.92\" x2=\"321.01\" y2=\"55.9\" class=\"stroke-tinta\"></line><line x1=\"321.01\" y1=\"55.9\" x2=\"318.48\" y2=\"85.29\" class=\"stroke-suave\" stroke-width=\"0.75\"></line><g data-cuerpo=\"sol\"><title>Sol a 24°52′ de Piscis</title><g aria-hidden=\"true\" transform=\"translate(309.48 76.29) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM8 8h.01\"></path></g></g></g><g><line x1=\"469.5\" y1=\"483.77\" x2=\"466.11\" y2=\"480.09\" class=\"stroke-tinta\"></line><g data-cuerpo=\"luna\"><title>Luna a 12°28′ de Escorpio</title><g aria-hidden=\"true\" transform=\"translate(449.65 463) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5.2 2.5a5.5 5.5 0 0 1 0 11 7 7 0 0 0 0-11z\"></path></g></g></g><g><line x1=\"335.36\" y1=\"52.51\" x2=\"334.65\" y2=\"57.46\" class=\"stroke-tinta\"></line><g data-cuerpo=\"mercurio\"><title>Mercurio a 21°39′ de Piscis</title><g aria-hidden=\"true\" transform=\"translate(324.09 59.35) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 4.4a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM5.2 1.5a2.8 2.8 0 0 0 5.6 0M8 10v4.5M6 12.3h4\"></path></g></g></g><g><line x1=\"492.77\" y1=\"140.82\" x2=\"488.92\" y2=\"144\" class=\"stroke-tinta\"></line><g data-cuerpo=\"venus\"><title>Venus a 9°20′ de Acuario</title><g aria-hidden=\"true\" transform=\"translate(471.44 142.01) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 1.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM8 8.5v6M5.5 12h5\"></path></g></g></g><g><line x1=\"509.13\" y1=\"163.02\" x2=\"504.95\" y2=\"165.76\" class=\"stroke-tinta\"></line><g data-cuerpo=\"marte\"><title>Marte a 3°00′ de Acuario</title><g aria-hidden=\"true\" transform=\"translate(486.75 162.79) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.5 5.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM9.3 6.7L14 2M10 2h4v4\"></path></g></g></g><g><line x1=\"50.1\" y1=\"307.01\" x2=\"55.1\" y2=\"306.87\" class=\"stroke-tinta\"></line><g data-cuerpo=\"jupiter\"><title>Júpiter a 1°23′ de Cáncer</title><g aria-hidden=\"true\" transform=\"translate(57.09 297.56) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 5.5C3 3.6 4.2 2.5 5.5 2.5S8 3.5 8 5c0 2.6-3 5-5 6.5h10M10.5 2v12\"></path></g></g></g><g><line x1=\"529.15\" y1=\"200.05\" x2=\"524.57\" y2=\"202.05\" class=\"stroke-tinta\"></line><g data-cuerpo=\"saturno\"><title>Saturno a 23°21′ de Capricornio</title><g aria-hidden=\"true\" transform=\"translate(505.48 197.45) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 4h5M6 2v9c0-2 1.2-3 2.8-3S12 9.2 12 11c0 1.4-1.1 2.4-1.1 3.3 0 .5.4.9.9.9\"></path></g></g></g><g><line x1=\"546.62\" y1=\"259.01\" x2=\"541.68\" y2=\"259.83\" class=\"stroke-tinta\"></line><g data-cuerpo=\"urano\"><title>Urano a 9°13′ de Capricornio</title><g aria-hidden=\"true\" transform=\"translate(521.83 252.63) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 2v8M13 2v8M3 6h10M8 2v8.4M8 10.4a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z\"></path></g></g></g><g><line x1=\"542.03\" y1=\"237.36\" x2=\"537.19\" y2=\"238.62\" class=\"stroke-tinta\"></line><g data-cuerpo=\"neptuno\"><title>Neptuno a 14°17′ de Capricornio</title><g aria-hidden=\"true\" transform=\"translate(517.54 232.37) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 2.5c0 4 2.2 6.5 5 6.5s5-2.5 5-6.5M8 2v12.5M5.5 12h5\"></path></g></g></g><g><line x1=\"485.28\" y1=\"467.84\" x2=\"481.58\" y2=\"464.48\" class=\"stroke-tinta\"></line><g data-cuerpo=\"pluton\"><title>Plutón a 17°36′ de Escorpio, retrógrado</title><g aria-hidden=\"true\" transform=\"translate(464.42 448.1) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3.5 3.5a4.5 4.5 0 0 0 9 0M8 8v6.5M5.5 11.5h5\"></path></g></g></g><g><line x1=\"54.41\" y1=\"346.76\" x2=\"59.32\" y2=\"345.83\" class=\"stroke-tinta\"></line><g data-cuerpo=\"quiron\"><title>Quirón a 10°34′ de Cáncer</title><g aria-hidden=\"true\" transform=\"translate(61.13 334.77) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 10.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 10.5V1.5M8 6l3.5-3.5M8 6l3.5 3.5\"></path></g></g></g><g><line x1=\"473.84\" y1=\"120.33\" x2=\"470.36\" y2=\"123.93\" class=\"stroke-tinta\"></line><g data-cuerpo=\"nodo_norte\"><title>Nodo Norte a 15°43′ de Acuario</title><g aria-hidden=\"true\" transform=\"translate(453.71 122.83) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4.5 11V7a3.5 3.5 0 0 1 7 0v4M6 12.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zM13 12.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z\"></path></g></g></g><g><line x1=\"476.41\" y1=\"477.14\" x2=\"472.88\" y2=\"473.6\" class=\"stroke-tinta\"></line><line x1=\"472.88\" y1=\"473.6\" x2=\"452.07\" y2=\"452.69\" class=\"stroke-suave\" stroke-width=\"0.75\"></line><g data-cuerpo=\"lilith_media\"><title>Lilith (Luna Negra media) a 14°40′ de Escorpio</title><g aria-hidden=\"true\" transform=\"translate(443.07 443.69) scale(1.13)\" class=\"text-tinta\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.8 1.5a3.5 3.5 0 0 0 0 7 4.5 4.5 0 0 1 0-7zM7.6 9.5v5M5.3 12h4.6\"></path></g></g></g></svg>",
+ "table": "<table class=\"w-full border-collapse\"><caption class=\"pb-2 text-left text-lg font-bold text-bosque\">Aspectos</caption><thead><tr><th scope=\"col\" class=\"border-b border-linea px-3 py-2 text-left text-sm font-semibold text-bosque\">Aspecto</th><th scope=\"col\" class=\"border-b border-linea px-3 py-2 text-left text-sm font-semibold text-bosque\">Entre</th><th scope=\"col\" class=\"border-b border-linea px-3 py-2 text-left text-sm font-semibold text-bosque\">Orbe</th><th scope=\"col\" class=\"border-b border-linea px-3 py-2 text-left text-sm font-semibold text-bosque\">Fase</th></tr></thead><tbody><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Sextil</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Neptuno y Lilith (Luna Negra media)</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">0,4°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Cuadratura</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Nodo Norte y Lilith (Luna Negra media)</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">1,1°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Oposición</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Urano y Quirón</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">1,3°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Sextil</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Sol y Saturno</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">1,5°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Conjunción</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Júpiter y Ascendente</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">1,6°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Sextil</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Mercurio y Saturno</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">1,7°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Sextil</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Luna y Neptuno</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">1,8°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Cuadratura</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Plutón y Nodo Norte</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">1,9°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Trígono</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Luna y Quirón</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">1,9°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Conjunción</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Luna y Lilith (Luna Negra media)</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">2,2°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Sextil</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Nodo Norte y Medio Cielo</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">2,9°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Conjunción</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Plutón y Lilith (Luna Negra media)</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">2,9°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Cuadratura</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Luna y Venus</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">3,1°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Conjunción</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Sol y Mercurio</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">3,2°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Sextil</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Luna y Urano</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">3,3°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Cuadratura</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Luna y Nodo Norte</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">3,3°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Sextil</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Neptuno y Plutón</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">3,3°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Oposición</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Neptuno y Quirón</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">3,7°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Trígono</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Mercurio y Plutón</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">4,0°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Trígono</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Quirón y Lilith (Luna Negra media)</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">4,1°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Cuadratura</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Neptuno y Medio Cielo</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">4,3°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Cuadratura</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Saturno y Medio Cielo</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">4,7°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Cuadratura</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Sol y Ascendente</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">4,9°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Conjunción</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Urano y Neptuno</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">5,1°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Conjunción</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Luna y Plutón</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">5,1°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Conjunción</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Venus y Marte</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">6,3°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Separativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Conjunción</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Venus y Nodo Norte</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">6,4°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr><tr><th scope=\"row\" class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Oposición</th><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Júpiter y Urano</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">7,8°</td><td class=\"border-b border-linea px-3 py-2 text-left text-sm text-tinta\">Aplicativo</td></tr></tbody></table>"
+}
