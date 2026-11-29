@@ -5,7 +5,7 @@ import { createServiceRoleClient } from "@/lib/supabase/service";
 import { log } from "@/lib/server/log";
 import { type ChartFacts, computeChart } from "@/lib/astro/chart";
 import { type ChartText, renderChart } from "@/lib/astro/prose";
-import { type ClockChoice, NOON, type TimeResolution, formatOffset, isValidTimeZone, localToUtc, tzdataVersion, utcFromOffset } from "@/lib/astro/time";
+import { type ClockChoice, NOON, type TimeResolution, formatOffset, isValidTimeZone, localDayHours, localToUtc, tzdataVersion, utcFromOffset } from "@/lib/astro/time";
 import type { HouseSystem } from "@/lib/astro/zodiac";
 
 export type ChartFormInput = { date: string; time: string | null; placeId: number | null; lat: number | null; lon: number | null; timeZone: string | null; houseSystem: HouseSystem; clock: ClockChoice | null };
@@ -122,7 +122,8 @@ export async function prepareChart(input: ChartFormInput): Promise<PrepareResult
 
   let facts: ChartFacts;
   try {
-    facts = computeChart({ utc: r.utc, lat, lon, houseSystem: input.houseSystem, hasTime: input.time !== null });
+    const localHours = input.time === null ? localDayHours(input.date, timeZone, r.offsetSeconds) : undefined;
+    facts = computeChart({ utc: r.utc, lat, lon, houseSystem: input.houseSystem, hasTime: input.time !== null, localHours });
   } catch {
     return { kind: "error", error: "No pudimos calcular la carta con esos datos. Revisá la fecha y el lugar." };
   }
@@ -214,7 +215,8 @@ export async function hasSelfChart(): Promise<boolean> {
 // confirmó es parte de su input (lugar-y-hora.md §4, “si el usuario lo corrige, queda fijo”).
 function factsFromSaved(s: SavedChart): ChartFacts {
   const utc = utcFromOffset(s.birthDate, s.birthTime ?? NOON, s.offsetSeconds);
-  return computeChart({ utc, lat: s.lat, lon: s.lon, houseSystem: s.houseSystem, hasTime: s.birthTime !== null });
+  const localHours = s.birthTime === null ? localDayHours(s.birthDate, s.timeZone, s.offsetSeconds) : undefined;
+  return computeChart({ utc, lat: s.lat, lon: s.lon, houseSystem: s.houseSystem, hasTime: s.birthTime !== null, localHours });
 }
 
 export async function viewFromSaved(s: SavedChart): Promise<ChartView> {

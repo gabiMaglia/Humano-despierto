@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Temporal } from "@js-temporal/polyfill";
-import { formatOffset, isValidTimeZone, localToUtc, utcFromOffset } from "./time";
+import { formatOffset, isValidTimeZone, localDayHours, localToUtc, utcFromOffset } from "./time";
 
 const BA = "America/Argentina/Buenos_Aires";
 const BA_LON = -58.38159;
@@ -89,5 +89,42 @@ describe("entradas inválidas y utilidades", () => {
     expect(formatOffset(-15408)).toBe("UTC−4:16:48");
     expect(formatOffset(19800)).toBe("UTC+5:30");
     expect(formatOffset(0)).toBe("UTC+0");
+  });
+});
+
+describe("T-117 · horas locales del día civil (medianoches reales)", () => {
+  const iso = (ds: Date[]) => ds.map((d) => d.toISOString());
+
+  it("día normal: 0, 6, 12, 18 y 24 h con el mismo huso", () => {
+    expect(iso(localDayHours("1990-03-15", BA, -10800))).toEqual([
+      "1990-03-15T03:00:00.000Z", "1990-03-15T09:00:00.000Z", "1990-03-15T15:00:00.000Z", "1990-03-15T21:00:00.000Z", "1990-03-16T03:00:00.000Z",
+    ]);
+  });
+
+  it("Madrid 31/10/1999 (25 h): empieza en verano (UTC+2) y termina en invierno (UTC+1)", () => {
+    expect(iso(localDayHours("1999-10-31", "Europe/Madrid", 3600))).toEqual([
+      "1999-10-30T22:00:00.000Z", "1999-10-31T05:00:00.000Z", "1999-10-31T11:00:00.000Z", "1999-10-31T17:00:00.000Z", "1999-10-31T23:00:00.000Z",
+    ]);
+  });
+
+  it("Nueva York 01/11/2026 (25 h)", () => {
+    expect(iso(localDayHours("2026-11-01", "America/New_York", -18000))).toEqual([
+      "2026-11-01T04:00:00.000Z", "2026-11-01T11:00:00.000Z", "2026-11-01T17:00:00.000Z", "2026-11-01T23:00:00.000Z", "2026-11-02T05:00:00.000Z",
+    ]);
+  });
+
+  it("Madrid 01/04/1979 (23 h): termina una hora antes", () => {
+    const h = localDayHours("1979-04-01", "Europe/Madrid", 7200);
+    expect(iso([h[0]!, h[4]!])).toEqual(["1979-03-31T23:00:00.000Z", "1979-04-01T22:00:00.000Z"]);
+    expect((h[4]!.getTime() - h[0]!.getTime()) / 3_600_000).toBe(23);
+  });
+
+  it("si el huso usado no es el de la zona (hora media local o huso corregido), se respeta el usado", () => {
+    // Antes de la hora oficial: el offset guardado es el de la longitud y la zona diría otro.
+    expect(iso(localDayHours("1890-05-01", BA, -14010)).at(0)).toBe(utcFromOffset("1890-05-01", "00:00", -14010).toISOString());
+    expect(iso(localDayHours("1990-03-15", BA, -7200))).toEqual([
+      "1990-03-15T02:00:00.000Z", "1990-03-15T08:00:00.000Z", "1990-03-15T14:00:00.000Z", "1990-03-15T20:00:00.000Z", "1990-03-16T02:00:00.000Z",
+    ]);
+    expect(iso(localDayHours("1990-03-15", "No/Existe", -10800)).at(0)).toBe("1990-03-15T03:00:00.000Z");
   });
 });

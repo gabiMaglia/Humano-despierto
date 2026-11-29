@@ -5,13 +5,16 @@ import { chironLongitude } from "./chiron";
 import { apparentLongitude, speedOf } from "./ephemeris";
 import { type Houses, computeHouses, houseOf } from "./houses";
 import { type MoonDay, lunaDelDia } from "./luna-sin-hora";
+import { HORAS_DEL_DIA } from "./time";
 import { meanLilithLongitude, trueNodeLongitude } from "./points";
 import {
   BODY_IDS, PLANET_IDS, SIGNS, type BodyId, type Element, type HouseSystem, type Modality,
   type PlanetId, type SignId, signOf,
 } from "./zodiac";
 
-export type ChartInput = { utc: Date; lat: number; lon: number; houseSystem: HouseSystem; hasTime: boolean };
+/** `localHours`: sin hora, los instantes de las 0, 6, 12, 18 y 24 h locales (`localDayHours`). Si falta,
+ *  se toma el mediodía ± 12 h, que solo es exacto en días de 24 h. */
+export type ChartInput = { utc: Date; lat: number; lon: number; houseSystem: HouseSystem; hasTime: boolean; localHours?: readonly Date[] };
 export type BodyPosition = { id: BodyId; lon: number; sign: SignId; house: number | null; retrograde: boolean; speed: number };
 export type Balance<K extends string> = { counts: Record<K, number>; dominant: K[] };
 export type Stellium = { kind: "signo"; sign: SignId; bodies: PlanetId[] } | { kind: "casa"; house: number; bodies: PlanetId[] };
@@ -81,6 +84,12 @@ export function computeChart(input: ChartInput): ChartFacts {
   ];
 
   const moon = longitudeFn("luna");
+  const horas = input.localHours;
+  const enHora = (hora: number) => {
+    const i = HORAS_DEL_DIA.indexOf(hora as (typeof HORAS_DEL_DIA)[number]);
+    return horas && i >= 0 && horas[i] ? MakeTime(horas[i]!) : t.AddDays((hora - 12) / 24);
+  };
+  const moonDay = input.hasTime ? null : lunaDelDia((hora) => moon(enHora(hora)));
   const sun = bodies[0]!;
   const moonPos = bodies[1]!;
   return {
@@ -100,9 +109,8 @@ export function computeChart(input: ChartInput): ChartFacts {
     flags: {
       sinHora: !input.hasTime,
       houseSystemFallback: houses?.fallback ?? false,
-      moonSignUncertain: !input.hasTime && signOf(moon(t.AddDays(-0.5))) !== signOf(moon(t.AddDays(0.5))),
+      moonSignUncertain: moonDay !== null && signOf(moonDay.dia.desde) !== signOf(moonDay.dia.hasta),
     },
-    // Sin hora el instante es el mediodía local: la medianoche queda 12 h antes.
-    moonDay: input.hasTime ? null : lunaDelDia((hora) => moon(t.AddDays((hora - 12) / 24))),
+    moonDay,
   };
 }
