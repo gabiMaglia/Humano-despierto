@@ -30,9 +30,10 @@ export default function AspectGrid({ facts, aspects }: { facts: ChartFacts; aspe
   return (
     <div data-grilla="aspectos" className="space-y-2">
       <h4 id="grilla-aspectos" className="text-lg font-bold text-bosque">Grilla de aspectos</h4>
-      <p className="max-w-[65ch] text-sm text-suave">Cada casillero cruza dos puntos de la carta: el glifo dice el aspecto y el número, el orbe.</p>
-      {/* En celular no entra a lo ancho: se desplaza dentro de su marco y no la página entera. */}
-      <div role="region" aria-label="Grilla de aspectos, se desplaza a lo ancho" tabIndex={0} className="overflow-x-auto print:overflow-visible">
+      <p data-print-largo className="max-w-[65ch] text-sm text-suave">Cada casillero cruza dos puntos de la carta: el glifo dice el aspecto y el número, el orbe.</p>
+      {/* En celular no entra a lo ancho: se desplaza dentro de su marco y no la página entera. `relative`
+          hace que los textos sr-only (posición absoluta) también queden adentro y no estiren la página. */}
+      <div role="region" aria-label="Grilla de aspectos, se desplaza a lo ancho" tabIndex={0} className="relative overflow-x-auto print:overflow-visible">
         <table aria-labelledby="grilla-aspectos" className="border-collapse">
           <thead>
             <tr>

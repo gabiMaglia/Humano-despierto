@@ -77,7 +77,7 @@ test("anónima con hora: lugar de la lista, rueda y tablas, y nada viaja en la U
   await calcular(page);
   await expect(page.getByRole("img", { name: "Rueda de la carta natal" })).toBeVisible();
   await expect(posiciones(page)).toBeVisible();
-  await expect(page.getByRole("table", { name: "Aspectos" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Aspectos", exact: true })).toBeVisible();
   await expect(page.getByRole("rowheader", { name: "Ascendente" })).toBeVisible();
   await expect(page.getByText("Hora de Ciudad de Prueba, UTC−3").last()).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/carta-natal");

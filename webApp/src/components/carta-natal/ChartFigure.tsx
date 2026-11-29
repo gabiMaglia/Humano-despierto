@@ -33,8 +33,9 @@ export function FiguraCarta({ facts, orbs, onOrbs, onReset }: Props) {
       )}
       <div className="grid gap-8 lg:grid-cols-2">
         <PositionsTable facts={facts} />
-        <div data-print-largo><AspectsTable aspects={aspects} /></div>
-        {facts.houses && <div data-print-largo><CuspsTable facts={facts} /></div>}
+        {/* Como la de posiciones: en celular se desplazan dentro de su marco, no la página. */}
+        <div data-print-largo role="region" aria-label="Tabla de aspectos" tabIndex={0} className="overflow-x-auto print:overflow-visible"><AspectsTable aspects={aspects} /></div>
+        {facts.houses && <div data-print-largo role="region" aria-label="Tabla de cúspides" tabIndex={0} className="overflow-x-auto print:overflow-visible"><CuspsTable facts={facts} /></div>}
       </div>
       <div data-print-ancho><AspectGrid facts={facts} aspects={aspects} /></div>
       {hayLimite && (

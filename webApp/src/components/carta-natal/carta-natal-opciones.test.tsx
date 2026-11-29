@@ -57,12 +57,20 @@ describe("grilla de aspectos", () => {
 
   it("en 390 px se desplaza dentro de su región, no la página", () => {
     expect(html).toMatch(/<div[^>]*role="region"[^>]*aria-label="Grilla de aspectos[^"]*"[^>]*tabindex="0"[^>]*class="[^"]*overflow-x-auto/);
+    // Sin `relative`, los sr-only de las celdas (absolutos) escapan del marco y estiran la página a 671 px.
+    expect(html).toMatch(/aria-label="Grilla de aspectos[^"]*"[^>]*class="relative /);
   });
 
   it("sin hora no hay filas para Ascendente ni Medio Cielo", () => {
     const sin = renderToStaticMarkup(<AspectGrid facts={sinHora} aspects={sinHora.aspects} />);
     expect(count(sin, /<th scope="row"/g)).toBe(sinHora.bodies.length - 1);
     expect(sin).not.toContain("Ascendente");
+  });
+
+  it("la lista y las cúspides también se desplazan dentro de su marco", () => {
+    const res = renderToStaticMarkup(<ChartResult view={vista(carta)} />);
+    expect(res).toMatch(/aria-label="Tabla de aspectos" tabindex="0" class="overflow-x-auto/);
+    expect(res).toMatch(/aria-label="Tabla de cúspides" tabindex="0" class="overflow-x-auto/);
   });
 
   it("el resultado la muestra junto a la lista", () => {
