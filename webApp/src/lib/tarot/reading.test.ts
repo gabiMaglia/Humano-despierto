@@ -37,6 +37,16 @@ describe("classifyDomain", () => {
   });
 });
 
+// T-108 ronda 3: el tema salud es la regla de dev sin excepciones (también con ancho completo e invisibles).
+describe("classifyDomain · salud (T-108)", () => {
+  it.each(["¿Qué dice el médico?", "¿Sirve la medicación?", "tengo dolor de cabeza todos los días", "dolores de espalda", "¿cómo sigue mi embarazo?", "¿Me va bien la operación?", "¿funciona el tratamiento?", "Tengo un dolor que no se va", "Tengo dolor al respirar", "¿Necesito medicina?", "Dejé la medicina, ¿hice bien?", "¿Me tengo que medicar?", "¿Me conviene estudiar medicina?", "¿Supero el dolor de la separación?", "¿Entro a la facultad de medicina?", "¿Necesito ｍｅｄｉｃｉｎａ?"])(
+    "%s es salud",
+    (q) => {
+      expect(classifyDomain(q)).toBe("salud");
+    },
+  );
+});
+
 describe("buildReading", () => {
   const ppf: Reading = { spread: "pasado-presente-futuro", cards: [{ indice: idx("la-torre"), reversed: false }, { indice: idx("el-sol"), reversed: true }, { indice: idx("reina-de-copas"), reversed: false }] };
 

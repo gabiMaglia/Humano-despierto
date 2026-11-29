@@ -92,26 +92,66 @@ export function houseDescription(nombre: string, palabras: readonly string[]): s
   return trimAtWord(`Qué significa la ${nombre.toLowerCase()} en la carta natal: ${lista(palabras)}. Qué áreas de la vida ordena y cómo leerla.`, DESCRIPTION_MAX);
 }
 
+/** “carta natal” va siempre en el título: es la consulta; la variante larga solo entra con nombres cortos. */
 export function posicionTitle(nombre: string): string {
-  return fitTitle(`${nombre}: significado en la carta natal`, `${nombre}: significado`, nombre);
+  return fitTitle(`${nombre}: significado en la carta natal`, `${nombre}: carta natal`);
 }
 
-const PALABRAS_SUELTAS = /\s+(y|o|de|del|que|no|la|el|en|con|un|una|a|e|u|se|su|al|los|las|por|para|como|es)$/iu;
+export const POSICION_DESCRIPTION_MIN = 120;
+/** Piso de la descripción corta pero completa, cuando ninguna combinación entra en 120-160. */
+export const POSICION_DESCRIPTION_FLOOR = 90;
 
-/** Oraciones completas del texto que entren; si no alcanzan el mínimo, la siguiente recortada y cerrada con “…”. */
-export function posicionDescription(texto: string): string {
-  const oraciones = texto.match(/[^.!?]+[.!?]+(?=\s|$)/g)?.map((o) => o.trim()) ?? [texto];
-  let d = "";
-  let i = 0;
-  while (i < oraciones.length && `${d} ${oraciones[i]}`.trim().length <= DESCRIPTION_MAX) {
-    d = `${d} ${oraciones[i]}`.trim();
-    i++;
+const PALABRAS_SUELTAS = /\s+(y|o|e|u|de|del|que|no|la|el|en|con|un|una|a|se|su|sus|al|los|las|lo|por|para|como|es|te|tu|tus|me|mi|más|muy|cuando|si|ni|pero|sin|sobre|hacia|donde|este|esta|ese|esa)$/iu;
+
+export const oraciones = (texto: string) => texto.match(/[^.!?]+[.!?]+(?=\s|$)/g)?.map((o) => o.trim()) ?? [texto.trim()];
+
+/** Las cláusulas cerradas (cortadas en coma, punto y coma o dos puntos) que se leen como oración: sin palabra suelta al final. */
+function cortesDeClausula(oracion: string): string[] {
+  const cuerpo = oracion.replace(/[.!?]+$/, "");
+  const cortes: string[] = [];
+  for (let i = 0; i < cuerpo.length; i++) {
+    if (!",;:".includes(cuerpo[i]!)) continue;
+    const c = cuerpo.slice(0, i).trim();
+    if (c.split(/\s+/).length >= 4 && !PALABRAS_SUELTAS.test(c)) cortes.push(`${c}.`);
   }
-  if (d.length >= DESCRIPTION_MIN) return d;
-  const resto = oraciones[i] ?? "";
-  const room = DESCRIPTION_MAX - (d ? d.length + 1 : 0) - 1;
-  let corte = resto.slice(0, room);
-  corte = corte.slice(0, Math.max(corte.lastIndexOf(" "), 0) || corte.length).replace(/[\s,;:.\-–—(]+$/, "");
-  while (PALABRAS_SUELTAS.test(corte)) corte = corte.replace(PALABRAS_SUELTAS, "");
-  return `${d ? `${d} ` : ""}${corte}…`;
+  return cortes;
+}
+
+/** Todas las combinaciones, en orden, de las oraciones del pool. El pool son unas 10 oraciones: 1024 subconjuntos. */
+function subconjuntos(pool: readonly string[]): string[][] {
+  const out: string[][] = [];
+  for (let mask = 1; mask < 1 << pool.length; mask++) out.push(pool.filter((_, i) => mask & (1 << i)));
+  return out;
+}
+
+/**
+ * Descripción de una posición: texto que termina donde termina una idea, sacado de su propio texto, luz y sombra.
+ * 1) oraciones completas que sumen 120-160 (prefiere abrir con la primera y usar menos oraciones);
+ * 2) oraciones completas más una cláusula cerrada en coma, punto y coma o dos puntos;
+ * 3) la combinación completa más larga de 90 a 119 (corta pero entera). Nunca “…” ni una frase cortada.
+ */
+export function posicionDescription(entrada: { texto: string; luz: string; sombra: string }): string {
+  const pool = [...oraciones(entrada.texto), ...oraciones(entrada.luz), ...oraciones(entrada.sombra)].slice(0, 10);
+  const largo = (xs: readonly string[]) => xs.join(" ").length;
+  const ok = (n: number) => n >= POSICION_DESCRIPTION_MIN && n <= DESCRIPTION_MAX;
+
+  const completas = subconjuntos(pool).filter((c) => ok(largo(c)));
+  if (completas.length > 0) {
+    const mejor = completas.sort((a, b) => Number(b[0] === pool[0]) - Number(a[0] === pool[0]) || a.length - b.length || largo(b) - largo(a))[0]!;
+    return mejor.join(" ");
+  }
+
+  let cortada = "";
+  for (const base of [[] as string[], ...subconjuntos(pool)]) {
+    const desde = base.length ? pool.lastIndexOf(base.at(-1)!) + 1 : 0;
+    for (const o of pool.slice(desde)) for (const c of cortesDeClausula(o)) {
+      const d = [...base, c].join(" ");
+      if (ok(d.length) && d.length > cortada.length) cortada = d;
+    }
+  }
+  if (cortada) return cortada;
+
+  const cortas = subconjuntos(pool).filter((c) => largo(c) >= POSICION_DESCRIPTION_FLOOR && largo(c) < POSICION_DESCRIPTION_MIN);
+  if (cortas.length > 0) return cortas.sort((a, b) => largo(b) - largo(a))[0]!.join(" ");
+  return trimAtWord(pool.join(" "), DESCRIPTION_MAX);
 }

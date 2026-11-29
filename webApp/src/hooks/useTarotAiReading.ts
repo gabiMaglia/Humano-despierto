@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { aiCacheKey, readCachedReading, writeCachedReading, type AiReadingRequest } from "@/lib/tarot/ai/cache";
 import { fetchAiReading } from "@/lib/tarot/ai/client-flow";
+import { sharedRequest, type SharedEntry } from "@/lib/tarot/ai/shared-request";
 import { TURNSTILE_ACTION, TURNSTILE_ORIGIN } from "@/lib/security/turnstile-config";
 
 export type AiReadingState = { status: "off" } | { status: "loading" } | { status: "done"; parrafos: string[] | null };
@@ -13,7 +14,7 @@ const CLIENT_TIMEOUT_MS = 35_000;
 // Cubre la carga del script y un desafío interactivo; si vence, queda la lectura por plantillas.
 const TOKEN_TIMEOUT_MS = 45_000;
 // StrictMode monta dos veces en desarrollo: el segundo montaje reusa el pedido en vuelo.
-const inflight = new Map<string, Promise<string[] | null>>();
+const inflight = new Map<string, SharedEntry<string[] | null>>();
 
 type TurnstileApi = {
   render: (el: HTMLElement, opts: Record<string, unknown>) => string;
@@ -47,8 +48,8 @@ function loadTurnstile(nonce: string | null): Promise<TurnstileApi> {
   return scriptPromise;
 }
 
-function tokenFrom(container: HTMLElement | null, { siteKey, nonce }: TurnstileProps): Promise<string | null> {
-  if (!container) return Promise.resolve(null);
+function tokenFrom(container: HTMLElement | null, { siteKey, nonce }: TurnstileProps, signal: AbortSignal): Promise<string | null> {
+  if (!container || signal.aborted) return Promise.resolve(null);
   return new Promise((resolve) => {
     let widgetId: string | null = null;
     let api: TurnstileApi | null = null;
@@ -64,8 +65,10 @@ function tokenFrom(container: HTMLElement | null, { siteKey, nonce }: TurnstileP
       resolve(token);
     };
     const timer = setTimeout(() => finish(null), TOKEN_TIMEOUT_MS);
+    signal.addEventListener("abort", () => finish(null), { once: true });
     loadTurnstile(nonce)
       .then((loaded) => {
+        if (signal.aborted) return;
         api = loaded;
         widgetId = loaded.render(container, {
           sitekey: siteKey,
@@ -90,12 +93,21 @@ function session(): Storage | null {
   }
 }
 
-async function postReading(body: AiReadingRequest & { token?: string }): Promise<string[] | null> {
+// El plazo propio y el desmontaje cortan el mismo pedido.
+function withTimeout(signal: AbortSignal, ms: number): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([signal, AbortSignal.timeout(ms)]);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  signal.addEventListener("abort", () => (clearTimeout(timer), controller.abort()), { once: true });
+  return controller.signal;
+}
+
+async function postReading(body: AiReadingRequest & { token?: string }, signal: AbortSignal): Promise<string[] | null> {
   const res = await fetch("/api/tarot/lectura-ia", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS),
+    signal: withTimeout(signal, CLIENT_TIMEOUT_MS),
   });
   if (!res.ok) return null;
   const data: unknown = await res.json();
@@ -122,18 +134,20 @@ export function useTarotAiReading(
     const store = session();
     let alive = true;
     const cached = readCachedReading(store, key);
-    let pending = cached ? Promise.resolve(cached) : inflight.get(key);
-    if (!pending) {
-      const getToken = siteKey ? () => tokenFrom(widgetRef.current, { siteKey, nonce }) : null;
-      pending = fetchAiReading({ t, c, q }, { getToken, post: postReading }).finally(() => inflight.delete(key));
-      inflight.set(key, pending);
-    }
-    void pending.then((parrafos) => {
+    // Al desmontar se suelta el pedido: si nadie más lo espera, se aborta (token y fetch) y no se toca el estado.
+    const shared = cached
+      ? { promise: Promise.resolve(cached), release: () => {} }
+      : sharedRequest(inflight, key, (signal) => {
+          const getToken = siteKey ? () => tokenFrom(widgetRef.current, { siteKey, nonce }, signal) : null;
+          return fetchAiReading({ t, c, q }, { getToken, post: (body) => postReading(body, signal), signal });
+        });
+    void shared.promise.then((parrafos) => {
       if (parrafos && !cached) writeCachedReading(store, key, parrafos);
       if (alive) setState({ status: "done", parrafos });
     });
     return () => {
       alive = false;
+      shared.release();
     };
   }, [t, c, q, siteKey, nonce]);
 

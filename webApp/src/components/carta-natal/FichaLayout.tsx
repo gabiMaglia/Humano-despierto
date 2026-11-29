@@ -3,6 +3,8 @@ import Link from "next/link";
 import Icon, { type AstroIconName } from "@/components/atoms/Icon";
 import { ButtonLink } from "@/components/atoms/Button";
 import { AVISO_MARCO, type TextEntry } from "@/lib/astro/prose";
+import JsonLd from "@/components/seo/JsonLd";
+import { articleLd, breadcrumbLd } from "@/lib/seo/jsonld";
 import { getSiteUrl } from "@/lib/server/site-url";
 import AstroEthicsNote from "./AstroEthicsNote";
 
@@ -16,22 +18,20 @@ type Props = {
   next: Vecino;
   icon?: AstroIconName;
   figura?: ReactNode;
+  description?: string;
+  nonce?: string;
   children?: ReactNode;
 };
 
-export default function FichaLayout({ kicker, entry, datos, path, prev, next, icon, figura, children }: Props) {
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    headline: `${entry.nombre} en la carta natal`,
-    about: { "@type": "Thing", name: entry.nombre },
-    keywords: entry.palabras_clave.join(", "),
-    url: `${getSiteUrl()}${path}`,
-    inLanguage: "es-AR",
-  };
+export default function FichaLayout({ kicker, entry, datos, path, prev, next, icon, figura, description, nonce, children }: Props) {
+  const site = getSiteUrl();
+  const jsonLd = [
+    articleLd(site, { headline: `${entry.nombre} en la carta natal`, description, path, about: entry.nombre, keywords: entry.palabras_clave }),
+    breadcrumbLd(site, [{ name: "Inicio", path: "/" }, { name: "Carta natal", path: "/carta-natal" }, { name: entry.nombre, path }]),
+  ];
   return (
     <div className="min-h-screen bg-fondo text-tinta">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd data={jsonLd} nonce={nonce} />
       <div className="mx-auto max-w-[900px] px-6 pt-8">
         <Link href="/carta-natal" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-miel-800 hover:underline">
           <Icon name="arrow-left" />

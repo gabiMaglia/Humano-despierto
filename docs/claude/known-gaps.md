@@ -73,3 +73,7 @@
   marks her.
 - **Block B e2e specs never ran** (`catalogo-disciplinas`, `modalidad`, `diario-revista`,
   `creadora`): written and listed by Playwright, pending a local stack with 0074-0077 applied.
+- **Tarot output guard is best effort** (T-108): `src/lib/tarot/ai/guard.ts` rejects dates, promises and contacts by
+  pattern. Dates and certainties need a marker plus an event verb («en el corto plazo se concreta»), so honest prose
+  («pensar a largo plazo») passes and paraphrases outside the lists also pass. The model prompt and the verdict line
+  are the other two layers; the guard does not claim full coverage of Spanish.

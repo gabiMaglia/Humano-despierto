@@ -13,6 +13,10 @@ import Testimonios from "@/components/landing/Testimonios";
 import Empezar from "@/components/landing/Empezar";
 import LunarCalendar from "@/components/landing/LunarCalendar";
 import { lunarDays } from "@/lib/lunar";
+import JsonLd from "@/components/seo/JsonLd";
+import { organizationLd, websiteLd } from "@/lib/seo/jsonld";
+import { getCspNonce } from "@/lib/server/csp-nonce";
+import { getSiteUrl } from "@/lib/server/site-url";
 import { SITE_DEFAULT_DESCRIPTION, SITE_DEFAULT_TITLE, pageOpenGraph } from "@/lib/seo/meta";
 import { getLandingData } from "@/lib/server/landing";
 import { getPublishedCourses, signCatalogCovers } from "@/lib/server/courses";
@@ -47,6 +51,7 @@ export default async function LandingPage({
 
   return (
     <div className="min-h-screen overflow-x-clip bg-fondo text-tinta">
+      <JsonLd data={[organizationLd(getSiteUrl()), websiteLd(getSiteUrl())]} nonce={await getCspNonce()} />
       <SiteHeader overHero />
       <main id="contenido">
         <Hero />

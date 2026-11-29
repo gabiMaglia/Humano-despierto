@@ -1,3 +1,4 @@
+import { getCspNonce } from "@/lib/server/csp-nonce";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import FichaLayout from "@/components/carta-natal/FichaLayout";
@@ -45,6 +46,8 @@ export default async function PlanetaPage({ params }: { params: Promise<{ slug: 
   const figura = figuraDeCuerpo(id);
   return (
     <FichaLayout
+      nonce={await getCspNonce()}
+      description={bodyDescription(TEMPLATES.cuerpos[id].nombre, TEMPLATES.cuerpos[id].palabras_clave)}
       kicker="Planetas y puntos"
       icon={astroIcon(id)}
       figura={figura && <FiguraAstro figura={figura} tamano="ficha" />}

@@ -36,3 +36,27 @@ describe("fetchAiReading", () => {
     expect(r).toBeNull();
   });
 });
+
+// T-108 · Si la vista se desmonta mientras se resuelve el desafío, no se gasta el pedido al modelo.
+describe("fetchAiReading · cancelado (T-108)", () => {
+  it("con la señal abortada después del token, no pide la lectura", async () => {
+    const controller = new AbortController();
+    let posted = false;
+    const r = await fetchAiReading(REQ, {
+      getToken: async () => (controller.abort(), "tok"),
+      post: async () => ((posted = true), ["x"]),
+      signal: controller.signal,
+    });
+    expect(r).toBeNull();
+    expect(posted).toBe(false);
+  });
+
+  it("con la señal ya abortada no pide nada", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    let asked = false;
+    const r = await fetchAiReading(REQ, { getToken: null, post: async () => ((asked = true), ["x"]), signal: controller.signal });
+    expect(r).toBeNull();
+    expect(asked).toBe(false);
+  });
+});

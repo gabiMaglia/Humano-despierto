@@ -6,6 +6,10 @@ import Icon, { astroIcon } from "@/components/atoms/Icon";
 import TeacherPortrait from "@/components/atoms/TeacherPortrait";
 import { formationYear } from "@/lib/ui/formation-year";
 import SectionHeading from "@/components/atoms/SectionHeading";
+import JsonLd from "@/components/seo/JsonLd";
+import { breadcrumbLd, personLd } from "@/lib/seo/jsonld";
+import { getCspNonce } from "@/lib/server/csp-nonce";
+import { getSiteUrl } from "@/lib/server/site-url";
 import { pageOpenGraph } from "@/lib/seo/meta";
 import { DOCENTES } from "@/content/site-copy";
 import { getTeacherBySlug } from "@/lib/server/guias";
@@ -45,8 +49,16 @@ export default async function GuiaPage({ params }: { params: Promise<{ slug: str
     { etiqueta: "Ascendente", id: M.signs.asc },
   ].flatMap((s) => (s.id ? [{ etiqueta: s.etiqueta, id: s.id }] : []));
 
+  const site = getSiteUrl();
+  const path = `/guias/${slug}`;
+  const jsonLd = [
+    personLd(site, { name: M.fullName, path, description: M.headline ?? M.bio, discipline: M.discipline }),
+    breadcrumbLd(site, [{ name: "Inicio", path: "/" }, { name: "Docentes", path: "/guias" }, { name: M.fullName, path }]),
+  ];
+
   return (
     <div className="min-h-screen bg-fondo">
+      <JsonLd data={jsonLd} nonce={await getCspNonce()} />
       <div className="mx-auto max-w-[1200px] px-6 pt-8">
         <Link href="/guias" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-miel-800 hover:underline">
           <Icon name="arrow-left" />
