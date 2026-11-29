@@ -29,6 +29,16 @@ Cada WebP es la plancha entera con su nicho y su inscripción, dentro del marco.
 
 Cómo rehacerlas: `webApp/scripts/astro-figuras/` (`descargar.mjs planetas` y `descargar.mjs dioses`, `enmarcar.mjs`, `encuadres-planetas.json`, `encuadres-dioses.json`, `fuentes-planetas.json`, `fuentes-dioses.json`).
 
+## Urano (Pencz)
+
+No existe iconografía de época de Urano (se descubrió en 1781). Se eligió la Astronomía, lo que mira al cielo: Georg Pencz, «Astronomia. Astrologia» (la plancha 7 de 7 de las siete artes liberales), grabado de 1539–1543 de diseño propio, Rijksmuseum, Ámsterdam, inventario RP-P-OB-11.069 (https://id.rijksmuseum.nl/200120670; ficha de Commons con enlace https://hdl.handle.net/10934/RM0001.COLLECT.31524). Licencia en Commons (API, 2026-11-28): «CC0», UsageTerms «Creative Commons Zero, Public Domain Dedication»; autor de la ficha «Rijksmuseum»; fecha «between 1539 and 1543»; derechos según el museo: «Publiek domein». Lo que se ve: una mujer sentada, con el brazo apoyado en un globo celeste, que señala las estrellas con la otra mano; un compás a su lado y un putto que mira el cielo con un instrumento; arriba, el rótulo ASTROLOGIA; tiene el pecho descubierto en el grabado original. La plancha mide 75×51 mm: se escaneó con sus márgenes y por eso en la web se ve ampliada.
+
+| Archivo | Página de Commons (título del archivo) |
+|---|---|
+| `urano.webp` | Astronomie Astrologia (titel op object) Zeven Vrije Kunsten (serietitel), RP-P-OB-11.069.jpg |
+
+Como las otras 24 figuras, es la lámina entera dentro del marco de Cranach (ver «Marco (T-115)»). El texto alternativo dice lo que se ve («La Astronomía…»), no que represente a Urano.
+
 ## Marco (T-115)
 
 Todas las imágenes de esta carpeta son la lámina entera (o un encuadre rectangular que contiene la figura entera) dentro de un marco xilográfico: la portada de Lucas Cranach el Viejo y taller con la historia de Salomé y san Juan Bautista, Metropolitan Museum of Art, archivo de Wikimedia Commons `Title-Border with the Story of Salome and St. John the Baptist MET DP843409.jpg` (https://commons.wikimedia.org/wiki/File:Title-Border_with_the_Story_of_Salome_and_St._John_the_Baptist_MET_DP843409.jpg).

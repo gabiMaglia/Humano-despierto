@@ -1,4 +1,4 @@
-# Créditos · figuras de Quirón y del Nodo Norte
+# Créditos · figuras de Quirón, del Nodo Norte y de Lilith
 
 Grabados de Johannes Hevelius, «Firmamentum Sobiescianum, sive uranographia» (en el «Prodromus astronomiae», 1690), dominio público. Escaneos de la Biblioteca Nacional de Polonia (Polona) subidos a Wikimedia Commons con la etiqueta «Public domain»; autor en Commons: «Jan Heweliusz». Licencia y autor verificados en la API de Commons el 2026-11-28. Sin verificar: los términos de uso del sitio de Polona.
 
@@ -11,7 +11,17 @@ Cada WebP es un encuadre rectangular de la plancha que contiene la figura entera
 | `quiron.webp` | Quirón | Centaurus et Crux - Prodromus astronomiae 1690 (5590647).jpg |
 | `nodo_norte.webp` | Nodo Norte | Draco Hevelius - Prodromus astronomiae 1690 (5590223).jpg |
 
-Cómo rehacerlas: `webApp/scripts/astro-figuras/` (`descargar.mjs puntos`, `enmarcar.mjs`, `encuadres-puntos.json`, `fuentes-puntos.json`).
+Cómo rehacerlas: `webApp/scripts/astro-figuras/` (`descargar.mjs puntos` (y `planetas urano`), `enmarcar.mjs`, `encuadres-puntos.json`, `fuentes-puntos.json`).
+
+## Lilith (Saenredam según Goltzius)
+
+No existe iconografía de época de Lilith como figura aparte; en el Renacimiento se la representó como la serpiente de rostro de mujer del Paraíso, y por eso se eligió «La Caída» (Zondeval met vrouwelijke slang): Jan Saenredam, grabado de 1597 (Commons y Rijksmuseum lo atribuyen a Saenredam; la ficha de Commons nombra además a Cornelius Schonaeus, autor de los versos, y a Rodolfo II, que dio el privilegio; la atribución del diseño a Hendrick Goltzius es la que figura en el ticket y no en los metadatos de Commons). Rijksmuseum, Ámsterdam, inventario RP-P-1887-A-12016 (https://hdl.handle.net/10934/RM0001.COLLECT.169288), comprada con apoyo de la Vereniging Rembrandt. Licencia en Commons (API, 2026-11-28): «Public domain», plantilla `PD-old-100-1923` (es una marca de dominio público por antigüedad, no CC0). Archivo: `Zondeval met vrouwelijke slang.jpeg` (https://commons.wikimedia.org/wiki/File:Zondeval_met_vrouwelijke_slang.jpeg), 2001×3000 px, la mayor resolución que ofrece. Lo que se ve: Adán y Eva, desnudos y de frente, ella le ofrece una manzana; en una rama del árbol, la serpiente con rostro de mujer; alrededor un perro, un gato, una cabra, un cordero y un loro; al pie, dos versos en latín y la firma. Se muestra la lámina entera, sin retocar ni cubrir.
+
+| Archivo | Página de Commons (título del archivo) |
+|---|---|
+| `lilith_media.webp` | Zondeval met vrouwelijke slang.jpeg |
+
+Como las otras figuras, es la lámina entera dentro del marco de Cranach (ver «Marco (T-115)»). El texto alternativo dice lo que se ve, no que represente a Lilith.
 
 ## Marco (T-115)
 

@@ -95,7 +95,7 @@ visual reference: `design_handoff_humano_humano/reference/brote/b4-brote2.html`.
   pages. Pacioli's letters are solid woodcut capitals, so their ink is lightened in the file (never with CSS `opacity`) to a warm
   grey of 110 (4.7:1 against `#F7F5F0`): 140, the lightest that gave 3:1, matched the engravings' tone but the owner found it
   too pale (2026-11-28).
-  Uranus and Lilith have no figure. Beham's planets are the personification only:
+  Uranus and Lilith (T-116) have no period iconography of their own, so two prints were chosen by the owner and the `alt` says only what they show: Georg Pencz's Astronomy (Rijksmuseum RP-P-OB-11.069, CC0; what looks at the sky) and Jan Saenredam's «La Caída» (Rijksmuseum RP-P-1887-A-12016, public-domain mark; the serpent with a woman's face, how the Renaissance drew Lilith). The latter has two full frontal nudes and is shown whole, untouched, as the owner chose. Beham's planets are the personification only:
   the frame, the label and the animal of the sign are left out; Moon and Venus keep the original, uncovered torso.
   They are **ink on transparent** (alpha from the luminance of the plate, not a paper rectangle), so they blend with any
   background without `mix-blend-mode`; the ink is dark and `FiguraAstro` inverts it inside `.cosmico`.
