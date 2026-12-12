@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const ref = resolverPosicion(slug, posicion);
   if (!ref) return { title: "Posición no encontrada" };
   const title = posicionTitle(tituloPosicion(ref.planeta, ref.tipo, ref.clave));
-  const description = posicionDescription(ref.entrada);
+  const description = posicionDescription(ref.entrada, tituloPosicion(ref.planeta, ref.tipo, ref.clave));
   const url = posicionPath(ref.planeta, ref.tipo, ref.clave);
   return { title, description, alternates: { canonical: url }, openGraph: pageOpenGraph({ title, description, url, type: "article" }) };
 }

@@ -120,44 +120,79 @@ describe("T-099 · llms.txt", () => {
 describe("T-103 · páginas de posición", () => {
   const todas = POSICION_RUTAS.map((r) => resolverPosicion(r.slug, r.posicion)!);
 
-  it("las 240 descripciones: 90-160 (hoy todas 120-160), oraciones completas, sin “…” ni palabra cortada", () => {
+  // T-118 B1: la descripción nombra planeta y signo o casa. Si sus oraciones ya lo hacen («La Luna en Aries
+  // reacciona…») va tal cual; si no, «<posición>: <oraciones>», con la primera sin su mayúscula salvo nombre propio.
+  const plano = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const nombra = (t: string, w: string) => new RegExp(`(?<!\\p{L})${plano(w)}(?![\\p{L}\\d])`, "u").test(plano(t));
+  const partes = (nombre: string) => {
+    const [planeta, lugar] = nombre.split(/ en (.+)/);
+    return [planeta!.replace(/^(?:El|La) /, ""), lugar!.replace(/^la /, "")] as const;
+  };
+
+  it("las 240 descripciones nombran planeta y signo o casa, miden 120-160 y son oraciones completas, sin “…” ni palabra cortada", () => {
     expect(todas).toHaveLength(240);
+    let prefijadas = 0;
     for (const r of todas) {
-      const d = posicionDescription(r.entrada);
+      const nombre = tituloPosicion(r.planeta, r.tipo, r.clave);
+      const [planeta, lugar] = partes(nombre);
+      const d = posicionDescription(r.entrada, nombre);
       const id = `${r.planeta}/${r.clave}`;
-      expect(d.length, id).toBeGreaterThanOrEqual(POSICION_DESCRIPTION_FLOOR);
+      expect(nombra(d, planeta) && nombra(d, lugar), `${id}: ${d}`).toBe(true);
+      expect(d.length, id).toBeGreaterThanOrEqual(POSICION_DESCRIPTION_MIN);
       expect(d.length, id).toBeLessThanOrEqual(DESCRIPTION_MAX);
       expect(d, id).not.toMatch(/…/);
       expect(d, id).toMatch(/[.!?]$/);
       expect(d, id).not.toMatch(/\s(y|o|de|del|que|no|la|el|en|con|un|una|a|e|u|se|su|al|los|las|por|para|como|es)\.$/i);
-      // Cada segmento es una oración completa de la fuente o una cláusula suya cerrada en , ; o :, nunca un fragmento cualquiera.
+      let cuerpo = d;
+      if (d.startsWith(`${nombre}: `)) {
+        prefijadas++;
+        const resto = d.slice(nombre.length + 2);
+        cuerpo = `${resto[0]!.toUpperCase()}${resto.slice(1)}`;
+        const primera = cuerpo.split(/(?<=[.!?])\s+/)[0]!;
+        expect(nombra(primera, planeta) || nombra(primera, lugar), `${id}: repite la posición: ${d}`).toBe(false);
+      }
       const fuente = [...oraciones(r.entrada.texto), ...oraciones(r.entrada.luz), ...oraciones(r.entrada.sombra)];
       const clausulas = fuente.flatMap((o) => [...o.replace(/[.!?]+$/, "").matchAll(/[,;:]/g)].map((m) => `${o.slice(0, m.index).trim()}.`));
-      for (const seg of d.split(/(?<=[.!?])\s+/)) expect(fuente.includes(seg) || clausulas.includes(seg), `${id}: ${seg}`).toBe(true);
+      const segs = cuerpo.split(/(?<=[.!?])\s+/);
+      expect(segs[0], id).not.toMatch(/^[¿¡]/);
+      // Cada segmento es una oración completa de la fuente o una cláusula suya cerrada en , ; o :, nunca un fragmento cualquiera.
+      for (const seg of segs) expect(fuente.includes(seg) || clausulas.includes(seg), `${id}: ${seg}`).toBe(true);
     }
+    expect(prefijadas).toBeGreaterThan(0);
   });
 
-  it("hoy las 240 son oraciones completas de 120-160 (si T-104 cambia los textos, pueden pasar a cláusula o a 90-119)", () => {
+  it("sin la posición en sus oraciones lleva el prefijo, y la primera pierde la mayúscula salvo nombre propio", () => {
+    const sinNombre = { texto: "Tu energía se mueve despacio y con constancia, y lo que empezás tiende a durar porque le ponés el cuerpo.", luz: "Sabés sostener un esfuerzo largo.", sombra: "¿Cuándo la constancia se vuelve terquedad?" };
+    expect(posicionDescription(sinNombre, "Marte en Tauro")).toBe("Marte en Tauro: tu energía se mueve despacio y con constancia, y lo que empezás tiende a durar porque le ponés el cuerpo.");
+    const propio = { texto: "Saturno y vos se llevan mejor de lo que parece: la disciplina te sale natural y la usás para sostener lo que te importa.", luz: "x.", sombra: "y." };
+    expect(posicionDescription(propio, "El Sol en Leo")).toMatch(/^El Sol en Leo: Saturno y vos/);
+    // «Solés» no es «Sol»: la frontera de palabra tiene que entender las letras con tilde.
+    const verbo = { texto: "Solés actuar con mayor comodidad en lugares discretos, en trabajos de indagación, de cuidado o de servicio sin exposición.", luz: "x.", sombra: "y." };
+    expect(posicionDescription(verbo, "Marte en la casa 12")).toMatch(/^Marte en la casa 12: solés actuar/);
+  });
+
+  // Solo sol/casa-3 no tiene combinación sin otros dos puntos: se acepta antes que cortar una oración.
+  it("con prefijo, la primera oración no trae otros dos puntos (salvo sol/casa-3, medido)", () => {
+    const con: string[] = [];
     for (const r of todas) {
-      const d = posicionDescription(r.entrada);
-      const fuente = [...oraciones(r.entrada.texto), ...oraciones(r.entrada.luz), ...oraciones(r.entrada.sombra)];
-      expect(d.split(/(?<=[.!?])\s+/).every((o) => fuente.includes(o)), `${r.planeta}/${r.clave}`).toBe(true);
-      expect(d.length).toBeGreaterThanOrEqual(POSICION_DESCRIPTION_MIN);
+      const nombre = tituloPosicion(r.planeta, r.tipo, r.clave);
+      const d = posicionDescription(r.entrada, nombre);
+      if (d.startsWith(`${nombre}: `) && d.slice(nombre.length + 2).split(/(?<=[.!?])\s+/)[0]!.includes(":")) con.push(`${r.planeta}/${r.clave}`);
     }
+    expect(con).toEqual(["sol/3"]);
+  });
+
+  it("con la posición ya nombrada va sin prefijo", () => {
+    const e = { texto: "Marte en Tauro avanza despacio y con constancia, y lo que empieza tiende a durar porque le pone el cuerpo y la paciencia a cada paso.", luz: "x.", sombra: "y." };
+    expect(posicionDescription(e, "Marte en Tauro")).toBe(e.texto);
   });
 
   it("el recorte por cláusula cierra en coma o dos puntos y nunca en palabra suelta", () => {
-    const e = { texto: "Es una frase muy larga que no entra completa en el espacio disponible para una descripción, y por eso necesita cortarse bien en una coma legible, sin dejar nada colgando al final de la oración que sigue hasta el final de todo.", luz: "Corta.", sombra: "También corta." };
-    const d = posicionDescription(e);
-    expect(d).toBe("Es una frase muy larga que no entra completa en el espacio disponible para una descripción, y por eso necesita cortarse bien en una coma legible.");
+    const e = { texto: "Es una frase larga que no entra completa en el espacio de una descripción, y por eso necesita cortarse en una coma legible, sin dejar nada colgando al final de la oración que sigue hasta el final de todo.", luz: "Corta.", sombra: "También corta." };
+    const d = posicionDescription(e, "Marte en Tauro");
+    expect(d).toBe("Marte en Tauro: es una frase larga que no entra completa en el espacio de una descripción, y por eso necesita cortarse en una coma legible.");
     expect(d.length).toBeGreaterThanOrEqual(POSICION_DESCRIPTION_MIN);
     expect(d.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
-    expect(d).not.toMatch(/…/);
-  });
-
-  it("la descripción de marte/tauro ya no se corta en una palabra suelta", () => {
-    const d = posicionDescription(resolverPosicion("marte", "tauro")!.entrada);
-    expect(d).not.toMatch(/ y no\.$/);
   });
 
   it("los 240 títulos nombran la posición, dicen “carta natal” y entran en 60 con el sufijo", () => {
