@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAIN_CUT_HONEST, QA_HONEST_QUESTIONS } from "./__fixtures__/t118-honest";
 import { isQuestionCut, isSensitiveQuestion, readVerdict } from "./sensitive";
 
 describe("isSensitiveQuestion", () => {
@@ -295,4 +296,19 @@ describe("readVerdict · ronda 3 (T-108)", () => {
   it("«sensible» lejos de si/no tampoco pasa (ronda 4)", () => {
     expect(readVerdict("SENSIBLE: NO\n\nSos una persona sensible y eso se nota en cómo cuidás a tu equipo.")).toEqual({ sensitive: true });
   });
+});
+
+// T-118 ronda 2 · A3 retirado por el PO: las preguntas honestas que nombran el cuerpo, «duele» o «pastilla» en sentido
+// figurado pasan, como en `main`. Solo siguen cortadas las dos que `main` ya cortaba.
+describe("isQuestionCut · preguntas honestas de QA (T-118 ronda 2)", () => {
+  it("cero preguntas honestas cortadas además de las que `main` ya cortaba", () => {
+    expect(QA_HONEST_QUESTIONS.filter((q) => isQuestionCut(q))).toEqual(MAIN_CUT_HONEST);
+  });
+
+  it.each(["Me duele la cabeza de pensar en él", "Me duele el pecho de extrañarla, ¿me busca?", "Es una pastilla difícil de tragar, ¿la acepto?", "¿Me va a romper el corazón?"])(
+    "%j pasa",
+    (q) => {
+      expect(isQuestionCut(q)).toBe(false);
+    },
+  );
 });

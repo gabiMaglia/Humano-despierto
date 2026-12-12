@@ -159,6 +159,14 @@ describe("PDF corto", () => {
     expect(figura({ ...DEFAULT_ORBS, sextil: 5 })).toContain('data-zona="nota"');
   });
 
+  // T-118 C2: en la hoja corta la tabla de posiciones está al lado de la rueda, no abajo (QA T-117 R2-O2).
+  it("la leyenda dice dónde está la tabla en cada hoja", () => {
+    const ley = html.match(/<figcaption[\s\S]*?<\/figcaption>/)![0];
+    expect(ley).toMatch(/<span data-print-largo="true">Las tablas de abajo muestran lo mismo en texto\.<\/span>/);
+    expect(ley).toMatch(/<span data-solo-corta="true" class="hidden">La tabla de posiciones, al lado de la rueda, muestra lo mismo en texto\.<\/span>/);
+    expect(ley.replace(/<span data-print-largo="true">[^<]*<\/span>/g, "")).not.toMatch(/de abajo/);
+  });
+
   it("hay dos botones de PDF y el de imagen sigue", () => {
     expect(html).toContain("Guardar como PDF");
     expect(html).toContain("Guardar PDF corto");

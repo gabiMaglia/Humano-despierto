@@ -31,7 +31,7 @@ export default function PosicionLayout({ posicion, nonce }: { posicion: Posicion
   const site = getSiteUrl();
   const planetaPath = `/carta-natal/planetas/${bodySlug(planeta)}`;
   const jsonLd = [
-    articleLd(site, { headline: `${titulo} en la carta natal`, description: posicionDescription(entrada), path, about: titulo }),
+    articleLd(site, { headline: `${titulo} en la carta natal`, description: posicionDescription(entrada, titulo), path, about: titulo }),
     breadcrumbLd(site, [
       { name: "Inicio", path: "/" },
       { name: "Carta natal", path: "/carta-natal" },

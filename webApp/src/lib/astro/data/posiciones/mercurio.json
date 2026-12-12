@@ -2,12 +2,12 @@
   "en_signo": {
     "aries": {
       "texto": "Mercurio en Aries piensa rápido y habla más rápido todavía. Tu mente se enciende con la discusión, disfruta del ingenio de la réplica y capta las ideas al vuelo. Tendés a decir lo que pensás sin rodeos y a apasionarte defendiendo tus argumentos, a veces con algo de exageración. Cuando el impulso se combina con estudio, la mente se vuelve ágil, amplia y capaz de tomar las riendas de una situación.",
-      "luz": "Cuando fluye, tu palabra es valiente y clara: resolvés con agilidad, decís lo que otros callan y aportás frescura a cualquier debate.",
+      "luz": "Hablás con valentía y claridad: resolvés con agilidad, decís lo que otros callan y aportás frescura a cualquier debate.",
       "sombra": "Puede costarte pensar dos veces antes de responder. Mirá si discutir es, a veces, más ganas de ganar que de entender."
     },
     "tauro": {
       "texto": "Con Mercurio en Tauro, tu pensamiento avanza despacio y con firmeza. Te tomás tiempo para llegar a una conclusión, y una vez que la tenés, cuesta mucho moverte de ahí. Solés ser de pocas palabras, alguien de confianza para guardar un secreto y para aconsejar, porque tu juicio está bien fundado. Es común que tengas buen gusto para los libros, las canciones y las obras de arte, y que aprendas mejor con experiencias concretas.",
-      "luz": "En su mejor versión, tu opinión es sensata y digna de confianza: pensás con los pies en la tierra y tus consejos tienen peso.",
+      "luz": "Tu opinión es sensata y digna de confianza: pensás con los pies en la tierra y tus consejos tienen peso.",
       "sombra": "Revisar una idea aunque aparezcan datos nuevos puede costarte. Mirá si la reserva es, a veces, una forma de no exponerte."
     },
     "geminis": {
@@ -17,12 +17,12 @@
     },
     "cancer": {
       "texto": "Con Mercurio en Cáncer, tu pensamiento está teñido de emoción y de memoria. Recordás con nitidez lo vivido y tenés una gran capacidad para adaptarte a lugares, personas y formas de pensar distintas. Es posible que aprendas mejor en un clima de confianza y que cuides mucho la imagen que los demás tienen de vos, por eso elegís tus palabras con delicadeza.",
-      "luz": "En su mejor versión, comunicás con empatía: tu memoria guarda historias valiosas y sabés decir las cosas de un modo que el otro pueda recibirlas.",
+      "luz": "Comunicás con empatía: tu memoria guarda historias valiosas y sabés decir las cosas de un modo que el otro pueda recibirlas.",
       "sombra": "Sostener tu opinión cuando no coincide con la del grupo tal vez te pida coraje. Mirá cuánto pesa, en tus palabras, el deseo de caer bien."
     },
     "leo": {
       "texto": "Mercurio en Leo piensa en grande: tu mente se orienta hacia ideales elevados y desprecia las medias tintas. Hablás con convicción, a veces con un tono fuerte o tajante, pero detrás hay un corazón generoso. Tenés capacidad para organizar, dirigir equipos y comunicar una visión, y podés disfrutar de enseñar, de jugar y de compartir tiempo con chicas y chicos.",
-      "luz": "Cuando fluye, tu palabra entusiasma y ordena: sabés liderar con claridad, sostenés tus ideas con perseverancia y comunicás con calidez.",
+      "luz": "Tus palabras entusiasman y ordenan: sabés liderar con claridad, sostenés tus ideas con perseverancia y comunicás con calidez.",
       "sombra": "Puede costarte escuchar con humildad o aceptar que te corrijan. Mirá cuándo la seguridad al hablar tapa una idea que todavía no maduró."
     },
     "virgo": {
@@ -32,22 +32,22 @@
     },
     "libra": {
       "texto": "Con Mercurio en Libra, tu mente busca el equilibrio: antes de opinar, solés escuchar las distintas partes y pesar los argumentos. Tenés una forma de expresarte armoniosa y elegante, con sensibilidad para el arte, la música y la palabra dicha en público. Muchas personas con esta posición son excelentes mediadoras, y es probable que pienses mejor en diálogo con alguien que en soledad.",
-      "luz": "Cuando fluye, tu palabra pacifica y convence: hablás con gracia, encontrás acuerdos justos y das a cada voz su lugar.",
+      "luz": "Tus palabras pacifican y convencen: hablás con gracia, encontrás acuerdos justos y das a cada voz su lugar.",
       "sombra": "Tomar partido cuando hace falta puede ser tu punto más incómodo. Tu búsqueda de equilibrio a veces posterga decisiones necesarias o las deja en manos de otros."
     },
     "escorpio": {
       "texto": "Mercurio en Escorpio da una mente sagaz, investigadora y difícil de engañar. Tu ingenio es agudo y tu lengua puede ser afilada cuando algo te molesta. Podés tener el coraje de enfrentar problemas que a otros los asustan, una gran habilidad para ir al fondo de cualquier asunto y una atracción fuerte por lo oculto, lo psicológico y los misterios.",
-      "luz": "En su mejor versión, tu mente es un bisturí al servicio de la verdad: investigás a fondo, resolvés lo complejo y decís lo esencial.",
+      "luz": "Tu mente es un bisturí al servicio de la verdad: investigás a fondo, resolvés lo complejo y decís lo esencial.",
       "sombra": "El sarcasmo puede volverse un escudo y cerrarte a ideas opuestas. ¿El escepticismo te protege o te encierra?"
     },
     "sagitario": {
       "texto": "Con Mercurio en Sagitario, tu mente busca respuestas amplias: te interesan la filosofía, la espiritualidad, las leyes y las costumbres de otros pueblos. Defendés tu libertad de pensar y de decir, y dejás de lado las convenciones cuando te limitan, sin perder un sentido ético firme. Aprendés mucho viajando, observando paisajes y culturas, y la nobleza de tus ideas puede ganarte el respeto de tu comunidad.",
-      "luz": "Cuando fluye, pensás con altura y generosidad: enseñás con entusiasmo, unís saberes diversos y das a cada conversación un sentido más amplio.",
+      "luz": "Pensás con altura y generosidad: enseñás con entusiasmo, unís saberes diversos y das a cada conversación un sentido más amplio.",
       "sombra": "Prestar atención a los detalles, o reconocer que una creencia propia no es la única verdad, puede costarte. Argumentar para tener razón puede ser una tentación; conviene notarlo."
     },
     "capricornio": {
       "texto": "Mercurio en Capricornio da una mente crítica, penetrante y estratégica. Pensás con calma, medís las consecuencias y tenés una capacidad notable para guardar información reservada. Solés ser persistente con tus proyectos, tener sentido práctico en lo cotidiano y prudencia para planificar, y te pueden atraer tanto la ciencia como los saberes ocultos, siempre con los pies en la tierra.",
-      "luz": "En su mejor versión, tu pensamiento es estructurado y confiable: planificás con visión, sostenés lo que empezás y aconsejás con realismo.",
+      "luz": "Tu pensamiento es estructurado y confiable: planificás con visión, sostenés lo que empezás y aconsejás con realismo.",
       "sombra": "Confiar en las intenciones ajenas, o dejar espacio a lo imprevisto, quizás no te resulte fácil. La desconfianza, cuando endurece tu palabra, merece una pausa."
     },
     "acuario": {

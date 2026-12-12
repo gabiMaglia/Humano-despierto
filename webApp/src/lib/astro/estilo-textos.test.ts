@@ -14,6 +14,7 @@ const TOPE_POR_CARTA = 2; // una carta toma un signo por planeta: cuenta los pla
 const INVITACION = /^(?:\p{L}+[áéí]|fijate|preguntate|conviene|vale|ojo|atenci[oó]n|cuidado)$/iu;
 
 const sombras = PLANET_IDS.flatMap((p) => SIGN_IDS.map((s) => ({ p, s, t: POSICIONES[p].en_signo[s]!.sombra })));
+const luces = PLANET_IDS.flatMap((p) => SIGN_IDS.map((s) => ({ p, s, t: POSICIONES[p].en_signo[s]!.luz })));
 
 describe("sombras de signo sin muletilla (T-104)", () => {
   it(`ninguna palabra de invitación abre oración en más de ${TOPE_POR_CARTA} planetas`, () => {
@@ -35,10 +36,21 @@ describe("sombras de signo sin muletilla (T-104)", () => {
     expect(sombras).toHaveLength(120);
   });
 
+});
+
+// T-104 la puso sobre las sombras; T-118 (C3, QA T-104 «Cuando fluye» abría 40 de 120 luces) la extiende a las luces.
+describe.each([
+  ["sombras", sombras],
+  ["luces", luces],
+] as const)("aperturas de las %s de signo (T-104, T-118)", (_, textos) => {
+  it("hay 120 textos", () => {
+    expect(textos).toHaveLength(120);
+  });
+
   // Mira todas las oraciones, no solo la primera: la fórmula ya se había corrido a la segunda («Vale la pena observar»).
   it(`ninguna fórmula de arranque (dos palabras, cualquier oración) pasa de ${TOPE_TOTAL} textos ni de ${TOPE_POR_CARTA} planetas`, () => {
     const uso = new Map<string, { textos: number; planetas: Set<string> }>();
-    for (const { p, t } of sombras)
+    for (const { p, t } of textos)
       for (const a of new Set(arranques(t, 2))) {
         const u = uso.get(a) ?? { textos: 0, planetas: new Set<string>() };
         u.textos += 1;
