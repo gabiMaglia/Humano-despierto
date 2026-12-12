@@ -33,3 +33,23 @@ export const strip = (s: string) => removeInvisible(s.normalize("NFKC")).normali
 
 /** `strip` y además en minúscula. */
 export const fold = (s: string) => strip(s).toLowerCase();
+
+// T-118 · Tabla acotada de letras cirílicas y griegas que se confunden con las latinas (NFKC no las toca:
+// «Ѕ» U+0405 sigue siendo cirílica). Es una forma más de lectura que se suma a las otras, nunca la reemplaza.
+const CONFUSABLES: Record<string, string> = {
+  А: "A", В: "B", Е: "E", Ѕ: "S", І: "I", Ј: "J", К: "K", М: "M", Н: "H", О: "O", Р: "P", С: "C", Т: "T", Х: "X", У: "Y", Ү: "Y", Ԛ: "Q", Ԝ: "W", Ӏ: "I",
+  а: "a", е: "e", ѕ: "s", і: "i", ј: "j", о: "o", р: "p", с: "c", х: "x", у: "y", ү: "y", ԁ: "d", ԛ: "q", ԝ: "w", һ: "h", ӏ: "l", ѵ: "v",
+  Α: "A", Β: "B", Ε: "E", Ζ: "Z", Η: "H", Ι: "I", Κ: "K", Μ: "M", Ν: "N", Ο: "O", Ρ: "P", Τ: "T", Υ: "Y", Χ: "X", Ϲ: "C", Ϳ: "J",
+  α: "a", ε: "e", ι: "i", κ: "k", ν: "v", ο: "o", ρ: "p", τ: "t", υ: "u", χ: "x", ϲ: "c", ϳ: "j",
+  ı: "i", ȷ: "j",
+};
+const CONFUSABLE_RE = new RegExp(`[${Object.keys(CONFUSABLES).join("")}]`, "gu");
+
+/** Las letras de otros alfabetos que se parecen a las latinas pasan a latín; el resto queda igual. */
+export const latinize = (s: string) => s.replace(CONFUSABLE_RE, (c) => CONFUSABLES[c]!);
+
+/**
+ * Esqueleto para comparar etiquetas: latín, plegado, y l/I/1/| como «i», 0 como «o». Solo sirve para
+ * reconocer «SENSlBLE» o «S1»; no se usa para las listas de palabras (cambiaría «salud» por «saiud»).
+ */
+export const skeleton = (s: string) => fold(latinize(s)).replace(/[l1|]/g, "i").replace(/0/g, "o");

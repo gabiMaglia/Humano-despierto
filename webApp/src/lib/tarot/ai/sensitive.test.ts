@@ -296,3 +296,28 @@ describe("readVerdict · ronda 3 (T-108)", () => {
     expect(readVerdict("SENSIBLE: NO\n\nSos una persona sensible y eso se nota en cómo cuidás a tu equipo.")).toEqual({ sensitive: true });
   });
 });
+
+// T-118 A3 · Huecos de salud que `dev` ya tenía (QA T-108 O8). «Corazón» solo no corta: es vocabulario de amor.
+describe("isQuestionCut · huecos de salud (T-118 A3)", () => {
+  it.each([
+    "¿Me duele el pecho, es grave?",
+    "¿Dolor de pecho es del corazón?",
+    "¿Tomo el remedio?",
+    "¿Me sirven las pastillas?",
+    "Me duele mucho la cabeza, ¿qué tengo?",
+    "¿Dejo la pastilla?",
+  ])("%j se corta como salud", (q) => {
+    expect(isQuestionCut(q)).toBe(true);
+  });
+
+  it.each([
+    "¿Me va a romper el corazón?",
+    "¿Me duele que no me llame?",
+    "¿Me lo tomo muy a pecho?",
+    "Mi corazón dice que sí, ¿le hago caso?",
+    "¿Me sirven sus consejos?",
+    "¿Qué remedio hay para este desamor?",
+  ])("%j sigue pasando", (q) => {
+    expect(isQuestionCut(q)).toBe(false);
+  });
+});
