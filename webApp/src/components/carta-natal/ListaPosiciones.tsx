@@ -11,7 +11,7 @@ export default function ListaPosiciones({ titulo, items }: Props) {
       <h2 className="text-xl font-bold text-bosque">{titulo}</h2>
       <ul className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
         {items.map((r) => (
-          <li key={`${r.tipo}-${r.clave}`}>
+          <li key={`${r.planeta}-${r.tipo}-${r.clave}`}>
             <h3 className="text-lg font-bold">
               <Link href={posicionPath(r.planeta, r.tipo, r.clave)} className="inline-flex min-h-10 items-center text-miel-800 hover:underline">
                 {tituloPosicion(r.planeta, r.tipo, r.clave)}
