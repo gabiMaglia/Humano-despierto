@@ -55,7 +55,10 @@ covered by mutation tests that fail loudly if you regress them.
    0083, ADR-018; `file_name` and `size_bytes` are readable but written only by the server).
    `lesson_blocks` is a paid row (ADR-003 rule B, like `lesson_chapters`): no `anon` grant, and
    `authenticated` reads it through `can_read_lesson_blocks` (owner teacher or admin; otherwise a
-   published lesson plus active enrollment or preview). RLS filters *rows*, not *columns*,
+   published lesson plus active enrollment, or a preview of a course the reader can see: a preview
+   in a draft or archived course is not readable without enrollment). A text block counts as
+   reading only if it has visible content (`lesson_block_text_has_content`: no whitespace,
+   invisible characters or empty markup; locale-independent). RLS filters *rows*, not *columns*,
    and every authenticated user sees the rows of any published course. Serve them from a Server
    Action after checking enrollment. A `select *` on `lessons` from the client fails with 42501.
    Same for personal data: `profiles.phone` and `profiles.birth_date` have no SELECT for any
