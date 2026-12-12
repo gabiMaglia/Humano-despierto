@@ -112,6 +112,43 @@ create unique index lesson_blocks_one_video on public.lesson_blocks (lesson_id) 
 
 -- ================================================================ 3 · funciones y triggers
 
+-- "Un texto tiene contenido" (QA T-119 O-2). Un texto hecho solo de espacios, de caracteres
+-- invisibles o de marcas de formato sin nada adentro se ve vacio, y no puede sostener una leccion
+-- publicada. La regla NO usa clases de regex (`\s`, `[[:space:]]`, `[[:alpha:]]`), que dependen
+-- del locale de la base: PGlite y la nube podrian contestar distinto (mismo criterio que 0012).
+-- Usa `translate` (caracter por caracter, por punto de codigo) y una sola regex con rango ASCII
+-- explicito, que Postgres compara por punto de codigo. Pasos:
+--   1. Se borran los invisibles, salvo el salto de linea: espacios ASCII (espacio, tab, CR, VT, FF),
+--      U+00A0, U+00AD, U+034F, U+061C, U+115F, U+1160, U+1680, U+180E, U+2000-U+200F,
+--      U+2028-U+202F, U+205F-U+2064, U+2066-U+2069, U+3000, U+3164, U+FE00-U+FE0F, U+FEFF, U+FFA0.
+--   2. Se borran las marcas del subconjunto de §9: `#`, `*`, `>`, `-`.
+--   3. Se borra el numero de lista al comienzo de cada linea (`1.`, `12.`). Por eso el salto de
+--      linea se conserva hasta aca: sin el, `## \n1. ` quedaria `1.` en una sola linea.
+--   4. Se borran los saltos de linea. Tiene contenido si queda al menos un caracter.
+-- Una letra, un digito suelto o cualquier signo que no sea marca (`¿`, `?`, `—`) cuenta.
+-- Sin EXECUTE para clientes: la llama `lesson_has_reading` (DEFINER).
+create or replace function public.lesson_block_text_has_content(p_body text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(
+    translate(
+      regexp_replace(
+        translate(translate(p_body,
+          E' \t\r\u000B\f\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u180E'
+          || E'\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u200B\u200C\u200D\u200E\u200F'
+          || E'\u2028\u2029\u202A\u202B\u202C\u202D\u202E\u202F'
+          || E'\u205F\u2060\u2061\u2062\u2063\u2064\u2066\u2067\u2068\u2069'
+          || E'\u3000\u3164\uFE00\uFE01\uFE02\uFE03\uFE04\uFE05\uFE06\uFE07\uFE08\uFE09\uFE0A\uFE0B\uFE0C\uFE0D\uFE0E\uFE0F'
+          || E'\uFEFF\uFFA0',
+          ''), '#*>-', ''),
+        '^[0-9]+[.]', '', 'gn'),
+      E'\n', '') <> '',
+    false);
+$$;
+
 -- La definicion de "tiene lectura", en un solo lugar. DEFINER para que la respuesta no dependa de
 -- la RLS de quien escribe (la llaman triggers que corren para la docente y para service_role).
 -- Sin EXECUTE para clientes: la llaman solo los triggers definer de abajo y los guards de progreso.
@@ -125,7 +162,7 @@ as $$
   select exists (
     select 1 from public.lesson_blocks b
     where b.lesson_id = p_lesson_id
-      and ((b.type = 'text' and b.body ~ '\S')
+      and ((b.type = 'text' and public.lesson_block_text_has_content(b.body))
            or (b.type in ('image', 'pdf') and b.file_path is not null))
   );
 $$;
@@ -424,7 +461,11 @@ grant select (read_confirmed_at), insert (read_confirmed_at), update (read_confi
 alter table public.lesson_blocks enable row level security;
 
 -- Lectura: duena (con rol teacher, 0039) o admin; si no, leccion publicada y (inscripcion activa o
--- preview). DEFINER para no depender de la RLS de `lessons` (que corta un curso archivado).
+-- preview de un curso legible). DEFINER para no depender de la RLS de `lessons` (que corta un curso
+-- archivado a la inscripta). QA T-119 D1: `lesson_is_preview` no mira el curso, y sin
+-- `can_read_course` la preview publicada de un curso en BORRADOR se leia con cualquier sesion. Con
+-- la condicion, una preview de curso archivado tampoco se lee sin inscripcion; la inscripta si, por
+-- la rama de `has_course_access`.
 -- Sin policy para anon: la preview para visitantes sin sesion la resuelve el servidor (pieza 4).
 create or replace function public.can_read_lesson_blocks(p_course_id uuid, p_lesson_id uuid)
 returns boolean
@@ -437,7 +478,8 @@ as $$
       or public.is_admin()
       or (exists (select 1 from public.lessons l
                    where l.id = p_lesson_id and l.course_id = p_course_id and l.is_published)
-          and (public.has_course_access(p_course_id) or public.lesson_is_preview(p_lesson_id)));
+          and (public.has_course_access(p_course_id)
+               or (public.lesson_is_preview(p_lesson_id) and public.can_read_course(p_course_id))));
 $$;
 
 create policy lesson_blocks_read on public.lesson_blocks

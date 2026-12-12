@@ -1059,3 +1059,453 @@ describe('T-119 · controles de mutacion', () => {
     await db.close();
   });
 });
+
+// ---------------------------------------------------------------------------- ronda 2 (QA T-119)
+// D1, D2a, D2b, O-2 y O-9 de `engram/qa/T-119.md`. Cada caso nombra la mutacion de QA que mata.
+describe('T-119 ronda 2 · correcciones de QA', () => {
+  let db;
+  const CURSO_DRAFT_PREVIEW = '61190000-0000-4000-8000-0000000000f1';
+  const MODULO_DRAFT = '51190000-0000-4000-8000-0000000000f1';
+  const ARCHIVADO = '41190000-0000-4000-8000-0000000000f2';
+  const MODULO_ARCH = '51190000-0000-4000-8000-0000000000f2';
+  const PREVIEW_ARCH = '61190000-0000-4000-8000-0000000000f2';
+  const TEXTO = '61190000-0000-4000-8000-0000000000f3';
+
+  // Preview publicada dentro de un curso en BORRADOR (courseDraft, de teacherB): el repro de D1.
+  const sembrarPreviewEnBorrador = async (d) => {
+    await comoOwner(d, `insert into public.course_modules (id, course_id, position, title) values ($1, $2, 1, 'M')`, [
+      MODULO_DRAFT, ID.courseDraft,
+    ]);
+    await comoOwner(
+      d,
+      `insert into public.lessons (id, course_id, module_id, position, title, is_preview) values ($1, $2, $3, 1, 'Preview', true)`,
+      [CURSO_DRAFT_PREVIEW, ID.courseDraft, MODULO_DRAFT],
+    );
+    await comoOwner(
+      d,
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 1, 'text', 'Texto inedito del curso en borrador')`,
+      [ID.courseDraft, CURSO_DRAFT_PREVIEW],
+    );
+    await comoOwner(d, `update public.lessons set is_published = true where id = $1`, [CURSO_DRAFT_PREVIEW]);
+  };
+
+  before(async () => {
+    ({ db } = await bootDatabase());
+    await sembrar(db);
+    await sembrarPreviewEnBorrador(db);
+    // Curso ARCHIVADO de teacherA con una preview publicada de lectura.
+    await comoOwner(
+      db,
+      `insert into public.courses (id, slug, title, discipline, level, price_cents, teacher_id, status, published_at)
+       values ($1, 't119-archivado', 'Archivado', 'tarot', 'iniciacion', 0, $2, 'published', now())`,
+      [ARCHIVADO, ID.teacherA],
+    );
+    await comoOwner(db, `insert into public.course_modules (id, course_id, position, title) values ($1, $2, 1, 'M')`, [MODULO_ARCH, ARCHIVADO]);
+    await comoOwner(
+      db,
+      `insert into public.lessons (id, course_id, module_id, position, title, is_preview) values ($1, $2, $3, 1, 'Preview', true)`,
+      [PREVIEW_ARCH, ARCHIVADO, MODULO_ARCH],
+    );
+    await comoOwner(
+      db,
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 1, 'text', 'Texto archivado')`,
+      [ARCHIVADO, PREVIEW_ARCH],
+    );
+    await comoOwner(db, `update public.lessons set is_published = true where id = $1`, [PREVIEW_ARCH]);
+    await comoOwner(db, `update public.courses set status = 'archived' where id = $1`, [ARCHIVADO]);
+    await nuevaLeccion(db, TEXTO, 90);
+  });
+  after(async () => db?.close());
+
+  // ---------------------------------------------------------------- D1
+  describe('D1 · la preview solo se lee si el curso se puede leer', () => {
+    test('preview publicada en un curso en borrador: otra sesion lee 0 filas, sin filtro', async () => {
+      const r = await asUser(db, OTRA_ALUMNA, () => attempt(db, `select body from public.lesson_blocks where course_id = $1`, [ID.courseDraft]));
+      assert.equal(r.ok, true, r.message);
+      assert.deepEqual(r.rows, [], 'el texto de un curso en borrador se leyo');
+      const rpc = await asUser(db, OTRA_ALUMNA, () =>
+        attempt(db, `select public.can_read_lesson_blocks($1, $2) as si`, [ID.courseDraft, CURSO_DRAFT_PREVIEW]),
+      );
+      assert.equal(rpc.rows[0].si, false);
+    });
+
+    test('...y la docente duena del borrador si la lee', async () => {
+      assert.equal(await cuantos(db, OTRA_DOCENTE, CURSO_DRAFT_PREVIEW), 1);
+    });
+
+    test('preview en curso archivado: sin inscripcion 0 filas; inscripta la lee', async () => {
+      assert.equal(await cuantos(db, OTRA_ALUMNA, PREVIEW_ARCH), 0, 'una preview de curso archivado se lee sin inscripcion');
+      await inscribir(db, ID.student, ARCHIVADO);
+      assert.equal(await cuantos(db, ALUMNA, PREVIEW_ARCH), 1, 'la inscripta perdio el acceso al curso archivado');
+    });
+
+    test('preview de curso publicado: la sigue leyendo una sesion sin inscripcion', async () => {
+      assert.equal(await cuantos(db, OTRA_ALUMNA, ID.lessonPreviewB), 1);
+    });
+  });
+
+  // ---------------------------------------------------------------- D2a
+  describe('D2a · otra docente que SI lee la fila (inscripta) no la escribe', () => {
+    before(async () => {
+      await inscribir(db, ID.teacherB, ID.courseA);
+    });
+
+    test('precondicion: la ve', async () => {
+      assert.equal(await cuantos(db, OTRA_DOCENTE, L.lectura), 3);
+    });
+
+    test('no borra, no edita y no inserta', async () => {
+      const borra = await asUser(db, OTRA_DOCENTE, () =>
+        attempt(db, `delete from public.lesson_blocks where id = $1 returning id`, [ID.blockVideoA]),
+      );
+      assert.equal(borra.ok, true, borra.message);
+      assert.deepEqual(borra.rows, [], 'una docente ajena inscripta borro un bloque');
+      const edita = await asUser(db, OTRA_DOCENTE, () =>
+        attempt(db, `update public.lesson_blocks set body = 'x' where lesson_id = $1 and type = 'text' returning id`, [L.lectura]),
+      );
+      assert.deepEqual(edita.rows, [], 'una docente ajena inscripta edito un bloque');
+      const alta = await asUser(db, OTRA_DOCENTE, () =>
+        attempt(db, `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 30, 'text', 'x')`, [
+          ID.courseA, L.lectura,
+        ]),
+      );
+      assert.equal(alta.code, PRIV_DENIED);
+    });
+  });
+
+  // ---------------------------------------------------------------- D2b
+  describe('D2b · read_confirmed_at por UPDATE en una leccion sin lectura', () => {
+    test('confirmar por UPDATE una leccion de solo video no guarda nada (ni now() ni la fecha del cliente)', async () => {
+      const alta = await asUser(db, ALUMNA, () =>
+        attempt(db, `insert into public.lesson_progress (user_id, course_id, lesson_id, seconds_watched) values ($1, $2, $3, 1)`, [
+          ID.student, ID.courseA, ID.lessonPreviewB,
+        ]),
+      );
+      assert.equal(alta.ok, true, alta.message);
+      const u = await asUser(db, ALUMNA, () =>
+        attempt(db, `update public.lesson_progress set read_confirmed_at = '2000-01-01T00:00:00Z' where lesson_id = $1 returning id`, [
+          ID.lessonPreviewB,
+        ]),
+      );
+      assert.equal(u.rows?.length, 1, u.message);
+      const p = await progreso(db, ID.student, ID.lessonPreviewB);
+      assert.equal(p.read_confirmed_at, null, `quedo ${p.read_confirmed_at}`);
+    });
+  });
+
+  // ---------------------------------------------------------------- O-2
+  describe('O-2 · has_reading no cuenta texto que no se ve', () => {
+    let bloqueId;
+    before(async () => {
+      bloqueId = await bloque(db, TEXTO, 1, { type: 'text', body: '' });
+    });
+    const con = async (body) => {
+      await comoOwner(db, `update public.lesson_blocks set body = $1 where id = $2`, [body, bloqueId]);
+      return hasReading(db, TEXTO);
+    };
+
+    const INVISIBLES = {
+      'espacio duro (U+00A0)': '  ',
+      'espacio de ancho cero (U+200B)': '​',
+      'BOM (U+FEFF)': '﻿',
+      'unidor de palabras (U+2060)': '⁠',
+      'guion blando (U+00AD)': '­',
+      'espacio ideografico (U+3000)': '　',
+      'espacio angosto (U+202F)': ' ',
+      'marcas de direccion (U+200E U+200F)': '‎‏',
+      'separador de linea (U+2028)': ' ',
+      'tabs, CR y saltos': '\t\r\n\n\t',
+      titulo: '## ',
+      negrita: '****',
+      cita: '> ',
+      lista: '- ',
+      'lista numerada': '1. ',
+      'mezcla de marcas e invisibles': '##  \n- ​\n> ****\n1. \n2.﻿',
+    };
+    for (const [nombre, body] of Object.entries(INVISIBLES)) {
+      test(`no cuenta: ${nombre}`, async () => {
+        assert.equal(await con(body), false);
+      });
+    }
+
+    const VISIBLES = {
+      'texto con acentos y enies': 'Ñandú, acción y pingüino',
+      'una sola letra acentuada en negrita': '**Á**',
+      'un numero suelto': '7',
+      'un numero de lista con texto': '1. Primer paso',
+      'titulo con texto': '## Las casas',
+      'texto con espacios duros alrededor': ' Luna ',
+      'un signo que no es marca': '¿?',
+    };
+    for (const [nombre, body] of Object.entries(VISIBLES)) {
+      test(`cuenta: ${nombre}`, async () => {
+        assert.equal(await con(body), true);
+      });
+    }
+
+    test('publicada sin video: dejar solo invisibles falla como vaciarla', async () => {
+      const id = '61190000-0000-4000-8000-0000000000f4';
+      await nuevaLeccion(db, id, 91);
+      const b = await bloque(db, id, 1, { type: 'text', body: 'Contenido' });
+      assert.equal((await publicar(db, id)).ok, true);
+      const r = await asUser(db, DUENA, () =>
+        attempt(db, `update public.lesson_blocks set body = $1 where id = $2`, ['## ​ ****', b]),
+      );
+      assert.equal(r.code, CHECK_VIOLATION);
+    });
+  });
+
+  // ---------------------------------------------------------------- O-9
+  describe('O-9 · limites de forma fijados', () => {
+    const insertarComo = (actor, cols) => {
+      const nombres = Object.keys(cols);
+      const run = () =>
+        attempt(
+          db,
+          `insert into public.lesson_blocks (course_id, lesson_id, position, ${nombres.join(', ')})
+           values ($1, $2, coalesce((select max(position) from public.lesson_blocks where lesson_id = $2), 0) + 1,
+                   ${nombres.map((_, i) => `$${i + 3}`).join(', ')}) returning id`,
+          [ID.courseA, L.borrador, ...Object.values(cols)],
+        );
+      return actor === 'servicio' ? asService(db, run) : asUser(db, actor, run);
+    };
+    const ruta = (n) => RUTA(L.borrador, n);
+
+    test('M47 · type no admite html ni otro valor fuera de la lista', async () => {
+      for (const t of ['html', 'TEXT', 'quiz', '']) {
+        assert.equal((await insertarComo(DUENA, { type: t })).code, CHECK_VIOLATION, t);
+      }
+    });
+
+    test('M48 · un texto no admite file_path, ni solo', async () => {
+      assert.equal((await insertarComo('servicio', { type: 'text', file_path: ruta('t.png') })).code, CHECK_VIOLATION);
+    });
+
+    test('M53/M54 · topes de largo de body, alt, caption, file_name y file_path (y el limite exacto pasa)', async () => {
+      const casos = [
+        ['body', 20000, { type: 'text' }],
+        ['alt', 300, { type: 'image' }],
+        ['caption', 500, { type: 'image' }],
+      ];
+      for (const [col, max, base] of casos) {
+        assert.equal((await insertarComo(DUENA, { ...base, [col]: 'a'.repeat(max + 1) })).code, CHECK_VIOLATION, `${col} ${max + 1}`);
+        const ok = await insertarComo(DUENA, { ...base, [col]: 'a'.repeat(max) });
+        assert.equal(ok.ok, true, `${col} ${max}: ${ok.message}`);
+      }
+      const nombreLargo = await insertarComo('servicio', {
+        type: 'pdf', file_path: ruta('n.pdf'), file_name: 'a'.repeat(201), size_bytes: 1,
+      });
+      assert.equal(nombreLargo.code, CHECK_VIOLATION);
+    });
+
+    test('M68 · tope de largo de file_path', async () => {
+      const r = await insertarComo('servicio', {
+        type: 'pdf', file_path: `lessons/${'x'.repeat(500)}.pdf`, file_name: 'a.pdf', size_bytes: 1,
+      });
+      assert.equal(r.code, CHECK_VIOLATION);
+    });
+
+    test('M55 · position tiene que ser mayor que 0', async () => {
+      const r = await asUser(db, DUENA, () =>
+        attempt(db, `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 0, 'text', 'x')`, [
+          ID.courseA, L.borrador,
+        ]),
+      );
+      assert.equal(r.code, CHECK_VIOLATION);
+    });
+
+    test('M66 · size_bytes tiene que ser mayor que 0', async () => {
+      const r = await insertarComo('servicio', { type: 'pdf', file_path: ruta('z.pdf'), file_name: 'z.pdf', size_bytes: 0 });
+      assert.equal(r.code, CHECK_VIOLATION);
+    });
+
+    test('M67 · una imagen con archivo exige tamano, y un tamano sin archivo tampoco vale', async () => {
+      assert.equal((await insertarComo('servicio', { type: 'image', alt: 'a', file_path: ruta('i.png') })).code, CHECK_VIOLATION);
+      assert.equal((await insertarComo('servicio', { type: 'image', alt: 'a', size_bytes: 10 })).code, CHECK_VIOLATION);
+    });
+
+    test('M56 · reordenar intercambiando posiciones en una transaccion pasa (unique diferible)', async () => {
+      const a = await bloque(db, TEXTO, 50, { type: 'text', body: 'A' });
+      const b = await bloque(db, TEXTO, 51, { type: 'text', body: 'B' });
+      await db.exec(`reset role; begin;`);
+      try {
+        await db.exec(`set constraints public.lesson_blocks_position_key deferred;`);
+        await db.query(`update public.lesson_blocks set position = 51 where id = $1`, [a]);
+        await db.query(`update public.lesson_blocks set position = 50 where id = $1`, [b]);
+        await db.exec(`commit;`);
+      } catch (e) {
+        await db.exec(`rollback;`);
+        assert.fail(`el swap fallo: ${e.message}`);
+      }
+      const r = await comoOwner(db, `select id, position from public.lesson_blocks where id in ($1, $2) order by position`, [a, b]);
+      assert.deepEqual(r.rows.map((x) => x.id), [b, a]);
+    });
+
+    test('M13 · created_at no cambia, ni para service_role', async () => {
+      const r = await asService(db, () =>
+        attempt(db, `update public.lesson_blocks set created_at = now() - interval '1 day' where id = $1`, [ID.blockVideoA]),
+      );
+      assert.equal(r.code, PRIV_DENIED);
+    });
+  });
+});
+
+describe('T-119 ronda 2 · controles de mutacion', () => {
+  // M37 y M39 de QA: el guard de UPDATE con la rama de lectura aflojada. Mismo escenario que D2b.
+  const guardUpdate = (rama) => `
+    create or replace function public.guard_lesson_progress()
+    returns trigger language plpgsql security definer set search_path = '' as $fn$
+    declare tope bigint;
+    begin
+      tope := public.lesson_progress_tope_incremento(old.last_seen_at);
+      new.seconds_watched := greatest(old.seconds_watched, least(new.seconds_watched, old.seconds_watched + tope));
+      new.last_seen_at    := now();
+      if old.read_confirmed_at is not null then
+        new.read_confirmed_at := old.read_confirmed_at;
+      ${rama}
+      end if;
+      if old.completed then
+        new.completed := true; new.completed_at := old.completed_at;
+      elsif public.lesson_progress_completes(new.lesson_id, new.seconds_watched, new.read_confirmed_at is not null) then
+        new.completed := true; new.completed_at := now();
+      else
+        new.completed := false; new.completed_at := null;
+      end if;
+      return new;
+    end; $fn$;`;
+  const confirmarSoloVideo = async (db) => {
+    await asUser(db, ALUMNA, () =>
+      attempt(db, `insert into public.lesson_progress (user_id, course_id, lesson_id, seconds_watched) values ($1, $2, $3, 1)`, [
+        ID.student, ID.courseA, ID.lessonPreviewB,
+      ]),
+    );
+    await asUser(db, ALUMNA, () =>
+      attempt(db, `update public.lesson_progress set read_confirmed_at = '2000-01-01T00:00:00Z' where lesson_id = $1`, [ID.lessonPreviewB]),
+    );
+    return (await progreso(db, ID.student, ID.lessonPreviewB)).read_confirmed_at;
+  };
+
+  test('M37 · si el UPDATE estampa sin mirar la lectura, una leccion de solo video queda confirmada', async () => {
+    const { db } = await bootDatabase({
+      afterMigrations: [guardUpdate(`elsif new.read_confirmed_at is not null then new.read_confirmed_at := now();
+        else new.read_confirmed_at := null;`)],
+    });
+    await seed(db);
+    const v = await confirmarSoloVideo(db);
+    assert.notEqual(v, null);
+    assert.ok(v.getUTCFullYear() > 2020);
+    await db.close();
+  });
+
+  test('M39 · sin el else null del UPDATE, queda guardada la fecha que mando el cliente', async () => {
+    const { db } = await bootDatabase({
+      afterMigrations: [guardUpdate(`elsif new.read_confirmed_at is not null
+          and coalesce((select l.has_reading from public.lessons l where l.id = new.lesson_id), false) then
+        new.read_confirmed_at := now();`)],
+    });
+    await seed(db);
+    const v = await confirmarSoloVideo(db);
+    assert.equal(v?.getUTCFullYear(), 2000);
+    await db.close();
+  });
+
+  test('D1 · sin can_read_course en la rama de preview, una sesion lee el texto de un curso en borrador', async () => {
+    const { db } = await bootDatabase({
+      afterMigrations: [
+        `create or replace function public.can_read_lesson_blocks(p_course_id uuid, p_lesson_id uuid)
+         returns boolean language sql stable security definer set search_path = '' as $$
+           select public.owns_course(p_course_id) or public.is_admin()
+               or (exists (select 1 from public.lessons l
+                            where l.id = p_lesson_id and l.course_id = p_course_id and l.is_published)
+                   and (public.has_course_access(p_course_id) or public.lesson_is_preview(p_lesson_id)));
+         $$;`,
+      ],
+    });
+    await seed(db);
+    const leccion = '61190000-0000-4000-8000-0000000000f1';
+    await db.exec(`
+      insert into public.course_modules (id, course_id, position, title) values ('51190000-0000-4000-8000-0000000000f1', '${ID.courseDraft}', 1, 'M');
+      insert into public.lessons (id, course_id, module_id, position, title, is_preview)
+        values ('${leccion}', '${ID.courseDraft}', '51190000-0000-4000-8000-0000000000f1', 1, 'P', true);
+      insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ('${ID.courseDraft}', '${leccion}', 1, 'text', 'Inedito');
+      update public.lessons set is_published = true where id = '${leccion}';
+    `);
+    const r = await asUser(db, OTRA_ALUMNA, () => attempt(db, `select body from public.lesson_blocks where course_id = $1`, [ID.courseDraft]));
+    assert.deepEqual(r.rows, [{ body: 'Inedito' }], 'no era la condicion de curso legible lo que lo cortaba');
+    await db.close();
+  });
+
+  test('D2a · con la policy de DELETE en can_author(), una docente ajena inscripta borra', async () => {
+    const { db } = await bootDatabase({
+      afterMigrations: [
+        `drop policy lesson_blocks_delete on public.lesson_blocks;
+         create policy lesson_blocks_delete on public.lesson_blocks for delete to authenticated using (public.can_author());`,
+      ],
+    });
+    await seed(db);
+    await inscribir(db, ID.teacherB, ID.courseA);
+    const r = await asUser(db, OTRA_DOCENTE, () =>
+      attempt(db, `delete from public.lesson_blocks where id = $1 returning id`, [ID.blockVideoA]),
+    );
+    assert.equal(r.rows?.length, 1, `no era la policy de DELETE: ${r.message}`);
+    await db.close();
+  });
+
+  test('D2a · con la policy de UPDATE en can_author(), una docente ajena inscripta edita', async () => {
+    const { db } = await bootDatabase({
+      afterMigrations: [
+        `drop policy lesson_blocks_update on public.lesson_blocks;
+         create policy lesson_blocks_update on public.lesson_blocks for update to authenticated
+           using (public.can_author()) with check (public.can_author());`,
+      ],
+    });
+    await seed(db);
+    await inscribir(db, ID.teacherB, ID.courseA);
+    const r = await asUser(db, OTRA_DOCENTE, () =>
+      attempt(db, `update public.lesson_blocks set position = 9 where id = $1 returning id`, [ID.blockVideoA]),
+    );
+    assert.equal(r.rows?.length, 1, `no era la policy de UPDATE: ${r.message}`);
+    await db.close();
+  });
+
+  test('O-2 · con la regla vieja (body ~ \\S), un espacio de ancho cero publica una leccion vacia', async () => {
+    const { db } = await bootDatabase({
+      afterMigrations: [
+        `create or replace function public.lesson_block_text_has_content(p_body text)
+         returns boolean language sql immutable set search_path = '' as $$ select p_body ~ '\\S'; $$;`,
+      ],
+    });
+    await seed(db);
+    const id = '61190000-0000-4000-8000-0000000000f5';
+    await nuevaLeccion(db, id, 92);
+    await bloque(db, id, 1, { type: 'text', body: '​' });
+    assert.equal((await publicar(db, id)).ok, true);
+    await db.close();
+  });
+
+  test('O-9 · con el grant de vuelta, lesson_blocks_guard detiene SOLO file_name y size_bytes en INSERT y UPDATE', async () => {
+    const { db } = await bootDatabase({
+      afterMigrations: [
+        `grant insert (file_path, file_name, size_bytes) on public.lesson_blocks to authenticated;
+         grant update (file_path, file_name, size_bytes) on public.lesson_blocks to authenticated;`,
+      ],
+    });
+    await sembrar(db);
+    const ataques = [
+      [`insert into public.lesson_blocks (course_id, lesson_id, position, type, file_name) values ($1, $2, 40, 'pdf', 'a.pdf')`,
+        [ID.courseA, L.borrador], /file_name/],
+      [`insert into public.lesson_blocks (course_id, lesson_id, position, type, size_bytes) values ($1, $2, 41, 'pdf', 5)`,
+        [ID.courseA, L.borrador], /size_bytes/],
+      [`insert into public.lesson_blocks (course_id, lesson_id, position, type, file_path) values ($1, $2, 42, 'pdf', 'lessons/x.pdf')`,
+        [ID.courseA, L.borrador], /file_path/],
+      [`update public.lesson_blocks set file_name = 'otro.pdf' where lesson_id = $1 and type = 'pdf'`, [L.lectura], /file_name/],
+      [`update public.lesson_blocks set size_bytes = 7 where lesson_id = $1 and type = 'pdf'`, [L.lectura], /size_bytes/],
+    ];
+    for (const [sql, params, esperado] of ataques) {
+      const r = await asUser(db, DUENA, () => attempt(db, sql, params));
+      assert.equal(r.code, PRIV_DENIED, `${sql} -> ${r.code} ${r.message}`);
+      assert.match(r.message, esperado, `lo corto otra cosa: ${r.message}`);
+    }
+    await db.close();
+  });
+});
