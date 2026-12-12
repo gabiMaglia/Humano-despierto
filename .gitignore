@@ -14,3 +14,6 @@ docs/TAROT/*
 # Material original de astrología (no se versiona; solo la fuente extraída)
 docs/ASTROLOGIA/*
 !docs/ASTROLOGIA/fuente/
+
+# macOS
+.DS_Store
