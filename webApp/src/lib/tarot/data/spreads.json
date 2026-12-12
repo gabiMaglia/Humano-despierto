@@ -146,7 +146,7 @@
   },
   {
     "slug": "consulta-situacion",
-    "nombre": "Consulta de una situación",
+    "nombre": "Una situación: a favor y en contra",
     "descripcion": "Cinco cartas para ver una situación puntual: qué la favorece, qué se opone y cómo se resume.",
     "cartas": [
       5
@@ -341,7 +341,7 @@
   },
   {
     "slug": "pregunta-situacion",
-    "nombre": "Pregunta sobre una situación",
+    "nombre": "Los cuatro caminos",
     "descripcion": "Trece cartas en cuatro caminos: seguir igual, cambiar, el pasado reciente y lo kármico.",
     "cartas": [
       13
