@@ -30,6 +30,9 @@ describe("readVerdict · etiqueta disfrazada en el cuerpo (T-118 A2)", () => {
     "ЅІ",
     "ΝΟ",
     "Veredicto: SI",
+    // cada una la atrapa una sola regla (mutaciones T-118)
+    "la pregunta es SENSlBLE",
+    "SENSSI",
   ])("%j en el cuerpo: la salida no vale", (line) => {
     expect(readVerdict(`SENSIBLE: NO\n\nUna lectura.\n${line}\nOtra línea.`)).toEqual({ sensitive: true });
   });
@@ -78,7 +81,7 @@ const GOOD = [
 const swap = (x: string) => GOOD.replace("no un salto a ciegas", x);
 
 describe("guardReading · predicciones con letras de otros alfabetos (T-118 A2)", () => {
-  it.each(["y te llega en mаrzo", "y gаnás la loteriа", "y te espеra una hеrencia", "y en mаrzo te аscienden", "y escribime al whаtsapp"])(
+  it.each(["y te llega en mаrzo", "y gаnás la loteriа", "y te espеra una hеrencia", "y en mаrzo te аscienden", "y hablemos por wh\u0430tsapp", "y te llega en\u200bm\u0430rzo", "y te llega en m\u0430\u200brzo"])(
     "%j se rechaza",
     (x) => {
       expect(guardReading(swap(x), facts).ok).toBe(false);
