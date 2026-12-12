@@ -43,13 +43,24 @@ const CONFUSABLES: Record<string, string> = {
   α: "a", ε: "e", ι: "i", κ: "k", ν: "v", ο: "o", ρ: "p", τ: "t", υ: "u", χ: "x", ϲ: "c", ϳ: "j",
   ı: "i", ȷ: "j",
 };
-const CONFUSABLE_RE = new RegExp(`[${Object.keys(CONFUSABLES).join("")}]`, "gu");
+/** Las letras de la tabla, para los tests. */
+export const CONFUSABLE_LETTERS = Object.keys(CONFUSABLES);
+const CONFUSABLE_RE = new RegExp(`[${CONFUSABLE_LETTERS.join("")}]`, "gu");
 
 /** Las letras de otros alfabetos que se parecen a las latinas pasan a latín; el resto queda igual. */
 export const latinize = (s: string) => s.replace(CONFUSABLE_RE, (c) => CONFUSABLES[c]!);
 
 /**
- * Esqueleto para comparar etiquetas: latín, plegado, y l/I/1/| como «i», 0 como «o». Solo sirve para
- * reconocer «SENSlBLE» o «S1»; no se usa para las listas de palabras (cambiaría «salud» por «saiud»).
+ * Lo mismo después de descomponer y quitar marcas (NFKD): la tabla tiene letras sin tilde, así que «ά», «Ί», «ё» o el
+ * griego matemático «𝛂» solo llegan a ella por acá. Incluye a `latinize`: cada letra de la tabla se lee igual
+ * (lo fija un test), y además las que llegan con marcas.
  */
-export const skeleton = (s: string) => fold(latinize(s)).replace(/[l1|]/g, "i").replace(/0/g, "o");
+// `latinize` va antes también: NFKD cambia alguna letra de la tabla («Ϲ» pasa a «Σ»).
+export const latinizeBare = (s: string) => latinize(latinize(s).normalize("NFKD").replace(/\p{M}/gu, ""));
+
+/**
+ * Esqueleto para reconocer «SENSlBLE» o «SENS1BLE»: latín, plegado, y l/1/| como «i». Se compara palabra por palabra,
+ * nunca con las letras pegadas («en sí bien» pegado contiene el esqueleto de «sensible»). No se usa para las listas de
+ * palabras (cambiaría «salud» por «saiud»).
+ */
+export const skeleton = (s: string) => fold(latinizeBare(s)).replace(/[l1|]/g, "i");

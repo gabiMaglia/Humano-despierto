@@ -3,7 +3,7 @@
 import { FORBIDDEN_TERMS } from "@/content/forbidden-terms";
 import { CARDS } from "../cards";
 import type { ReadingFacts } from "../reading";
-import { latinize, normalizeNewlines, showableText, spaceCompat, spaceInvisible, strip, stripDev, stripKeepInvisible } from "../fold";
+import { latinizeBare, normalizeNewlines, showableText, spaceCompat, spaceInvisible, strip, stripDev, stripKeepInvisible } from "../fold";
 
 export type GuardResult = { ok: true; paragraphs: string[] } | { ok: false; reason: GuardReason };
 export type GuardReason = "largo" | "formato" | "contenido" | "metodo" | "prediccion" | "inventa" | "cartas";
@@ -186,9 +186,9 @@ export function guardReading(input: string, facts: ReadingFacts): GuardResult {
     [spaceInvisible(raw), strip, true],
     [spaceCompat(spaceInvisible(raw)), strip, true],
     [raw, strip, true],
-    // T-118: letras cirílicas o griegas que se parecen a las latinas («mаrzo»), pasadas a latín.
-    [latinize(raw), strip, true],
-    [latinize(spaceInvisible(raw)), strip, true],
+    // T-118: letras cirílicas o griegas que se parecen a las latinas («mаrzo», «sί», «𝛂»), pasadas a latín.
+    [latinizeBare(raw), strip, true],
+    [latinizeBare(spaceInvisible(raw)), strip, true],
   ];
   for (const [form, st, nfkc] of forms) {
     const r = evaluate(form, facts, st, nfkc);
