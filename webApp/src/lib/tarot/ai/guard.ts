@@ -3,7 +3,7 @@
 import { FORBIDDEN_TERMS } from "@/content/forbidden-terms";
 import { CARDS } from "../cards";
 import type { ReadingFacts } from "../reading";
-import { normalizeNewlines, showableText, spaceCompat, spaceInvisible, strip, stripDev, stripKeepInvisible } from "../fold";
+import { latinizeBare, normalizeNewlines, showableText, spaceCompat, spaceInvisible, strip, stripDev, stripKeepInvisible } from "../fold";
 
 export type GuardResult = { ok: true; paragraphs: string[] } | { ok: false; reason: GuardReason };
 export type GuardReason = "largo" | "formato" | "contenido" | "metodo" | "prediccion" | "inventa" | "cartas";
@@ -172,8 +172,9 @@ function normalize(raw: string): string {
 }
 
 /**
- * La salida se evalúa en cuatro formas: con los invisibles donde están (como en `dev`), cambiados por
- * espacio, quitados, y la que se muestra (espacio solo entre letras o dígitos). Un invisible pega o parte
+ * La salida se evalúa en varias formas: con los invisibles donde están (como en `dev`), cambiados por
+ * espacio, quitados, con las letras de otros alfabetos pasadas a latín, y la que se muestra (espacio solo
+ * entre letras o dígitos). Un invisible pega o parte
  * palabras según cómo se lo lea; rechaza si cualquiera de las formas dispara una regla.
  */
 export function guardReading(input: string, facts: ReadingFacts): GuardResult {
@@ -185,6 +186,9 @@ export function guardReading(input: string, facts: ReadingFacts): GuardResult {
     [spaceInvisible(raw), strip, true],
     [spaceCompat(spaceInvisible(raw)), strip, true],
     [raw, strip, true],
+    // T-118: letras cirílicas o griegas que se parecen a las latinas («mаrzo», «sί», «𝛂»), pasadas a latín.
+    [latinizeBare(raw), strip, true],
+    [latinizeBare(spaceInvisible(raw)), strip, true],
   ];
   for (const [form, st, nfkc] of forms) {
     const r = evaluate(form, facts, st, nfkc);

@@ -47,7 +47,9 @@ export function FiguraCarta({ facts, orbs, onOrbs, onReset }: Props) {
         </p>
       )}
       <figcaption id="carta-figura" data-zona="ley" className="text-sm text-suave">
-        Rueda de la carta: {facts.angles ? "el Ascendente (AC) a la izquierda y las casas en sentido antihorario" : "0° de Aries a la izquierda, sin casas ni ángulos"}. Las tablas de abajo muestran lo mismo en texto.
+        Rueda de la carta: {facts.angles ? "el Ascendente (AC) a la izquierda y las casas en sentido antihorario" : "0° de Aries a la izquierda, sin casas ni ángulos"}.{" "}
+        <span data-print-largo>Las tablas de abajo muestran lo mismo en texto.</span>
+        <span data-solo-corta className="hidden">La tabla de posiciones, al lado de la rueda, muestra lo mismo en texto.</span>
         <span className="mt-2 flex flex-wrap gap-4">
           {(Object.entries(ASPECT_STYLE) as [keyof typeof ASPECT_STYLE, (typeof ASPECT_STYLE)[keyof typeof ASPECT_STYLE]][]).map(([tipo, s]) => (
             <span key={tipo} data-leyenda={tipo} className="inline-flex items-center gap-2">

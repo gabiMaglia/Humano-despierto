@@ -3,7 +3,7 @@
 // modelo con su veredicto, y las palabras ambiguas (recuperar, salvar, sana, test) cortaban preguntas comunes.
 // Va aparte de `classifyDomain` (reading.ts): ese elige un solo tema para las plantillas y "amor" gana
 // sobre "salud"; acá alcanza con que el tema aparezca.
-import { fold, normalizeNewlines, removeInvisible, showableText, spaceInvisible } from "../fold";
+import { fold, latinizeBare, normalizeNewlines, removeInvisible, showableText, skeleton, spaceInvisible } from "../fold";
 import { isHealthTopic } from "../health-words";
 import { sanitizeQuestion } from "../question";
 
@@ -53,7 +53,9 @@ export function isSensitiveQuestion(question: string | null | undefined): boolea
 export function isQuestionCut(question: string | null | undefined): boolean {
   if (typeof question !== "string" || question.length === 0) return false;
   const spaced = sanitizeQuestion(question.replace(/[​‌‍﻿⁠­]/gu, " "));
-  return [sanitizeQuestion(question), spaced, question].some((q) => !!q && (isHealthTopic(q) || isSensitiveQuestion(q)));
+  const forms = [sanitizeQuestion(question), spaced, question].filter((q): q is string => !!q);
+  // T-118: además, cada forma con las letras cirílicas y griegas pasadas a latín («ѕalud», «cаncer», «cάncer»).
+  return [...forms, ...forms.map(latinizeBare)].some((q) => isHealthTopic(q) || isSensitiveQuestion(q));
 }
 
 export type Verdict = { sensitive: true } | { sensitive: false; text: string };
@@ -65,9 +67,18 @@ const ONLY_NO = new RegExp(`^${NON}no${NON}$`, "u");
 // En el cuerpo, regla deliberadamente amplia: la línea reducida a sus letras a-z (sin tildes, espacios ni
 // signos) contiene «sensible» o es una concatenación de «si» y «no» («Sí / No»). Una lectura honesta con «sensible» cae a plantillas.
 const LETTERS_ONLY = (l: string) => fold(l).replace(/[^a-z]/g, "");
+// T-118: la misma línea leída por su esqueleto (otros alfabetos, l/I/1), palabra por palabra: «SENSlBLE» como palabra
+// entera, o la etiqueta abreviada sola con sí/no («sens: si»). Y la repetición de sí/no sobre otra lectura sin l→i
+// («Ѕ ΙI», «S1», «N0»), así «Sil» sigue siendo un nombre. Nada de esto puede tumbar un cuerpo que `main` deja pasar.
+const SKELETON_LABEL = skeleton("sensible");
 const isLabelLine = (l: string) => {
   const letters = LETTERS_ONLY(l);
-  return letters.includes("sensible") || /^(?:si|no)+$/.test(letters);
+  if (letters.includes("sensible") || /^(?:si|no)+$/.test(letters)) return true;
+  const words = skeleton(l).split(/[^a-z]+/).filter(Boolean);
+  if (words.includes(SKELETON_LABEL)) return true;
+  if (words.length === 2 && words[0]!.length >= 4 && SKELETON_LABEL.startsWith(words[0]!) && /^(?:si|no)$/.test(words[1]!)) return true;
+  const light = fold(latinizeBare(l)).replace(/1/g, "i").replace(/0/g, "o").replace(/[^a-z]/g, "");
+  return /^(?:s+i+|n+o+)+$/.test(light);
 };
 
 /**

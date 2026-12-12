@@ -124,34 +124,69 @@ function subconjuntos(pool: readonly string[]): string[][] {
   return out;
 }
 
+// Nombres propios que abren oraciones de la fuente: conservan la mayúscula después de los dos puntos.
+const PROPIOS = /^(?:El Sol|La Luna|Sol|Luna|Mercurio|Venus|Marte|J[uú]piter|Saturno|Urano|Neptuno|Plut[oó]n|Quir[oó]n|Aries|Tauro|G[eé]minis|C[aá]ncer|Leo|Virgo|Libra|Escorpio|Sagitario|Capricornio|Acuario|Piscis)(?![\p{L}\d])/u;
+const sinMayuscula = (o: string) => (PROPIOS.test(o) ? o : `${o[0]!.toLowerCase()}${o.slice(1)}`);
+
+// Oraciones que remiten a algo dicho antes: fuera de su lugar en el texto no tienen a qué apuntar.
+const REMITE = /^(?:esto|esta|este|estos|estas|eso|ese|esa|esos|esas|en tu caso|aqu[ií]|ac[aá])(?![\p{L}\d])|(?<!\p{L})(?:aqu[ií]|ac[aá])(?!\p{L})/iu;
+const plano = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const nombra = (t: string, w: string) => new RegExp(`(?<!\\p{L})${plano(w)}(?![\\p{L}\\d])`, "u").test(plano(t));
+
 /**
- * Descripción de una posición: texto que termina donde termina una idea, sacado de su propio texto, luz y sombra.
+ * Descripción de una posición: texto que termina donde termina una idea, sacado de su propio texto, luz y sombra,
+ * y que nombra la posición (T-118). Si las oraciones ya nombran planeta y signo o casa van tal cual; si no, llevan
+ * delante «Marte en Tauro: », y entonces la primera no repite ni el planeta ni el lugar. Nunca abre con una pregunta.
  * 1) oraciones completas que sumen 120-160 (prefiere abrir con la primera y usar menos oraciones);
  * 2) oraciones completas más una cláusula cerrada en coma, punto y coma o dos puntos;
  * 3) la combinación completa más larga de 90 a 119 (corta pero entera). Nunca “…” ni una frase cortada.
  */
-export function posicionDescription(entrada: { texto: string; luz: string; sombra: string }): string {
+export function posicionDescription(entrada: { texto: string; luz: string; sombra: string }, nombre: string): string {
   const pool = [...oraciones(entrada.texto), ...oraciones(entrada.luz), ...oraciones(entrada.sombra)].slice(0, 10);
-  const largo = (xs: readonly string[]) => xs.join(" ").length;
+  const [planetaConArticulo = nombre, lugarConArticulo = ""] = nombre.split(/ en (.+)/);
+  const planeta = planetaConArticulo.replace(/^(?:El|La) /, "");
+  const lugar = lugarConArticulo.replace(/^la /, "");
+  /** La descripción que sale de estas oraciones, o null si no sirve. */
+  const armar = (xs: readonly string[], sinDosPuntos: boolean): string | null => {
+    if (xs.length === 0 || /^[¿¡]/.test(xs[0]!)) return null;
+    // Solo la primera oración del texto puede remitir a lo de antes («esto», «aquí»): ahí remite a la posición.
+    if (xs[0] !== pool[0] && REMITE.test(xs[0]!)) return null;
+    const plain = xs.join(" ");
+    if (nombra(plain, planeta) && nombra(plain, lugar)) return plain;
+    // Tras «Marte en Tauro: » la primera oración no repite la posición, y si se puede no trae otros dos puntos.
+    if (nombra(xs[0]!, planeta) || nombra(xs[0]!, lugar) || (sinDosPuntos && xs[0]!.includes(":"))) return null;
+    return `${nombre}: ${sinMayuscula(plain)}`;
+  };
   const ok = (n: number) => n >= POSICION_DESCRIPTION_MIN && n <= DESCRIPTION_MAX;
 
-  const completas = subconjuntos(pool).filter((c) => ok(largo(c)));
-  if (completas.length > 0) {
-    const mejor = completas.sort((a, b) => Number(b[0] === pool[0]) - Number(a[0] === pool[0]) || a.length - b.length || largo(b) - largo(a))[0]!;
-    return mejor.join(" ");
-  }
-
-  let cortada = "";
-  for (const base of [[] as string[], ...subconjuntos(pool)]) {
-    const desde = base.length ? pool.lastIndexOf(base.at(-1)!) + 1 : 0;
-    for (const o of pool.slice(desde)) for (const c of cortesDeClausula(o)) {
-      const d = [...base, c].join(" ");
-      if (ok(d.length) && d.length > cortada.length) cortada = d;
+  // 1) Oraciones enteras siempre antes que una cláusula (T-118 ronda 2: con el orden al revés, 8 de 240 se cortaban).
+  const completas = (sinDosPuntos: boolean) => {
+    const cs = subconjuntos(pool).flatMap((c) => {
+      const d = armar(c, sinDosPuntos);
+      return d && ok(d.length) ? [{ c, d }] : [];
+    });
+    return cs.length === 0 ? null : cs.sort((a, b) => Number(b.c[0] === pool[0]) - Number(a.c[0] === pool[0]) || a.c.length - b.c.length || b.d.length - a.d.length)[0]!.d;
+  };
+  const conClausula = (sinDosPuntos: boolean) => {
+    let cortada = "";
+    for (const base of [[] as string[], ...subconjuntos(pool)]) {
+      const desde = base.length ? pool.lastIndexOf(base.at(-1)!) + 1 : 0;
+      for (const o of pool.slice(desde)) for (const c of cortesDeClausula(o)) {
+        const d = armar([...base, c], sinDosPuntos);
+        if (d && ok(d.length) && d.length > cortada.length) cortada = d;
+      }
     }
-  }
-  if (cortada) return cortada;
+    return cortada || null;
+  };
+  const cortas = (sinDosPuntos: boolean) => {
+    const cs = subconjuntos(pool).flatMap((c) => {
+      const d = armar(c, sinDosPuntos);
+      return d && d.length >= POSICION_DESCRIPTION_FLOOR && d.length < POSICION_DESCRIPTION_MIN ? [d] : [];
+    });
+    return cs.length > 0 ? cs.sort((a, b) => b.length - a.length)[0]! : null;
+  };
 
-  const cortas = subconjuntos(pool).filter((c) => largo(c) >= POSICION_DESCRIPTION_FLOOR && largo(c) < POSICION_DESCRIPTION_MIN);
-  if (cortas.length > 0) return cortas.sort((a, b) => largo(b) - largo(a))[0]!.join(" ");
-  return trimAtWord(pool.join(" "), DESCRIPTION_MAX);
+  const elegida = completas(true) ?? completas(false) ?? conClausula(true) ?? conClausula(false) ?? cortas(true) ?? cortas(false);
+  if (elegida) return elegida;
+  return trimAtWord(`${nombre}: ${sinMayuscula(pool.join(" "))}`, DESCRIPTION_MAX);
 }

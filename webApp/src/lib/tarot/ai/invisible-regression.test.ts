@@ -183,3 +183,15 @@ describe("saltos de línea y respuestas sí/no (ronda 5)", () => {
     expect(readVerdict("SENSIBLE: NO\n\nSi querés, no vayas.")).toEqual({ sensitive: false, text: "Si querés, no vayas." });
   });
 });
+
+// T-118 A1 · Solo la forma exacta de `dev` (sin NFKC) rechaza estos cierres: NFKC cambia «…» por «...» y la
+// regla de dinero `[^.]{0,40}` deja de cruzar (QA T-108 R4-O1).
+describe("guardReading · la forma exacta de dev (T-118 A1)", () => {
+  const P1to4 = GOOD.split("\n\n").slice(0, 4).join("\n\n");
+  it.each([" Y el dinero… va a aparecer.", " Y llega… la plata.", " Y el premio… va a estar ahí.", " Y el dinero\u2024 va a aparecer.", " Y la plata\ufe52 vendrá."])(
+    "%j como último renglón",
+    (x) => {
+      expect(guardReading(`${P1to4}${x}`, facts)).toEqual({ ok: false, reason: "prediccion" });
+    },
+  );
+});
