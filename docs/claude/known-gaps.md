@@ -77,3 +77,9 @@
   pattern. Dates and certainties need a marker plus an event verb («en el corto plazo se concreta»), so honest prose
   («pensar a largo plazo») passes and paraphrases outside the lists also pass. The model prompt and the verdict line
   are the other two layers; the guard does not claim full coverage of Spanish.
+- **Homoglyphs are a bounded table** (T-118): `latinize` in `src/lib/tarot/fold.ts` maps a fixed list of Cyrillic and
+  Greek look-alikes to Latin and is one more reading in the question cut, the verdict body and the output guard;
+  `skeleton` (also l/I/1 and 0/O) is used only on verdict body lines. Both add to the existing readings, never replace
+  them. Other scripts outside the table, and l/1 or 0 inside question words («sa1ud»), are not covered. The question
+  cut also reads «pastilla(s)» and «duele» + a body part within three words as health; «corazón» is left out on
+  purpose (love questions).

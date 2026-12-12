@@ -8,7 +8,7 @@ import { BODY_IDS, SIGNS, SIGN_IDS } from "@/lib/astro/zodiac";
 import { POSICION_RUTAS, resolverPosicion, tituloPosicion } from "@/lib/astro/posicion-rutas";
 import { CATALOGO, DIARIO, DOCENTES } from "@/content/site-copy";
 import {
-  DESCRIPTION_MAX, DESCRIPTION_MIN, POSICION_DESCRIPTION_FLOOR, POSICION_DESCRIPTION_MIN, TITLE_MAX, TITLE_SUFFIX, bodyDescription, oraciones, cardDescription, cardImageAlt, cardOgImage,
+  DESCRIPTION_MAX, DESCRIPTION_MIN, POSICION_DESCRIPTION_MIN, TITLE_MAX, TITLE_SUFFIX, bodyDescription, oraciones, cardDescription, cardImageAlt, cardOgImage,
   cardTitle, fichaTitle, houseDescription, pageOpenGraph, posicionDescription, posicionTitle, signDescription, spreadTitle, trimAtWord,
 } from "./meta";
 import { buildLlmsTxt } from "./llms";
