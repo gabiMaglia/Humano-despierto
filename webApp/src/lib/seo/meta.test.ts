@@ -161,6 +161,36 @@ describe("T-103 · páginas de posición", () => {
     expect(prefijadas).toBeGreaterThan(0);
   });
 
+  // Restaurado en la ronda 2 de T-118 (QA D4, P-18.5): con el prefijo quitado, cada segmento es una oración entera.
+  it("hoy las 240 son oraciones completas de 120-160 (si T-104 cambia los textos, pueden pasar a cláusula o a 90-119)", () => {
+    for (const r of todas) {
+      const nombre = tituloPosicion(r.planeta, r.tipo, r.clave);
+      const d = posicionDescription(r.entrada, nombre);
+      const id = `${r.planeta}/${r.clave}`;
+      const resto = d.startsWith(`${nombre}: `) ? d.slice(nombre.length + 2) : d;
+      const cuerpo = `${resto[0]!.toUpperCase()}${resto.slice(1)}`;
+      const fuente = [...oraciones(r.entrada.texto), ...oraciones(r.entrada.luz), ...oraciones(r.entrada.sombra)];
+      expect(cuerpo.split(/(?<=[.!?])\s+/).every((o) => fuente.includes(o)), `${id}: ${d}`).toBe(true);
+      expect(d.length).toBeGreaterThanOrEqual(POSICION_DESCRIPTION_MIN);
+    }
+  });
+
+  // QA T-118 O4: tras los dos puntos (o abriendo sin ser la primera del texto) no va una oración que remite a algo de
+  // antes («esto puede…», «ese rasgo…», «en tu caso…», «aquí…»): en la descripción no hay a qué apuntar.
+  it("la primera oración no remite a algo que no está", () => {
+    const remite = /^(?:esto|esta|este|estos|estas|eso|ese|esa|esos|esas|en tu caso|aqu[ií]|ac[aá])\b|\b(?:aqu[ií]|ac[aá])\b/i;
+    const malas: string[] = [];
+    for (const r of todas) {
+      const nombre = tituloPosicion(r.planeta, r.tipo, r.clave);
+      const d = posicionDescription(r.entrada, nombre);
+      const resto = d.startsWith(`${nombre}: `) ? d.slice(nombre.length + 2) : d;
+      const primera = resto.split(/(?<=[.!?])\s+/)[0]!;
+      const abreElTexto = oraciones(r.entrada.texto)[0]!.toLowerCase() === primera.toLowerCase();
+      if (!abreElTexto && remite.test(primera)) malas.push(`${r.planeta}/${r.clave}: ${d}`);
+    }
+    expect(malas).toEqual([]);
+  });
+
   it("sin la posición en sus oraciones lleva el prefijo, y la primera pierde la mayúscula salvo nombre propio", () => {
     const sinNombre = { texto: "Tu energía se mueve despacio y con constancia, y lo que empezás tiende a durar porque le ponés el cuerpo.", luz: "Sabés sostener un esfuerzo largo.", sombra: "¿Cuándo la constancia se vuelve terquedad?" };
     expect(posicionDescription(sinNombre, "Marte en Tauro")).toBe("Marte en Tauro: tu energía se mueve despacio y con constancia, y lo que empezás tiende a durar porque le ponés el cuerpo.");
@@ -171,15 +201,16 @@ describe("T-103 · páginas de posición", () => {
     expect(posicionDescription(verbo, "Marte en la casa 12")).toMatch(/^Marte en la casa 12: solés actuar/);
   });
 
-  // Solo sol/casa-3 no tiene combinación sin otros dos puntos: se acepta antes que cortar una oración.
-  it("con prefijo, la primera oración no trae otros dos puntos (salvo sol/casa-3, medido)", () => {
+  // Una oración entera vale más que evitar otros dos puntos (T-118 ronda 2): estas seis no tienen otra combinación entera
+  // de 120-160 que nombre la posición, y el segundo «:» abre una enumeración. Medido.
+  it("con prefijo, la primera oración no trae otros dos puntos (salvo seis, medidas)", () => {
     const con: string[] = [];
     for (const r of todas) {
       const nombre = tituloPosicion(r.planeta, r.tipo, r.clave);
       const d = posicionDescription(r.entrada, nombre);
       if (d.startsWith(`${nombre}: `) && d.slice(nombre.length + 2).split(/(?<=[.!?])\s+/)[0]!.includes(":")) con.push(`${r.planeta}/${r.clave}`);
     }
-    expect(con).toEqual(["sol/3"]);
+    expect(con).toEqual(["sol/3", "luna/tauro", "luna/9", "mercurio/5", "saturno/6", "pluton/escorpio"]);
   });
 
   it("con la posición ya nombrada va sin prefijo", () => {
