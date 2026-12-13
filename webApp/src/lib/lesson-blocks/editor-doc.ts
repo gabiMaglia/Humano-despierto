@@ -98,12 +98,12 @@ function merge(segs: Seg[]): Seg[] {
 
 const escapeText = (t: string) => t.replace(/[\\*]/g, "\\$&");
 
-// Lo que lee el intérprete, sin separadores invisibles y con el mismo formato por carácter.
+// Lo que lee el intérprete (que no dibuja el separador invisible), con el mismo formato por carácter.
 function interpreted(markup: string): Seg[] {
   const out: Seg[] = [];
   const walk = (nodes: Inline[], bold: boolean, italic: boolean) => {
     for (const n of nodes) {
-      if (n.kind === "text") out.push({ text: n.text.split(ZWSP).join(""), bold, italic });
+      if (n.kind === "text") out.push({ text: n.text, bold, italic });
       else walk(n.children, bold || n.kind === "strong", italic || n.kind === "em");
     }
   };
@@ -139,13 +139,13 @@ function escapeLineStart(s: string): string {
   return s.replace(/^(\d{1,9})\./, "$1\\.");
 }
 
+// Compacto si el intérprete lo lee bien; si no (negrita y cursiva que se tocan), con el separador invisible,
+// que el intérprete consume y no dibuja. Con él toda secuencia de marcas se lee bien: lo prueba
+// `editor-doc.test.tsx` con todas las de hasta 7 tramos, por eso no hay un tercer recurso.
 function line(segs: Seg[], atLineStart: boolean): string {
-  const plain = escapeText(segs.map((s) => s.text).join(""));
-  for (const sep of ["", ZWSP]) {
-    const out = emit(segs, sep);
-    if (same(interpreted(out), segs)) return atLineStart ? escapeLineStart(out) : out;
-  }
-  return atLineStart ? escapeLineStart(plain) : plain;
+  const compact = emit(segs, "");
+  const out = same(interpreted(compact), segs) ? compact : emit(segs, ZWSP);
+  return atLineStart ? escapeLineStart(out) : out;
 }
 
 function textblocks(node: DocNode): DocNode[] {

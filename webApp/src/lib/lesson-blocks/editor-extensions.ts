@@ -3,8 +3,8 @@ import Blockquote from "@tiptap/extension-blockquote";
 import { ListItem } from "@tiptap/extension-list";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
-import { markupToDoc } from "./editor-doc";
-import { headingsToTitle, interpretPasteAsMarkup } from "./paste";
+import { pasteTransaction } from "./editor-paste";
+import { headingsToTitle, sanitizePastedHtml } from "./paste";
 
 // Solo lo que el intérprete de la alumna dibuja (diseño §9): párrafo, título de un nivel, negrita,
 // cursiva, listas, cita y salto de línea. Lo demás de StarterKit se apaga; sin link ni código, que
@@ -19,7 +19,7 @@ const LessonKeys = Extension.create({
   addKeyboardShortcuts() {
     const softBreak = () => {
       const { $from } = this.editor.state.selection;
-      const allowed = $from.parent.type.name === "paragraph" && $from.node(-1).type.name !== "listItem";
+      const allowed = $from.parent.type.name === "paragraph" && $from.node(Math.max($from.depth - 1, 0)).type.name !== "listItem";
       if (!allowed) return true;
       const before = $from.nodeBefore;
       if (!before || before.type.name === "hardBreak") return true;
@@ -61,25 +61,18 @@ const PruneEmptyParagraphs = Extension.create({
 const LessonPaste = Extension.create({
   name: "lessonPaste",
   addProseMirrorPlugins() {
-    const editor = this.editor;
     return [
       new Plugin({
         key: new PluginKey("lessonPaste"),
         props: {
-          transformPastedHTML: headingsToTitle,
-          handlePaste(_view, event) {
+          transformPastedHTML: (html) => headingsToTitle(sanitizePastedHtml(html)),
+          handlePaste(view, event) {
             const data = event.clipboardData;
-            const plain = data?.getData("text/plain") ?? "";
-            if (!data || !interpretPasteAsMarkup(plain, data.getData("text/html"))) return false;
-            const blocks = markupToDoc(plain).content ?? [];
-            const first = blocks[0];
-            const inline = blocks.length === 1 && first.type === "paragraph";
-            if (!inline) return editor.commands.insertContent(blocks);
-            // En un título o un ítem no hay salto de línea: el renglón siguiente sigue con un espacio.
-            const { $from } = editor.state.selection;
-            const flat = $from.parent.type.name === "heading" || $from.node(-1).type.name === "listItem";
-            const nodes = (first.content ?? []).map((n) => (flat && n.type === "hardBreak" ? { type: "text", text: " " } : n));
-            return editor.commands.insertContent(nodes);
+            if (!data) return false;
+            const tr = pasteTransaction(view.state, data.getData("text/plain"), data.getData("text/html"));
+            if (!tr) return false;
+            view.dispatch(tr);
+            return true;
           },
         },
       }),

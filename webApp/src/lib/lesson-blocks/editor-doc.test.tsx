@@ -272,3 +272,61 @@ describe("propiedad: la alumna ve lo que había en el editor (semilla fija)", ()
     }
   });
 });
+
+// ---------- T-124 ronda 2
+describe("numeración de varios dígitos (D4)", () => {
+  it("el literal 100. al comienzo se escapa y se ve literal", () => {
+    expect(docToMarkup(doc(p(text("100. no"))))).toBe("100\\. no");
+    expect(docToMarkup(doc(p(text("123456789. no"))))).toBe("123456789\\. no");
+    expect(renderToStaticMarkup(<LessonText body={docToMarkup(doc(p(text("100. no"))))} />)).toContain("<p>100. no</p>");
+  });
+
+  it("una lista numerada que empieza en 5000 sigue contando; en el tope cabe, pasado el tope vuelve a 1", () => {
+    expect(docToMarkup(doc(ol(5000, [text("a")], [text("b")])))).toBe("5000. a\n5001. b");
+    expect(docToMarkup(doc(ol(999_999_990, [text("a")])))).toBe("999999990. a");
+    expect(docToMarkup(doc(ol(999_999_999, [text("a")], [text("b")])))).toBe("1. a\n2. b");
+    expect(docToMarkup(doc(ol(-3, [text("a")])))).toBe("1. a");
+  });
+});
+
+describe("listas anidadas se aplanan, en orden (D4)", () => {
+  it("ítem, sublista de dos y otro ítem", () => {
+    const nested: DocNode = {
+      type: "bulletList",
+      content: [
+        { type: "listItem", content: [p(text("a")), ul([text("b")], [text("c")])] },
+        { type: "listItem", content: [p(text("d"))] },
+      ],
+    };
+    expect(docToMarkup(doc(nested))).toBe("- a\n- b\n- c\n- d");
+  });
+});
+
+describe("el separador invisible no llega a la alumna (D5)", () => {
+  it("negrita, negrita+cursiva, cursiva, normal: se ve igual y sin U+200B en el HTML", () => {
+    const d = doc(p(text("Hola "), text("negrita ", "bold"), text("ambas", "bold", "italic"), text("solo cursiva", "italic"), text(" fin")));
+    const md = docToMarkup(d);
+    expect(md).toContain(ZWSP);
+    const html = renderToStaticMarkup(<LessonText body={md} />);
+    expect(html).not.toContain(ZWSP);
+    expect(visible(parseLessonText(md))).toEqual(expected(d));
+  });
+});
+
+describe("la emisión con separador siempre se lee bien (sin último recurso de texto plano)", () => {
+  // Las marcas son lo único que puede confundir al intérprete (el texto se escapa): se prueban todas las
+  // secuencias de hasta 7 tramos entre {normal, negrita, cursiva, ambas}.
+  it("16 384 secuencias de 7 tramos y todas las más cortas", () => {
+    const combos = [[], ["bold"], ["italic"], ["bold", "italic"]];
+    for (let len = 1; len <= 7; len++) {
+      for (let n = 0; n < 4 ** len; n++) {
+        const parts = Array.from({ length: len }, (_, k) => text("x", ...combos[Math.floor(n / 4 ** k) % 4]));
+        const d = doc(p(...parts));
+        const md = docToMarkup(d);
+        const got = visible(parseLessonText(md));
+        if (JSON.stringify(got) !== JSON.stringify(expected(d))) throw new Error(`${len}/${n}: ${md}`);
+        if (md.includes("\\*")) throw new Error(`cayó en texto plano: ${md}`);
+      }
+    }
+  });
+});

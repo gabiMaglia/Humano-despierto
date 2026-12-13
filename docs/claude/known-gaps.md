@@ -134,6 +134,15 @@
 - **Student lesson view (T-122):** the signal rule above holds: nothing in T-122 does a server `fetch` that reads a partial body. Images carry no known width/height (`lesson_blocks` stores no dimensions), so a lesson may shift layout while they load. `lessonFileGet` is 600 per 10 min because each image is a request.
 - **Lesson text editor (T-124), what is not done or checked:** (a) the weight of the editor chunk was measured with a standalone minified bundle
   (about 110 KB gzip, 350 KB minified, without React), not with `next build` (the ticket forbade it); (b) the toolbar has no undo/redo buttons, only the
-  keyboard shortcuts; (c) there is no placeholder in the empty editor; (d) the invisible separator U+200B can reach the stored text when bold and italic touch
-  in a way the interpreter cannot tell apart; it is rare and the base treats it as empty content, not as text; (e) pasting Word lists gives plain paragraphs
-  (Word sends them as styled paragraphs, not `<ul>`); (f) e2e/Playwright on macOS: `Control+B` moves the caret, the shortcut is `ControlOrMeta+B`.
+  keyboard shortcuts; (c) there is no placeholder in the empty editor; (d) when bold, bold+italic, italic and plain text follow each other with nothing
+  in between (an ordinary sequence, not a rare one) the editor stores an invisible separator U+200B so the interpreter can tell the marks apart. The
+  interpreter consumes it and never draws it (the student's DOM has no U+200B, so copying the text does not carry it); it does not pile up (opening
+  the block drops it and saving decides again), the database treats it as invisible (`lesson_block_text_has_content`), but it **counts toward the 20 000
+  characters** and stays in the stored text; (e) pasting Word lists gives plain paragraphs (Word sends them as styled paragraphs, not `<ul>`); (f) e2e/Playwright
+  on macOS: `Control+B` moves the caret, the shortcut is `ControlOrMeta+B`; (g) **the backslash is now an escape**, so text already stored can look
+  different to students: `a\*b` shows `a*b`, `C:\\server` shows `C:\server`, `x\.y` shows `x.y`, `\#`, `\>` and `\-` lose the backslash. A `\` before any
+  other character is untouched (`C:\Users\ana` is as before). Worth telling teachers whose texts carry paths or formulas; (h) a line with only `>` between
+  two quote lines now separates paragraphs of that quote; anywhere else it is drawn as `>` like before; (i) pasted HTML is rebuilt from an allow-list
+  before the browser parses it (`sanitizePastedHtml`: only text tags, only bold/italic from `style`, no `on*`, no `img`/`svg`/`script`/...), so a
+  hostile paste never creates a live DOM node, whatever the CSP does; table cells come out separated by a space and rows as paragraphs; (j) a `<blockquote>`
+  with a heading inside pastes as an empty quote plus the heading (the text is kept).
