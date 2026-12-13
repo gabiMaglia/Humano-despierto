@@ -25,6 +25,7 @@ export async function getReaderBlocks(
   if (courseError) throw new Error(`No se pudo leer el curso (${courseError.code ?? "sin código"})`);
 
   let rows: ReaderBlockRow[];
+  let lockedForVisitor = 0;
   if (access.userId) {
     const { data, error } = await session
       .from("lesson_blocks")
@@ -42,12 +43,24 @@ export async function getReaderBlocks(
       .order("position");
     if (error) throw new Error(`No se pudieron leer los bloques (${error.code ?? "sin código"})`);
     rows = (data ?? []) as ReaderBlockRow[];
+
+    // Las filas image/pdf no se leen para el visitante, así que el aviso «piden sesión» sale de un
+    // conteo: ni ids, ni `file_name`, ni `file_path` salen del servidor.
+    const locked = await createServiceRoleClient()
+      .from("lesson_blocks")
+      .select("id", { count: "exact", head: true })
+      .eq("lesson_id", access.lessonId)
+      .in("type", ["image", "pdf"])
+      .not("size_bytes", "is", null);
+    if (locked.error) throw new Error(`No se pudieron contar los bloques (${locked.error.code ?? "sin código"})`);
+    lockedForVisitor = locked.count ?? 0;
   }
 
-  return toReaderBlocks(rows, {
+  const read = toReaderBlocks(rows, {
     lessonId: access.lessonId,
     hasVideo,
     signedIn: access.userId !== null,
     downloadEnabled: course?.pdf_download_enabled === true,
   });
+  return { blocks: read.blocks, lockedBlocks: access.userId ? read.lockedBlocks : lockedForVisitor };
 }

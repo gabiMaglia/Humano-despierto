@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completionState, isVideoWatched } from "./completion";
+import { autoplayAllowed, completionState, isVideoWatched } from "./completion";
 
 const base = { hasReading: true, canTrack: true, hasVideo: false, videoWatched: false, confirmed: false, completed: false };
 
@@ -32,5 +32,20 @@ describe("completionState", () => {
   });
   it("completada gana sobre todo", () => {
     expect(completionState({ ...base, hasVideo: true, confirmed: true, completed: true })).toBe("done");
+  });
+});
+
+describe("autoplayAllowed", () => {
+  it("solo video: el autoavance activado cuenta y navega", () => {
+    expect(autoplayAllowed({ autoplay: true, hasReading: false, readConfirmed: false })).toBe(true);
+  });
+  it("autoavance apagado: nunca", () => {
+    expect(autoplayAllowed({ autoplay: false, hasReading: false, readConfirmed: false })).toBe(false);
+  });
+  it("con lectura sin confirmar no avanza sola aunque esté activado", () => {
+    expect(autoplayAllowed({ autoplay: true, hasReading: true, readConfirmed: false })).toBe(false);
+  });
+  it("con la lectura ya confirmada, avanza", () => {
+    expect(autoplayAllowed({ autoplay: true, hasReading: true, readConfirmed: true })).toBe(true);
   });
 });

@@ -22,3 +22,14 @@ export function completionState(i: Input): CompletionState {
   if (i.hasVideo && !i.videoWatched) return "needs-video";
   return "ready";
 }
+
+interface AutoplayInput {
+  autoplay: boolean;
+  hasReading: boolean;
+  readConfirmed: boolean;
+}
+
+// Producto (T-122): con lectura pendiente, terminar el video no salta a la siguiente lección.
+export function autoplayAllowed({ autoplay, hasReading, readConfirmed }: AutoplayInput): boolean {
+  return autoplay && (!hasReading || readConfirmed);
+}

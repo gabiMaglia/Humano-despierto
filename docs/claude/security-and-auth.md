@@ -124,7 +124,8 @@ covered by mutation tests that fail loudly if you regress them.
    hands the HTML only `/leccion/<id>/archivo/<block>` routes. A visitor without session in a
    preview lesson has no policy on `lesson_blocks` (0083): the server reads, after `getLessonAccess`,
    only the `text` and `video` blocks with `service_role` (`getReaderBlocks`); images and PDF ask
-   for a session. The route's limit (`lessonFileGet`) is 600 per 10 min because each image is a request.
+   for a session, and the notice that says so comes from a head-only `count` of their rows (no ids,
+   names or paths leave the server). The route's limit (`lessonFileGet`) is 600 per 10 min because each image is a request.
    Every `uploads` URL is signed server-side for 1 h; public pages sign through
    `signPublicUploadUrls`, which calls `connection()`: a page that shows a signed URL must never
    be prerendered.

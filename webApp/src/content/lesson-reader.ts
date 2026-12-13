@@ -11,5 +11,7 @@ export const LESSON_READER = {
   done: "Lección completada",
   nextLesson: "Siguiente lección",
   finishCourse: "Terminaste el curso",
+  videoEnded: "Terminó el video",
+  videoEndedReading: "Seguí con la lectura de esta lección y, al final, marcala como completada (el botón «Marcar como completada»).",
   continue: "Continuar",
 } as const;

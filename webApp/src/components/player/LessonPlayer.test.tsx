@@ -82,4 +82,10 @@ describe("LessonPlayer · visitante en una preview", () => {
     expect(html).toContain("/entrar?next=");
     expect(html).not.toContain("Marcar como completada");
   });
+
+  it("D1 · una preview cuyo único contenido es una imagen o PDF muestra el aviso y el enlace a entrar", () => {
+    const html = render(data({ isAuthenticated: false, canTrackProgress: false, blocks: [], lockedBlocks: 1 }));
+    expect(html).toContain("para quienes tienen sesión");
+    expect(html).toContain(`/entrar?next=${encodeURIComponent(`/leccion/${LESSON}`)}`);
+  });
 });

@@ -25,7 +25,7 @@ const DONE = { seconds_watched: 0, completed: true, completed_at: "t", read_conf
 type Res = { data: unknown; error: unknown };
 
 // Cliente de sesión falso: cada tabla/operación devuelve lo que el test decida y todo se registra.
-function session(opts: { user?: { id: string } | null; hasReading?: boolean | null; update?: Res[]; insert?: Res[] }) {
+function session(opts: { user?: { id: string } | null; hasReading?: boolean | null; lessonError?: { code: string; message: string }; update?: Res[]; insert?: Res[] }) {
   const log: { table: string; op: string; payload?: Record<string, unknown> }[] = [];
   const updates = [...(opts.update ?? [{ data: DONE, error: null }])];
   const inserts = [...(opts.insert ?? [])];
@@ -39,6 +39,7 @@ function session(opts: { user?: { id: string } | null; hasReading?: boolean | nu
       eq: () => b,
       maybeSingle: async () => {
         log.push({ table, op, payload });
+        if (table === "lessons" && opts.lessonError) return { data: null, error: opts.lessonError };
         if (table === "lessons") return { data: opts.hasReading === null ? null : { course_id: COURSE, has_reading: opts.hasReading ?? true }, error: null };
         if (table === "certificates") return { data: null, error: null };
         if (op === "update") return updates.shift() ?? { data: null, error: null };
@@ -127,6 +128,12 @@ describe("confirmLessonRead", () => {
   it("una lección sin lectura no se confirma: no escribe", async () => {
     const s = session({ hasReading: false });
     expect(await confirmLessonRead(LESSON)).toMatchObject({ ok: false });
+    expect(s.writes()).toEqual([]);
+  });
+
+  it("A9 · error del motor al leer la lección: mensaje genérico y no escribe", async () => {
+    const s = session({ lessonError: { code: "XX000", message: "relation lessons denied" } });
+    expect(await confirmLessonRead(LESSON)).toEqual({ ok: false, error: "No se pudo confirmar la lectura." });
     expect(s.writes()).toEqual([]);
   });
 

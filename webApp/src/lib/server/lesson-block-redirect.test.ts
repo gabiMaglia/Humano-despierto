@@ -93,6 +93,8 @@ describe("getLessonBlockRedirect", () => {
     ["de otra leccion", { ...PDF, lesson_id: OTHER }],
     ["de tipo texto", { lesson_id: LESSON, type: "text", file_path: null, file_name: null }],
     ["de tipo video", { lesson_id: LESSON, type: "video", file_path: null, file_name: null }],
+    ["de tipo texto con ruta valida", { lesson_id: LESSON, type: "text", file_path: PDF_PATH, file_name: null }],
+    ["de tipo video con ruta valida", { lesson_id: LESSON, type: "video", file_path: PDF_PATH, file_name: null }],
     ["sin archivo", { ...IMAGE, file_path: null }],
     ["con ruta de otra leccion", { ...IMAGE, file_path: `lessons/${COURSE}/${OTHER}/${UUID}.png` }],
   ])("bloque %s: null sin firmar", async (_n, block) => {
