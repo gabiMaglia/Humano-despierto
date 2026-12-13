@@ -1,0 +1,453 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { getLessonAccess, createServiceRoleClient, createClient } = vi.hoisted(() => ({
+  getLessonAccess: vi.fn(),
+  createServiceRoleClient: vi.fn(),
+  createClient: vi.fn(),
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/server/lesson-player", () => ({ getLessonAccess }));
+vi.mock("@/lib/supabase/service", () => ({ createServiceRoleClient }));
+vi.mock("@/lib/supabase/server", () => ({ createClient }));
+
+import {
+  READ_URL_TTL_SECONDS,
+  attachBlockFile,
+  createLessonUploadUrl,
+  getLessonFileRedirect,
+  inspectLessonFile,
+  removeLessonFiles,
+  removeLessonFilesUnder,
+} from "./lesson-files";
+import { buildCsp } from "@/lib/security/csp";
+import { GENERIC_PDF_NAME, LESSON_FILES_BUCKET, MAX_LESSON_IMAGE_BYTES, MAX_LESSON_PDF_BYTES } from "@/lib/validation/lesson-files";
+
+const SUPABASE = "https://abc.supabase.co";
+const COURSE = "40000000-0000-4000-8000-00000000000a";
+const LESSON = "60000000-0000-4000-8000-00000000000a";
+const OTHER_LESSON = "60000000-0000-4000-8000-00000000000b";
+const BLOCK = "c1000000-0000-4000-8000-00000000000a";
+const USER = "10000000-0000-4000-8000-000000000001";
+const UUID_A = "a1b2c3d4-0000-4000-8000-00000000000a";
+const UUID_B = "b1b2c3d4-0000-4000-8000-00000000000b";
+const PATH = `lessons/${COURSE}/${LESSON}/${UUID_A}.pdf`;
+const OLD = `lessons/${COURSE}/${LESSON}/${UUID_B}.pdf`;
+const SIGNED_READ = `${SUPABASE}/storage/v1/object/sign/${LESSON_FILES_BUCKET}/${PATH}?token=t`;
+
+type Result = { data: unknown; error: unknown };
+
+/** Doble de la parte de Storage que usa la libreria. Cada metodo es un vi.fn con respuesta fija. */
+function fakeStorage(over: Partial<Record<string, (...a: unknown[]) => Promise<Result>>> = {}) {
+  const bucket = {
+    createSignedUploadUrl: vi.fn(over.createSignedUploadUrl ?? (async () => ({
+      data: { signedUrl: `${SUPABASE}/storage/v1/object/upload/sign/${LESSON_FILES_BUCKET}/${PATH}?token=u`, token: "u", path: PATH },
+      error: null,
+    }))),
+    createSignedUrl: vi.fn(over.createSignedUrl ?? (async () => ({ data: { signedUrl: SIGNED_READ }, error: null }))),
+    info: vi.fn(over.info ?? (async () => ({ data: { size: 1000, contentType: "application/pdf" }, error: null }))),
+    remove: vi.fn(over.remove ?? (async (paths: unknown) => ({ data: (paths as string[]).map((name) => ({ name })), error: null }))),
+    list: vi.fn(over.list ?? (async () => ({ data: [], error: null }))),
+  };
+  const from = vi.fn(() => bucket);
+  return { storage: { from }, bucket, from };
+}
+
+/** Cuerpo HTTP que entrega `bytes` y despues sigue indefinidamente: si el lector no corta, el test no termina. */
+function endlessBody(bytes: Uint8Array) {
+  let sent = false;
+  const cancel = vi.fn();
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(sent ? new Uint8Array(64 * 1024) : bytes);
+      sent = true;
+    },
+    cancel,
+  });
+  return { body, cancel };
+}
+
+describe("createLessonUploadUrl", () => {
+  beforeEach(() => createServiceRoleClient.mockReset());
+
+  it("firma con service_role en lesson-files, sin upsert, y devuelve la URL", async () => {
+    const s = fakeStorage();
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    const url = await createLessonUploadUrl(PATH);
+    expect(s.from).toHaveBeenCalledWith(LESSON_FILES_BUCKET);
+    expect(s.bucket.createSignedUploadUrl).toHaveBeenCalledWith(PATH);
+    expect(url).toContain("/object/upload/sign/");
+  });
+
+  it("se niega a firmar una ruta fuera de lessons/ sin llegar a Storage", async () => {
+    const s = fakeStorage();
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    await expect(createLessonUploadUrl(`covers/${COURSE}/${UUID_A}.png`)).rejects.toThrow();
+    expect(s.bucket.createSignedUploadUrl).not.toHaveBeenCalled();
+  });
+
+  it("la URL de subida va al origen de Supabase, que la CSP ya admite en connect-src", async () => {
+    const s = fakeStorage();
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    const url = new URL(await createLessonUploadUrl(PATH));
+    const csp = buildCsp({ nonce: "bm9uY2U=", supabaseUrl: SUPABASE, siteUrl: "https://x", isDev: false, enforce: true });
+    const connect = csp.value.split("; ").find((d) => d.startsWith("connect-src "))!.split(" ");
+    expect(connect).toContain(url.origin);
+  });
+});
+
+describe("inspectLessonFile: tamaño real y firma real, sin bajar el archivo entero", () => {
+  beforeEach(() => createServiceRoleClient.mockReset());
+
+  function setup(info: Result, head: Uint8Array, status = 206) {
+    const s = fakeStorage({ info: async () => info });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    const { body, cancel } = endlessBody(head);
+    const fetchImpl = vi.fn(async () => new Response(body, { status }));
+    return { s, fetchImpl, cancel };
+  }
+
+  it("PDF valido: kind y tamaño de Storage; pide un rango y corta el cuerpo", async () => {
+    const { s, fetchImpl, cancel } = setup({ data: { size: 1234, contentType: "application/pdf" }, error: null }, new TextEncoder().encode("%PDF-1.7\n%"));
+    expect(await inspectLessonFile(PATH, "pdf", fetchImpl)).toEqual({ ok: true, kind: "pdf", size: 1234 });
+    expect(s.bucket.info).toHaveBeenCalledWith(PATH);
+    expect(s.bucket.createSignedUrl).toHaveBeenCalledWith(PATH, READ_URL_TTL_SECONDS);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(SIGNED_READ);
+    expect(new Headers(init.headers).get("range")).toBe("bytes=0-15");
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it("un servidor que ignora el rango (200) igual se corta tras los primeros bytes", async () => {
+    const { fetchImpl, cancel } = setup({ data: { size: MAX_LESSON_PDF_BYTES, contentType: "application/pdf" }, error: null }, new TextEncoder().encode("%PDF-"), 200);
+    expect((await inspectLessonFile(PATH, "pdf", fetchImpl)).ok).toBe(true);
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it("firma que no es la del tipo: signature (HTML con Content-Type de PDF)", async () => {
+    const { fetchImpl } = setup({ data: { size: 10, contentType: "application/pdf" }, error: null }, new TextEncoder().encode("<html><script>"));
+    expect(await inspectLessonFile(PATH, "pdf", fetchImpl)).toEqual({ ok: false, reason: "signature" });
+  });
+
+  it("PNG real subido a una ruta .jpg: signature", async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const { fetchImpl } = setup({ data: { size: 10, contentType: "image/jpeg" }, error: null }, png);
+    expect(await inspectLessonFile(PATH.replace(".pdf", ".jpg"), "jpg", fetchImpl)).toEqual({ ok: false, reason: "signature" });
+  });
+
+  it("MIME guardado distinto del tipo (lo sirve Storage asi): mime, sin leer bytes", async () => {
+    const { fetchImpl } = setup({ data: { size: 10, contentType: "image/png" }, error: null }, new TextEncoder().encode("%PDF-"));
+    expect(await inspectLessonFile(PATH, "pdf", fetchImpl)).toEqual({ ok: false, reason: "mime" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("tamaño real por encima del tope del tipo: too_big (imagen de 5 MiB + 1)", async () => {
+    const { fetchImpl } = setup({ data: { size: MAX_LESSON_IMAGE_BYTES + 1, contentType: "image/png" }, error: null }, new Uint8Array());
+    expect(await inspectLessonFile(PATH.replace(".pdf", ".png"), "png", fetchImpl)).toEqual({ ok: false, reason: "too_big" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("PDF de exactamente 25 MiB pasa; uno mas, no", async () => {
+    const pdf = new TextEncoder().encode("%PDF-1.4");
+    expect((await inspectLessonFile(PATH, "pdf", setup({ data: { size: MAX_LESSON_PDF_BYTES, contentType: "application/pdf" }, error: null }, pdf).fetchImpl)).ok).toBe(true);
+    expect(await inspectLessonFile(PATH, "pdf", setup({ data: { size: MAX_LESSON_PDF_BYTES + 1, contentType: "application/pdf" }, error: null }, pdf).fetchImpl)).toEqual({ ok: false, reason: "too_big" });
+  });
+
+  it("tamaño 0 o ausente: empty", async () => {
+    for (const size of [0, undefined, -1, 1.5]) {
+      const { fetchImpl } = setup({ data: { size, contentType: "application/pdf" }, error: null }, new Uint8Array());
+      expect(await inspectLessonFile(PATH, "pdf", fetchImpl)).toEqual({ ok: false, reason: "empty" });
+    }
+  });
+
+  it("objeto inexistente (nunca se subio): missing", async () => {
+    const { fetchImpl } = setup({ data: null, error: { statusCode: "404", message: "Object not found", status: 404 } }, new Uint8Array());
+    expect(await inspectLessonFile(PATH, "pdf", fetchImpl)).toEqual({ ok: false, reason: "missing" });
+  });
+
+  it("otro error de Storage o una lectura fallida: lanza (no se confunde con un archivo invalido)", async () => {
+    const a = setup({ data: null, error: { status: 500, message: "boom" } }, new Uint8Array());
+    await expect(inspectLessonFile(PATH, "pdf", a.fetchImpl)).rejects.toThrow();
+    const b = setup({ data: { size: 10, contentType: "application/pdf" }, error: null }, new Uint8Array(), 500);
+    await expect(inspectLessonFile(PATH, "pdf", b.fetchImpl)).rejects.toThrow();
+  });
+});
+
+/** Doble del UPDATE de `lesson_blocks` con service_role: guarda los filtros y responde en orden. */
+function fakeBlocksUpdate(responses: Result[]) {
+  const calls: { values: Record<string, unknown>; filters: [string, string, unknown][] }[] = [];
+  const from = vi.fn(() => ({
+    update: (values: Record<string, unknown>) => {
+      const call = { values, filters: [] as [string, string, unknown][] };
+      calls.push(call);
+      const b = {
+        eq: (c: string, v: unknown) => (call.filters.push(["eq", c, v]), b),
+        is: (c: string, v: unknown) => (call.filters.push(["is", c, v]), b),
+        select: async () => responses[calls.length - 1],
+      };
+      return b;
+    },
+  }));
+  return { from, calls };
+}
+
+describe("attachBlockFile: escribe la ruta nueva SOLO si el bloque sigue como se leyo", () => {
+  let s: ReturnType<typeof fakeStorage>;
+  beforeEach(() => {
+    createServiceRoleClient.mockReset();
+    s = fakeStorage();
+  });
+
+  const args = (over = {}) => ({ blockId: BLOCK, courseId: COURSE, previousPath: null as string | null, path: PATH, fileName: "Apunte.pdf" as string | null, sizeBytes: 1000, ...over });
+
+  it("bloque sin archivo: UPDATE condicionado a file_path is null; nada que borrar", async () => {
+    const db = fakeBlocksUpdate([{ data: [{ id: BLOCK }], error: null }]);
+    createServiceRoleClient.mockReturnValue({ from: db.from, storage: s.storage });
+    expect(await attachBlockFile(args())).toEqual({ ok: true, fileName: "Apunte.pdf", sizeBytes: 1000 });
+    expect(db.calls[0].values).toEqual({ file_path: PATH, file_name: "Apunte.pdf", size_bytes: 1000 });
+    expect(db.calls[0].filters).toEqual([["eq", "id", BLOCK], ["eq", "course_id", COURSE], ["is", "file_path", null]]);
+    expect(s.bucket.remove).not.toHaveBeenCalled();
+  });
+
+  it("reemplazo: UPDATE condicionado a la ruta vieja, y la vieja se borra DESPUES de escribir la nueva", async () => {
+    const order: string[] = [];
+    const db = fakeBlocksUpdate([{ data: [{ id: BLOCK }], error: null }]);
+    const from = vi.fn((...a: unknown[]) => (order.push("update"), (db.from as (...x: unknown[]) => unknown)(...a)));
+    s.bucket.remove.mockImplementation(async (p: unknown) => (order.push("remove"), { data: (p as string[]).map((name) => ({ name })), error: null }));
+    createServiceRoleClient.mockReturnValue({ from, storage: s.storage });
+    expect((await attachBlockFile(args({ previousPath: OLD }))).ok).toBe(true);
+    expect(db.calls[0].filters).toContainEqual(["eq", "file_path", OLD]);
+    expect(s.bucket.remove).toHaveBeenCalledWith([OLD]);
+    expect(order).toEqual(["update", "remove"]);
+  });
+
+  it("imagen: no escribe file_name", async () => {
+    const db = fakeBlocksUpdate([{ data: [{ id: BLOCK }], error: null }]);
+    createServiceRoleClient.mockReturnValue({ from: db.from, storage: s.storage });
+    await attachBlockFile(args({ path: PATH.replace(".pdf", ".png"), fileName: null }));
+    expect(db.calls[0].values).not.toHaveProperty("file_name");
+  });
+
+  it("carrera: otra confirmacion cambio el bloque primero (0 filas): conflict y no borra la ruta vieja", async () => {
+    const db = fakeBlocksUpdate([{ data: [], error: null }]);
+    createServiceRoleClient.mockReturnValue({ from: db.from, storage: s.storage });
+    expect(await attachBlockFile(args({ previousPath: OLD }))).toEqual({ ok: false, reason: "conflict" });
+    expect(s.bucket.remove).not.toHaveBeenCalled();
+  });
+
+  it("el objeto ya es de otro bloque (23505): taken, sin borrar nada", async () => {
+    const db = fakeBlocksUpdate([{ data: null, error: { code: "23505", message: "duplicate key lesson_blocks_file_path_key" } }]);
+    createServiceRoleClient.mockReturnValue({ from: db.from, storage: s.storage });
+    expect(await attachBlockFile(args())).toEqual({ ok: false, reason: "taken" });
+    expect(s.bucket.remove).not.toHaveBeenCalled();
+  });
+
+  it("un nombre que el CHECK o el guard de localizadores rechazan se reemplaza por el generico, sin fallar", async () => {
+    for (const code of ["23514", "42501"]) {
+      const db = fakeBlocksUpdate([{ data: null, error: { code, message: "file_name_no_locator" } }, { data: [{ id: BLOCK }], error: null }]);
+      createServiceRoleClient.mockReturnValue({ from: db.from, storage: s.storage });
+      expect(await attachBlockFile(args())).toEqual({ ok: true, fileName: GENERIC_PDF_NAME, sizeBytes: 1000 });
+      expect(db.calls[1].values.file_name).toBe(GENERIC_PDF_NAME);
+    }
+  });
+
+  it("si con el nombre generico tambien falla, lanza (la causa no era el nombre)", async () => {
+    const db = fakeBlocksUpdate([
+      { data: null, error: { code: "23514", message: "x" } },
+      { data: null, error: { code: "23514", message: "lessons_published_needs_content" } },
+    ]);
+    createServiceRoleClient.mockReturnValue({ from: db.from, storage: s.storage });
+    await expect(attachBlockFile(args())).rejects.toThrow(/23514/);
+  });
+
+  it("un fallo al borrar el viejo no deshace lo escrito: queda huerfano y se registra", async () => {
+    const db = fakeBlocksUpdate([{ data: [{ id: BLOCK }], error: null }]);
+    s.bucket.remove.mockResolvedValue({ data: null, error: { message: "storage down" } });
+    createServiceRoleClient.mockReturnValue({ from: db.from, storage: s.storage });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await attachBlockFile(args({ previousPath: OLD }))).ok).toBe(true);
+  });
+});
+
+describe("limpieza de objetos", () => {
+  beforeEach(() => {
+    createServiceRoleClient.mockReset();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("removeLessonFiles borra solo rutas de lessons/, sin repetir; nada que borrar = 0 sin llamar a Storage", async () => {
+    const s = fakeStorage();
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    expect(await removeLessonFiles([PATH, PATH, null, undefined, `covers/${COURSE}/${UUID_A}.png`, "../../etc/passwd"])).toBe(1);
+    expect(s.bucket.remove).toHaveBeenCalledWith([PATH]);
+    s.bucket.remove.mockClear();
+    expect(await removeLessonFiles([null, "avatars/x.png"])).toBe(0);
+    expect(s.bucket.remove).not.toHaveBeenCalled();
+  });
+
+  it("removeLessonFiles no lanza si Storage falla: devuelve 0", async () => {
+    const s = fakeStorage({ remove: async () => ({ data: null, error: { message: "down" } }) });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    expect(await removeLessonFiles([PATH])).toBe(0);
+  });
+
+  it("removeLessonFilesUnder(curso, leccion) lista la carpeta paginando y borra todo, confirmado o no", async () => {
+    const files = Array.from({ length: 150 }, (_, i) => ({ id: `o${i}`, name: `${String(i).padStart(8, "0")}-0000-4000-8000-000000000000.pdf` }));
+    const s = fakeStorage({
+      list: async (_p: unknown, opts: unknown) => {
+        const { limit, offset } = opts as { limit: number; offset: number };
+        return { data: files.slice(offset, offset + limit), error: null };
+      },
+    });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    expect(await removeLessonFilesUnder(COURSE, LESSON)).toBe(150);
+    expect(s.bucket.list).toHaveBeenCalledWith(`lessons/${COURSE}/${LESSON}`, expect.objectContaining({ offset: 0 }));
+    const removed = s.bucket.remove.mock.calls.flatMap((c) => c[0] as string[]);
+    expect(removed).toHaveLength(150);
+    expect(removed.every((p) => p.startsWith(`lessons/${COURSE}/${LESSON}/`))).toBe(true);
+  });
+
+  it("removeLessonFilesUnder(curso) recorre las carpetas de sus lecciones", async () => {
+    const s = fakeStorage({
+      list: async (p: unknown) => {
+        if (p === `lessons/${COURSE}`) return { data: [{ id: null, name: LESSON }, { id: null, name: OTHER_LESSON }], error: null };
+        return { data: [{ id: "x", name: `${UUID_A}.pdf` }], error: null };
+      },
+    });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    expect(await removeLessonFilesUnder(COURSE)).toBe(2);
+    const removed = s.bucket.remove.mock.calls.flatMap((c) => c[0] as string[]);
+    expect(removed.sort()).toEqual([`lessons/${COURSE}/${LESSON}/${UUID_A}.pdf`, `lessons/${COURSE}/${OTHER_LESSON}/${UUID_A}.pdf`].sort());
+  });
+
+  it("removeLessonFilesUnder con ids que no son uuid no toca Storage (nunca un prefijo armado con basura)", async () => {
+    const s = fakeStorage();
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    expect(await removeLessonFilesUnder("", undefined)).toBe(0);
+    expect(await removeLessonFilesUnder(COURSE, "../otro")).toBe(0);
+    expect(s.bucket.list).not.toHaveBeenCalled();
+  });
+});
+
+/** Cliente de service_role para la ruta: bloque y curso por tabla, Storage firmado. */
+function fakeRouteService(block: Result, course: Result = { data: { pdf_download_enabled: false }, error: null }) {
+  const s = fakeStorage();
+  const selects: Record<string, string> = {};
+  const from = vi.fn((table: string) => {
+    const b = {
+      select: (cols: string) => ((selects[table] = cols), b),
+      eq: () => b,
+      maybeSingle: async () => (table === "lesson_blocks" ? block : course),
+    };
+    return b;
+  });
+  return { client: { from, storage: s.storage }, bucket: s.bucket, from, selects };
+}
+
+const ACCESS = { lessonId: LESSON, courseId: COURSE, hasAccess: true, userId: USER };
+const PDF_BLOCK = { lesson_id: LESSON, type: "pdf", file_path: PATH, file_name: "Apunte de casas.pdf" };
+
+describe("getLessonFileRedirect", () => {
+  let rpc: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    getLessonAccess.mockReset();
+    createServiceRoleClient.mockReset();
+    rpc = vi.fn(async () => ({ data: true, error: null }));
+    createClient.mockReset().mockResolvedValue({ rpc });
+  });
+
+  it("con acceso: firma 60 s para abrir en linea (sin download)", async () => {
+    getLessonAccess.mockResolvedValue(ACCESS);
+    const svc = fakeRouteService({ data: PDF_BLOCK, error: null });
+    createServiceRoleClient.mockReturnValue(svc.client);
+    expect(await getLessonFileRedirect(LESSON, BLOCK, false)).toBe(SIGNED_READ);
+    expect(rpc).toHaveBeenCalledWith("can_read_lesson_blocks", { p_course_id: COURSE, p_lesson_id: LESSON });
+    expect(svc.bucket.createSignedUrl).toHaveBeenCalledWith(PATH, 60);
+    expect(svc.from).not.toHaveBeenCalledWith("courses");
+  });
+
+  it("descarga con el curso que lo permite: firma con el nombre para mostrar", async () => {
+    getLessonAccess.mockResolvedValue(ACCESS);
+    const svc = fakeRouteService({ data: PDF_BLOCK, error: null }, { data: { pdf_download_enabled: true }, error: null });
+    createServiceRoleClient.mockReturnValue(svc.client);
+    expect(await getLessonFileRedirect(LESSON, BLOCK, true)).toBe(SIGNED_READ);
+    expect(svc.bucket.createSignedUrl).toHaveBeenCalledWith(PATH, 60, { download: "Apunte de casas.pdf" });
+    expect(svc.selects.courses).toBe("pdf_download_enabled");
+  });
+
+  it("descarga con el curso que no lo permite (o sin fila): null, sin firmar", async () => {
+    for (const course of [{ data: { pdf_download_enabled: false }, error: null }, { data: null, error: null }]) {
+      getLessonAccess.mockResolvedValue(ACCESS);
+      const svc = fakeRouteService({ data: PDF_BLOCK, error: null }, course);
+      createServiceRoleClient.mockReturnValue(svc.client);
+      expect(await getLessonFileRedirect(LESSON, BLOCK, true)).toBeNull();
+      expect(svc.bucket.createSignedUrl).not.toHaveBeenCalled();
+    }
+  });
+
+  it("sin acceso o leccion invisible: null sin crear service_role ni preguntar la regla", async () => {
+    for (const access of [null, { ...ACCESS, hasAccess: false }]) {
+      getLessonAccess.mockResolvedValue(access);
+      expect(await getLessonFileRedirect(LESSON, BLOCK, false)).toBeNull();
+    }
+    expect(createServiceRoleClient).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("preview sin sesion: null (can_read_lesson_blocks no existe para anon)", async () => {
+    getLessonAccess.mockResolvedValue({ ...ACCESS, userId: null });
+    expect(await getLessonFileRedirect(LESSON, BLOCK, false)).toBeNull();
+    expect(createServiceRoleClient).not.toHaveBeenCalled();
+  });
+
+  it("la regla de lectura de bloques dice que no (preview de curso no legible): null sin service_role", async () => {
+    getLessonAccess.mockResolvedValue(ACCESS);
+    rpc.mockResolvedValue({ data: false, error: null });
+    expect(await getLessonFileRedirect(LESSON, BLOCK, false)).toBeNull();
+    expect(createServiceRoleClient).not.toHaveBeenCalled();
+  });
+
+  it("error de la regla: lanza sin el mensaje del motor", async () => {
+    getLessonAccess.mockResolvedValue(ACCESS);
+    rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "permission denied for function" } });
+    const err = (await getLessonFileRedirect(LESSON, BLOCK, false).catch((e: unknown) => e)) as Error;
+    expect(err.message).toContain("42501");
+    expect(err.message).not.toContain("permission denied");
+  });
+
+  it.each([
+    ["inexistente", null],
+    ["de otra leccion", { ...PDF_BLOCK, lesson_id: OTHER_LESSON }],
+    ["que no es pdf", { ...PDF_BLOCK, type: "image", file_path: PATH.replace(".pdf", ".png") }],
+    ["sin archivo", { ...PDF_BLOCK, file_path: null, file_name: null }],
+    ["con una ruta de otra leccion (defensa en profundidad del CHECK)", { ...PDF_BLOCK, file_path: `lessons/${COURSE}/${OTHER_LESSON}/${UUID_A}.pdf` }],
+  ])("bloque %s: null sin firmar", async (_n, data) => {
+    getLessonAccess.mockResolvedValue(ACCESS);
+    const svc = fakeRouteService({ data, error: null }, { data: { pdf_download_enabled: true }, error: null });
+    createServiceRoleClient.mockReturnValue(svc.client);
+    expect(await getLessonFileRedirect(LESSON, BLOCK, false)).toBeNull();
+    expect(await getLessonFileRedirect(LESSON, BLOCK, true)).toBeNull();
+    expect(svc.bucket.createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("lee del bloque solo lesson_id, type, file_path y file_name", async () => {
+    getLessonAccess.mockResolvedValue(ACCESS);
+    const svc = fakeRouteService({ data: PDF_BLOCK, error: null });
+    createServiceRoleClient.mockReturnValue(svc.client);
+    await getLessonFileRedirect(LESSON, BLOCK, false);
+    expect(svc.selects.lesson_blocks).toBe("lesson_id, type, file_path, file_name");
+  });
+
+  it("error de la base o de la firma: lanza sin el mensaje del motor", async () => {
+    getLessonAccess.mockResolvedValue(ACCESS);
+    const svc = fakeRouteService({ data: null, error: { code: "22P02", message: "invalid input syntax" } });
+    createServiceRoleClient.mockReturnValue(svc.client);
+    const err = (await getLessonFileRedirect(LESSON, BLOCK, false).catch((e: unknown) => e)) as Error;
+    expect(err.message).toContain("22P02");
+    expect(err.message).not.toContain("invalid input");
+
+    const svc2 = fakeRouteService({ data: PDF_BLOCK, error: null });
+    svc2.bucket.createSignedUrl.mockResolvedValue({ data: null, error: { message: "Object not found" } });
+    createServiceRoleClient.mockReturnValue(svc2.client);
+    await expect(getLessonFileRedirect(LESSON, BLOCK, false)).rejects.toThrow();
+  });
+});
