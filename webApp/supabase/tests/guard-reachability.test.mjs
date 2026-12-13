@@ -1082,7 +1082,8 @@ describe('ADR-011 · lecciones por bloques: el camino legitimo pasa', () => {
       [ID.courseA, LECTURA],
     );
     assert.equal(pdf.ok, true, pdf.message);
-    const ruta = (n) => `lessons/${ID.courseA}/${LECTURA}/${n}.pdf`;
+    // 0084: el archivo se llama <uuid>.pdf, dentro de la carpeta de su leccion.
+    const ruta = (n) => `lessons/${ID.courseA}/${LECTURA}/${n}0000000-0000-4000-8000-000000000000.pdf`;
     const sube = await asService(db, () => attempt(db,
       `update public.lesson_blocks set file_path = $1, file_name = 'Apunte.pdf', size_bytes = 100 where id = $2 returning id`,
       [ruta('a'), pdf.rows[0].id]));

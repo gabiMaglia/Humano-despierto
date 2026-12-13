@@ -32,7 +32,16 @@ const L = {
 };
 const VIDEO_MIXTA = 'mQw4w9WgXcQ';
 const DURACION_MIXTA = 600;
-const RUTA = (leccion, nombre) => `lessons/${ID.courseA}/${leccion}/${nombre}`;
+// T-120 (0084): el archivo se llama `<uuid>.<ext>`. El uuid sale del nombre legible del fixture, asi
+// cada nombre da siempre la misma ruta y dos nombres distintos no chocan en `lesson_blocks_file_path_key`.
+const UUID_DE = (nombre) => {
+  const hex = Buffer.from(nombre).toString('hex').padEnd(32, '0').slice(0, 32);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
+};
+const RUTA = (leccion, nombre) => {
+  const punto = nombre.lastIndexOf('.');
+  return `lessons/${ID.courseA}/${leccion}/${UUID_DE(nombre.slice(0, punto))}${nombre.slice(punto)}`;
+};
 
 const comoOwner = async (db, sql, params = []) => {
   await db.exec('reset role;');
@@ -919,7 +928,7 @@ describe('T-119 · controles de mutacion', () => {
       `drop trigger lesson_blocks_guard on public.lesson_blocks;`,
     ]);
     const r = await asUser(db, DUENA, () =>
-      attempt(db, `update public.lesson_blocks set file_path = 'lessons/robado.pdf' where lesson_id = $1 and type = 'pdf' returning id`, [L.lectura]),
+      attempt(db, `update public.lesson_blocks set file_path = $2 where lesson_id = $1 and type = 'pdf' returning id`, [L.lectura, RUTA(L.lectura, 'robado.pdf')]),
     );
     assert.equal(r.rows?.length, 1, `no era el guard: ${r.message}`);
     await db.close();
