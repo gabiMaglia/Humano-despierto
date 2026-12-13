@@ -7,7 +7,7 @@ import { lessonTextExtensions } from "@/lib/lesson-blocks/editor-extensions";
 import RichTextToolbar from "./RichTextToolbar";
 
 // Mismo aspecto que `LessonText` (la vista de la alumna): título, listas y cita con las mismas clases.
-// Las reglas de `ProseMirror` que Tiptap inyectaría (`injectCSS`) van por clases: la CSP no admite <style> sin nonce.
+// Las reglas de ProseMirror que Tiptap inyectaría (`injectCSS`) van por clases de los tokens: no se inyecta ningún <style> ni hay estilos en línea.
 const CONTENT_CLASS = [
   "relative",
   "min-h-40 rounded-md border border-suave bg-papel px-3 py-2 text-tinta leading-relaxed",
