@@ -77,6 +77,22 @@ covered by mutation tests that fail loudly if you regress them.
    `diario_posts.cover_path` is tied to `diario/<post_id>/` by `diario_posts_cover_path_no_locator`
    (B3); there is no Storage policy for `diario/`: upload, sign (panel) and delete go through
    `service_role` after `assertOwnsPost`.
+   **Lesson files live in their own private bucket `lesson-files`** (migration 0084, ADR-019): no
+   Storage policy at all, so no session reads, lists, signs, uploads or deletes there. A PDF of up to
+   25 MiB does not fit a Server Action, so the upload has three steps: `requestBlockUploadAction`
+   (teacher + `assertOwnsCourse`) checks the declared type and size and returns a signed upload URL
+   (2 h, no upsert) for `lessons/<course_id>/<lesson_id>/<uuid>.<ext>`, a path the server chose; the
+   browser uploads straight to Storage; `finalizeBlockUploadAction` reads the stored size and MIME
+   (`info`) and the first bytes (`Range`, body cut after 16 bytes) and only then writes `file_path`,
+   `file_name` (sanitized; a locator-looking name becomes «documento.pdf») and `size_bytes`, with an
+   UPDATE conditioned on the previous path (race), deleting the old object afterwards. A failed check
+   deletes the object. `lesson_blocks.file_path` is tied to its own course and lesson and to the
+   block type's extension by the CHECK `lesson_blocks_file_path_shape`, also for `service_role`, and
+   one object belongs to one block (`lesson_blocks_file_path_key`). The PDF is served only by
+   `GET /leccion/[id]/archivo/[blockId]`: `getLessonAccess`, then `can_read_lesson_blocks` with the
+   session (so a preview without session gets no PDF), then `service_role`; a 60 s signed URL, with
+   `download` only if `courses.pdf_download_enabled`. The CSP did not change: the upload goes to the
+   Supabase origin already in `connect-src`.
    Every `uploads` URL is signed server-side for 1 h; public pages sign through
    `signPublicUploadUrls`, which calls `connection()`: a page that shows a signed URL must never
    be prerendered.

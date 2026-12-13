@@ -2,7 +2,7 @@
 
 Guidance for Claude Code when working in this repository.
 
-> **Every claim in this file was verified against the repo on 2026-11-08** (T-024; previously T-038); counts, migrations and the session rules updated on 2026-11-13 (T-096, T-097, T-098) and 2026-12-12 (T-119, lesson blocks); natal-chart position texts on 2026-11-18 (T-101). Split into `docs/claude/` on 2026-11-18. If you change
+> **Every claim in this file was verified against the repo on 2026-11-08** (T-024; previously T-038); counts, migrations and the session rules updated on 2026-11-13 (T-096, T-097, T-098) and 2026-12-12 (T-119, lesson blocks; T-120, lesson files); natal-chart position texts on 2026-11-18 (T-101). Split into `docs/claude/` on 2026-11-18. If you change
 > the code, change this file or the `docs/claude/` file that covers it — a wrong guide is worse than none, because it is trusted.
 
 ## What this is
@@ -69,7 +69,7 @@ npm run test:e2e # Playwright; needs `npx supabase start`; starts its own `next 
 cd webApp/supabase
 npm install
 npm run places:load  # loads `places` from GeoNames (CC BY): local via `docker exec`, cloud via DATABASE_URL (needs psql)
-npm test         # 1121 tests, ~1-4 min, no Docker and no credentials needed
+npm test         # 1141 tests, ~1-4 min, no Docker and no credentials needed
 ```
 Runs against **PGlite** (embedded Postgres). Migrations in `migrations/` apply in filename order.
 
@@ -90,7 +90,7 @@ Full text, with the reason for each, in `docs/claude/security-and-auth.md` and `
 - **Backend lives inside Next.js** (ADR-001): Server Actions + Route Handlers, logic in `src/lib/server/` with `import 'server-only'`. Two Supabase clients, never mixed: session (RLS) for ordinary work, `service_role` only for privileged operations.
 - **Grants:** `REVOKE ALL` then `GRANT` per column; a new column is granted by hand in the migration that adds it; applied migrations are never edited.
 - **RLS reads `profiles.role`, never the JWT claim** (the claim is for routing only).
-- **Paid-content locators and personal data are `service_role` only** (`lessons.video_id`, `lesson_resources.*`, `lesson_blocks.file_path`, `profiles.phone/birth_date`, `enrollments.decided_reason`, `natal_charts` writes). No session writes to the `uploads` bucket.
+- **Paid-content locators and personal data are `service_role` only** (`lessons.video_id`, `lesson_resources.*`, `lesson_blocks.file_path`, `profiles.phone/birth_date`, `enrollments.decided_reason`, `natal_charts` writes). No session writes to the `uploads` bucket; `lesson-files` has no Storage policy at all (the browser uploads with a signed URL for a path the server chose, ADR-019).
 - **Every client-triggerable write is rate-limited** (`withRateLimit`, `src/lib/rate-limit/coverage.test.ts` enforces it). Server Actions return `actionError(err, msg)`, never the engine's message.
 - **Never make a page static**: the CSP nonce needs `await connection()`.
 - **`lesson_progress.completed` and `lessons.has_reading` are derived**, with no `service_role` bypass (ADR-007, ADR-018); money and time are integers in their smallest unit.
