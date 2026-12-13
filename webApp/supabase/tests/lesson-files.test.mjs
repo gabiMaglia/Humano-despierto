@@ -19,6 +19,9 @@ const L1 = '61200000-0000-4000-8000-000000000001';
 const L2 = '61200000-0000-4000-8000-000000000002';
 const UUID_A = 'a1b2c3d4-0000-4000-8000-00000000000a';
 const UUID_B = 'b1b2c3d4-0000-4000-8000-00000000000b';
+// M3 (ronda 2): cada caso toca UNA parte del patron, para que una mutacion de esa parte no la salve otra.
+const SOLO_PRIMER_GRUPO_MAYUS = 'B1B2C3D4-0000-4000-8000-00000000000b';
+const ULTIMO_GRUPO_13 = 'b1b2c3d4-0000-4000-8000-00000000000bb';
 const ruta = (leccion, archivo, curso = ID.courseA) => `lessons/${curso}/${leccion}/${archivo}`;
 
 const comoOwner = async (db, sql, params = []) => {
@@ -89,6 +92,10 @@ describe('T-120 · lesson_blocks.file_path atado a la fila', () => {
     ['ruta con texto antes', L1, pdf(`x${ruta(L1, `${UUID_B}.pdf`)}`)],
     ['ruta con texto despues', L1, pdf(`${ruta(L1, `${UUID_B}.pdf`)}.exe`)],
     ['salto de linea al final', L1, pdf(`${ruta(L1, `${UUID_B}.pdf`)}\n`)],
+    ['M3 · solo el primer grupo en mayusculas', L1, pdf(ruta(L1, `${SOLO_PRIMER_GRUPO_MAYUS}.pdf`))],
+    ['M3 · otro caracter en lugar del punto (pdf)', L1, pdf(ruta(L1, `${UUID_B}Xpdf`))],
+    ['M3 · otro caracter en lugar del punto (imagen)', L1, imagen(ruta(L1, `${UUID_B}xpng`))],
+    ['M3 · ultimo grupo de 13 caracteres', L1, pdf(ruta(L1, `${ULTIMO_GRUPO_13}.pdf`))],
   ];
   for (const [nombre, leccion, cols] of rechazos) {
     test(`rechaza (23514, tambien a service_role): ${nombre}`, async () => {
@@ -133,6 +140,28 @@ describe('T-120 · controles de mutacion', () => {
     assert.equal(r.ok, true, `no era el CHECK lo que la cortaba: ${r.message}`);
     await db.close();
   });
+
+  // M3: el mismo CHECK con UNA parte aflojada. Si el caso de arriba la mata, aca tiene que entrar.
+  const checkCon = (uuid, punto) => [
+    `alter table public.lesson_blocks drop constraint lesson_blocks_file_path_shape;`,
+    `alter table public.lesson_blocks add constraint lesson_blocks_file_path_shape check (
+       file_path is null or file_path ~ ('^lessons/' || course_id::text || '/' || lesson_id::text ||
+       '/${uuid}${punto}' || case when type = 'pdf' then 'pdf' else '(jpg|png|webp)' end || '$'));`,
+  ];
+  const G = '[0-9a-f]{4}';
+  const mutaciones = [
+    ['primer grupo acepta mayusculas', checkCon(`[0-9a-fA-F]{8}-${G}-${G}-${G}-[0-9a-f]{12}`, '\\.'), pdf(ruta(L1, `${SOLO_PRIMER_GRUPO_MAYUS}.pdf`))],
+    ['punto sin escapar', checkCon(`[0-9a-f]{8}-${G}-${G}-${G}-[0-9a-f]{12}`, '.'), pdf(ruta(L1, `${UUID_B}Xpdf`))],
+    ['ultimo grupo sin tope', checkCon(`[0-9a-f]{8}-${G}-${G}-${G}-[0-9a-f]{12,}`, '\\.'), pdf(ruta(L1, `${ULTIMO_GRUPO_13}.pdf`))],
+  ];
+  for (const [nombre, sqls, cols] of mutaciones) {
+    test(`M3 · con el CHECK mutado (${nombre}) el caso entra`, async () => {
+      const db = await conMutacion(sqls);
+      const r = await insertar(db, L1, cols);
+      assert.equal(r.ok, true, `la mutacion no lo deja pasar: ${r.message}`);
+      await db.close();
+    });
+  }
 
   test('sin lesson_blocks_file_path_key, dos bloques apuntan al mismo objeto', async () => {
     const db = await conMutacion([`drop index public.lesson_blocks_file_path_key;`]);

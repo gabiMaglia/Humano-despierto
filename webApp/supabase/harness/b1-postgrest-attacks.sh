@@ -507,6 +507,15 @@ else
   LEE=$(curl -s -o /dev/null -w '%{http_code}' "$API/storage/v1$URL_SUB" -H "apikey: $ANON")
   if [ "${LEE:0:1}" != "2" ]; then printf '  ok    %-52s HTTP %s\n' "(lf10c) el token de subida no lee" "$LEE"
   else printf '  FALLA %-52s HTTP %s\n' "(lf10c) el token de subida lee el objeto" "$LEE"; fallos=$((fallos+1)); fi
+  # (lf10d) El token se firmo sin upsert: pedirlo en la subida no lo habilita. Si lo hiciera, quien
+  # tiene la URL (2 h) podria cambiar los bytes de un archivo ya verificado y adjuntado (ADR-019).
+  ANTES=$(q "select metadata->>'size' from storage.objects where bucket_id='lesson-files' and name='$PDF_LF2';")
+  PISA=$(printf '%%PDF-1.4\n%%otro contenido mas largo\n' | curl -s -o /dev/null -w '%{http_code}' -X PUT \
+    "$API/storage/v1$URL_SUB" -H "apikey: $ANON" -H "Content-Type: application/pdf" -H "x-upsert: true" --data-binary @-)
+  DESPUES=$(q "select metadata->>'size' from storage.objects where bucket_id='lesson-files' and name='$PDF_LF2';")
+  if [ "${PISA:0:1}" = "4" ] && [ -n "$ANTES" ] && [ "$ANTES" = "$DESPUES" ]; then
+    printf '  ok    %-52s HTTP %s, %s bytes intactos\n' "(lf10d) el token con x-upsert: true no pisa" "$PISA" "$DESPUES"
+  else printf '  FALLA %-52s HTTP %s, tamaño %s -> %s\n' "(lf10d) el token con x-upsert: true" "$PISA" "${ANTES:-?}" "${DESPUES:-?}"; fallos=$((fallos+1)); fi
 fi
 borrar_lf "$PDF_LF" "$SRV" >/dev/null; borrar_lf "$PDF_LF2" "$SRV" >/dev/null
 
