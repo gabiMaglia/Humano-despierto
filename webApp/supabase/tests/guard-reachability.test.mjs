@@ -113,6 +113,9 @@ const CASOS = {
   lesson_blocks_locator_guard: 'la docente escribe texto, alt y pie con prosa normal; service_role nombra el pdf',
   lesson_blocks_sync_has_reading: 'editar y borrar bloques de una leccion publicada con lectura de sobra pasa; borrar la leccion entera pasa',
   lessons_derive_has_reading: 'la docente renombra una leccion y service_role publica una de lectura',
+  // --- T-120 ronda 3 · rutas retiradas (ADR-019)
+  lesson_blocks_file_path_not_retired: 'service_role adjunta, reemplaza y vuelve a escribir la misma ruta; la duena borra el bloque',
+  lesson_blocks_retire_file_path: 'borrar un bloque con archivo y borrar la leccion entera pasan',
   // --- T-049 · invitaciones
   teacher_invitations_guard: 'service_role crea, revoca y acepta; borrar la cuenta de quien invito o acepto',
 };
@@ -1082,7 +1085,8 @@ describe('ADR-011 · lecciones por bloques: el camino legitimo pasa', () => {
       [ID.courseA, LECTURA],
     );
     assert.equal(pdf.ok, true, pdf.message);
-    const ruta = (n) => `lessons/${ID.courseA}/${LECTURA}/${n}.pdf`;
+    // 0084: el archivo se llama <uuid>.pdf, dentro de la carpeta de su leccion.
+    const ruta = (n) => `lessons/${ID.courseA}/${LECTURA}/${n}0000000-0000-4000-8000-000000000000.pdf`;
     const sube = await asService(db, () => attempt(db,
       `update public.lesson_blocks set file_path = $1, file_name = 'Apunte.pdf', size_bytes = 100 where id = $2 returning id`,
       [ruta('a'), pdf.rows[0].id]));
@@ -1093,6 +1097,44 @@ describe('ADR-011 · lecciones por bloques: el camino legitimo pasa', () => {
     assert.equal(cambia.rows?.length, 1, `service_role no pudo reemplazar el archivo: ${cambia.message}`);
     const borra = await comoDuena(`delete from public.lesson_blocks where id = $1 returning id`, [alta.rows[0].id]);
     assert.equal(borra.rows?.length, 1, borra.message);
+  });
+
+  // T-120 r3: el lado legitimo de las rutas retiradas. Ruta nueva cada vez: una retirada no vuelve.
+  const rutaR3 = (n) => `lessons/${ID.courseA}/${LECTURA}/${n}1200000-0000-4000-8000-000000000000.pdf`;
+  test(`lesson_blocks_file_path_not_retired · ${CASOS.lesson_blocks_file_path_not_retired}`, async () => {
+    const pdf = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type) values ($1, $2, 20, 'pdf') returning id`,
+      [ID.courseA, LECTURA],
+    );
+    assert.equal(pdf.ok, true, pdf.message);
+    const id = pdf.rows[0].id;
+    for (const [paso, ruta] of [['adjunta', rutaR3('c')], ['reemplaza', rutaR3('d')], ['reescribe la misma', rutaR3('d')]]) {
+      const r = await asService(db, () => attempt(db,
+        `update public.lesson_blocks set file_path = $1, file_name = 'Apunte.pdf', size_bytes = 100 where id = $2 returning id`,
+        [ruta, id]));
+      assert.equal(r.rows?.length, 1, `service_role no pudo (${paso}): ${r.message}`);
+    }
+    const borra = await comoDuena(`delete from public.lesson_blocks where id = $1 returning id`, [id]);
+    assert.equal(borra.rows?.length, 1, borra.message);
+  });
+
+  test(`lesson_blocks_retire_file_path · ${CASOS.lesson_blocks_retire_file_path}`, async () => {
+    const LR3 = '61200000-0000-4000-8000-000000000033';
+    await db.exec('reset role;');
+    await db.query(`insert into public.lessons (id, course_id, module_id, position, title) values ($1, $2, $3, 40, 'Borrable')`,
+      [LR3, ID.courseA, ID.moduleA]);
+    const ruta = (n) => `lessons/${ID.courseA}/${LR3}/${n}1200000-0000-4000-8000-000000000000.pdf`;
+    const alta = (n) => asService(db, () => attempt(db,
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, file_path, file_name, size_bytes)
+       values ($1, $2, $3, 'pdf', $4, 'A.pdf', 10) returning id`, [ID.courseA, LR3, n, ruta(String(n))]));
+    const uno = await alta(1);
+    assert.equal(uno.ok, true, uno.message);
+    assert.equal((await alta(2)).ok, true);
+    const borra = await comoDuena(`delete from public.lesson_blocks where id = $1 returning id`, [uno.rows[0].id]);
+    assert.equal(borra.rows?.length, 1, borra.message);
+    await db.exec('reset role;');
+    const leccion = await attempt(db, `delete from public.lessons where id = $1 returning id`, [LR3]);
+    assert.equal(leccion.rows?.length, 1, leccion.message);
   });
 
   test(`lesson_blocks_max · ${CASOS.lesson_blocks_max}`, async () => {

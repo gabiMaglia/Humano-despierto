@@ -68,6 +68,27 @@
   `components/teacher/DeleteConfirm.tsx`), with the number of students with progress counted on the
   server (`getStudentProgressCounts`, service_role after `assertOwnsCourse`). There is no DB guard:
   the cascade still deletes their progress, notes and questions.
+- **Lesson files can be orphaned** (T-120, ADR-019): an object uploaded to `lesson-files` and never
+  confirmed (tab closed; a confirmation rejected for anything but its content, which on purpose
+  deletes nothing; or the 2 h upload token reused after the server deleted the object) stays under `lessons/<course>/<lesson>/` with no row. There
+  is no periodic sweep. `removeLessonFilesUnder(courseId, lessonId?)` walks Storage, not the table, so
+  deleting the lesson or the course collects them, once piece 3 wires it into those deletes (today
+  `deleteLessonAction` and `deleteCourseAction` do not call it yet). A failed delete logs
+  `lesson_files_orphan` / `lesson_files_cleanup_failed`. `removeLessonFilesUnder` refuses while the
+  lesson or course still exists (a confirmation in flight could attach an object the sweep deletes).
+  Retired paths whose object was not deleted yet (`lesson_file_retired.object_removed_at is null`)
+  are cleaned by `sweepRetiredLessonFiles(limit)`, which nothing calls yet (piece 3 decides). The
+  2 h upload token can recreate the object of a retired path after it was deleted: an orphan only
+  the folder sweep collects.
+- **«Abrir PDF» uses the browser's viewer** (design §6, accepted for stage 1): a student with access
+  can save the PDF from there even when the course does not allow downloads; turning downloads off
+  only removes the `?descargar=1` link. `download` is not part of the Storage signature, so the
+  open URL (60 s) also accepts it appended by hand (ADR-019 (7)).
+- **The PDF check is the `%PDF-` signature at byte 0 only** (T-120, ADR-019): a polyglot that starts
+  with `%PDF-` and carries HTML passes. Storage serves it as `application/pdf` from the Supabase
+  domain, not the site's. The signed URL lives 60 s: enough to start reading a
+  large PDF, not to resume a cut download later (the route signs a new one on each request).
+  A preview lesson opened without a session shows no PDF (the block-reading rule has no `anon`).
 - **Founder content is on HOLD** (B4): the flag and the card exist, but no founder profile is
   seeded; the owner loads her own photo and bio. `/guias` shows only the grid until the admin
   marks her.
