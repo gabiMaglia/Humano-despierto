@@ -809,6 +809,9 @@ describe("getLessonBlockRedirect", () => {
     ["de otra leccion", { ...PDF_BLOCK, lesson_id: OTHER_LESSON }],
     ["de tipo texto", { ...PDF_BLOCK, type: "text", file_path: null, file_name: null }],
     ["de tipo video", { ...PDF_BLOCK, type: "video", file_path: null, file_name: null }],
+    // D3 (QA T-122): con ruta valida, lo unico que los frena es el tipo del bloque.
+    ["de tipo texto con una ruta de archivo valida", { ...PDF_BLOCK, type: "text" }],
+    ["de tipo video con una ruta de archivo valida", { ...PDF_BLOCK, type: "video" }],
     ["sin archivo", { ...PDF_BLOCK, file_path: null, file_name: null }],
     ["con una ruta de otra leccion (defensa en profundidad del CHECK)", { ...PDF_BLOCK, file_path: `lessons/${COURSE}/${OTHER_LESSON}/${UUID_A}.pdf` }],
   ])("bloque %s: null sin firmar", async (_n, data) => {

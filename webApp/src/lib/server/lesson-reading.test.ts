@@ -14,8 +14,8 @@ const ROWS = [
 ];
 
 // Registra cada llamada de la cadena para poder afirmar que columnas y filtros se pidieron.
-function fakeClient(tables: Record<string, unknown>) {
-  const calls: { table: string; select?: string; filters: [string, unknown][]; inType?: string[] }[] = [];
+function fakeClient(tables: Record<string, unknown>, lockedCount = 0) {
+  const calls: { table: string; select?: string; head?: boolean; filters: [string, unknown][]; inType?: string[]; notNull?: unknown[] }[] = [];
   return {
     calls,
     client: {
@@ -23,7 +23,8 @@ function fakeClient(tables: Record<string, unknown>) {
         const call: (typeof calls)[number] = { table, filters: [] };
         calls.push(call);
         const b: Record<string, unknown> = {
-          select(s: string) { call.select = s; return b; },
+          select(s: string, opts?: { head?: boolean }) { call.select = s; call.head = opts?.head; return b; },
+          not(...args: unknown[]) { call.notNull = args; return Promise.resolve({ count: lockedCount, error: null }); },
           eq(k: string, v: unknown) { call.filters.push([k, v]); return b; },
           in(_k: string, v: string[]) { call.inType = v; return b; },
           order() { return Promise.resolve({ data: tables[table], error: null }); },
@@ -51,7 +52,7 @@ describe("getReaderBlocks", () => {
     expect(out.blocks[1]).toMatchObject({ downloadHref: `/leccion/${LESSON}/archivo/p?descargar=1` });
   });
 
-  it("sin sesion (preview) lee con service_role SOLO texto y video, y cuenta lo bloqueado", async () => {
+  it("sin sesion (preview) lee con service_role SOLO texto y video, y trae el conteo de lo bloqueado", async () => {
     const session = fakeClient({ courses: { pdf_download_enabled: false } });
     const service = fakeClient({ lesson_blocks: ROWS.slice(0, 1) });
     createClient.mockResolvedValue(session.client);
@@ -62,5 +63,45 @@ describe("getReaderBlocks", () => {
     expect(call.select).not.toContain("file_path");
     expect(call.filters).toContainEqual(["lesson_id", LESSON]);
     expect(out.blocks).toEqual([{ id: "t", type: "text", body: "hola" }]);
+    expect(out.lockedBlocks).toBe(0);
+  });
+
+  it("D2 · con sesion y el curso sin descarga, el PDF no ofrece descargar", async () => {
+    const f = fakeClient({ lesson_blocks: ROWS, courses: { pdf_download_enabled: false } });
+    createClient.mockResolvedValue(f.client);
+    const out = await getReaderBlocks(access("u1"), false);
+    expect(out.blocks[1]).toMatchObject({ type: "pdf", downloadHref: null });
+  });
+
+  it("D1 · sin sesion cuenta (sin leer columnas) las imagenes y PDF con archivo, aunque no haya texto", async () => {
+    const session = fakeClient({ courses: { pdf_download_enabled: false } });
+    const service = fakeClient({ lesson_blocks: [] }, 3);
+    createClient.mockResolvedValue(session.client);
+    createServiceRoleClient.mockReturnValue(service.client);
+    const out = await getReaderBlocks(access(null), false);
+    expect(out.lockedBlocks).toBe(3);
+    expect(out.blocks).toEqual([]);
+    const count = service.calls.find((c) => c.head)!;
+    expect(count.table).toBe("lesson_blocks");
+    expect(count.select).toBe("id");
+    expect(count.inType).toEqual(["image", "pdf"]);
+    expect(count.notNull).toEqual(["size_bytes", "is", null]);
+    expect(count.filters).toContainEqual(["lesson_id", LESSON]);
+    expect(JSON.stringify(out)).not.toMatch(/file_path|file_name/);
+  });
+
+  it("D1 · con sesion no se cuenta nada como bloqueado", async () => {
+    const f = fakeClient({ lesson_blocks: ROWS, courses: { pdf_download_enabled: true } });
+    createClient.mockResolvedValue(f.client);
+    expect((await getReaderBlocks(access("u1"), false)).lockedBlocks).toBe(0);
+  });
+
+  it("C7 · sin sesion, aunque llegara una fila image/pdf, no se dibuja (el visitante nunca ve archivos)", async () => {
+    const session = fakeClient({ courses: { pdf_download_enabled: true } });
+    const service = fakeClient({ lesson_blocks: ROWS }, 1);
+    createClient.mockResolvedValue(session.client);
+    createServiceRoleClient.mockReturnValue(service.client);
+    const out = await getReaderBlocks(access(null), false);
+    expect(out.blocks.map((b) => b.type)).toEqual(["text"]);
   });
 });

@@ -26,7 +26,7 @@ import { ButtonLink } from "@/components/atoms/Button";
 import { LESSON_READER } from "@/content/lesson-reader";
 import { splitLeadingVideo } from "@/lib/lesson-blocks/reader";
 import { resolveClosingHref } from "@/app/leccion/[id]/actions";
-import { completionState, isVideoWatched } from "@/lib/lesson-blocks/completion";
+import { autoplayAllowed, completionState, isVideoWatched } from "@/lib/lesson-blocks/completion";
 import type { LessonPlayerData } from "@/lib/server/lesson-player";
 
 const AUTOPLAY_SECONDS = 5;
@@ -111,7 +111,7 @@ export default function LessonPlayer({ data, startSeconds = null }: Props) {
       await progress.settle();
       if (!live) return;
       if (nextHref) {
-        if (autoplay) setCountdown(AUTOPLAY_SECONDS);
+        if (autoplayAllowed({ autoplay, hasReading: data.hasReading, readConfirmed: read.confirmed })) setCountdown(AUTOPLAY_SECONDS);
       } else {
         const href = data.isAuthenticated
           ? await resolveClosingHref(data.courseId)
@@ -171,7 +171,14 @@ export default function LessonPlayer({ data, startSeconds = null }: Props) {
           </div>
         )}
         {ended && (
-          <EndCard next={next} closingHref={closing} countdown={countdown} onCancel={() => setCountdown(null)} onGo={goTo} />
+          <EndCard
+            next={next}
+            closingHref={closing}
+            countdown={countdown}
+            onCancel={() => setCountdown(null)}
+            onGo={goTo}
+            readingPending={data.hasReading && !read.confirmed}
+          />
         )}
       </div>
 
