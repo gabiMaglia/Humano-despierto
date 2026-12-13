@@ -99,7 +99,13 @@ covered by mutation tests that fail loudly if you regress them.
    That makes deleting a replaced object always safe (the compare-and-set alone missed an A→B→A
    retry). `lesson_file_retired` is `service_role` only (select, and update of
    `object_removed_at`); its rows are never deleted. `removeLessonFilesUnder` refuses while the
-   lesson or course row still exists. `lesson_blocks.file_path` is tied to its own course and lesson and to the
+   lesson or course row still exists; the deletes call it after the row is gone, then
+   `sweepRetiredLessonFiles(50)` (T-121). The owner teacher sees her block files only through
+   `GET /panel/docente/cursos/[courseId]/lecciones/[lessonId]/archivo/[blockId]` (`requireTeacher` +
+   `assertOwnsCourse` in the `try`, same lesson, `pdf`/`image`, path shape; 302 to a 60 s signed URL,
+   any other case the same empty 403); the editor's props carry no `file_path`. Block writes go
+   through the session (RLS); moving is the RPC `move_lesson_block` (0085, INVOKER, `authenticated`
+   only), one statement. `lesson_blocks.file_path` is tied to its own course and lesson and to the
    block type's extension by the CHECK `lesson_blocks_file_path_shape`, also for `service_role`, and
    one object belongs to one block (`lesson_blocks_file_path_key`). The PDF is served only by
    `GET /leccion/[id]/archivo/[blockId]`: `getLessonAccess`, then `can_read_lesson_blocks` with the

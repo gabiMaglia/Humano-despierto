@@ -2,7 +2,7 @@
 
 Guidance for Claude Code when working in this repository.
 
-> **Every claim in this file was verified against the repo on 2026-11-08** (T-024; previously T-038); counts, migrations and the session rules updated on 2026-11-13 (T-096, T-097, T-098) and 2026-12-12 (T-119, lesson blocks; T-120, lesson files); natal-chart position texts on 2026-11-18 (T-101). Split into `docs/claude/` on 2026-11-18. If you change
+> **Every claim in this file was verified against the repo on 2026-11-08** (T-024; previously T-038); counts, migrations and the session rules updated on 2026-11-13 (T-096, T-097, T-098) and 2026-12-12 (T-119, lesson blocks; T-120, lesson files) and 2026-12-13 (T-121, block editor); natal-chart position texts on 2026-11-18 (T-101). Split into `docs/claude/` on 2026-11-18. If you change
 > the code, change this file or the `docs/claude/` file that covers it — a wrong guide is worse than none, because it is trusted.
 
 ## What this is
@@ -69,7 +69,7 @@ npm run test:e2e # Playwright; needs `npx supabase start`; starts its own `next 
 cd webApp/supabase
 npm install
 npm run places:load  # loads `places` from GeoNames (CC BY): local via `docker exec`, cloud via DATABASE_URL (needs psql)
-npm test         # 1169 tests, ~1-4 min, no Docker and no credentials needed
+npm test         # 1185 tests, ~1-4 min, no Docker and no credentials needed
 ```
 Runs against **PGlite** (embedded Postgres). Migrations in `migrations/` apply in filename order.
 
