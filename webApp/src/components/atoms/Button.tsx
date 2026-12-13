@@ -39,11 +39,11 @@ export default function Button({ variant, size, arrow, full, className, children
   );
 }
 
-type LinkProps = Look & { href: string; children: ReactNode; onClick?: () => void };
+type LinkProps = Look & { href: string; children: ReactNode; onClick?: () => void; newTab?: boolean };
 
-export function ButtonLink({ href, variant, size, arrow, full, className, children, onClick }: LinkProps) {
+export function ButtonLink({ href, variant, size, arrow, full, className, children, onClick, newTab }: LinkProps) {
   return (
-    <Link href={href} onClick={onClick} className={buttonClass({ variant, size, full, className })}>
+    <Link href={href} onClick={onClick} {...(newTab && { target: "_blank", rel: "noopener noreferrer" })} className={buttonClass({ variant, size, full, className })}>
       {children}
       {arrow && <Arrow />}
     </Link>

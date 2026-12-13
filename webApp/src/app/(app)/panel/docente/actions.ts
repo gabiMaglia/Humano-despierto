@@ -49,6 +49,7 @@ function readCourseForm(formData: FormData) {
     includesLive: formData.get("includesLive") === "on",
     accessTerms: String(formData.get("accessTerms") ?? ""),
     issuesCertificate: formData.get("issuesCertificate") === "on",
+    pdfDownloadEnabled: formData.get("pdfDownloadEnabled") === "on",
   });
 }
 
@@ -166,6 +167,7 @@ export const updateCourseAction = withRateLimit(
           prerequisites: includesToArray(v.prerequisites),
           language: v.language,
           promo_video_id: v.promoVideoId || null,
+          pdf_download_enabled: v.pdfDownloadEnabled,
           ...modalityColumns(v),
         })
         .eq("id", courseId);

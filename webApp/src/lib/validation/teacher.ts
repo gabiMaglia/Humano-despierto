@@ -92,6 +92,8 @@ export const courseFormSchema = z.object({
     "condiciones de acceso",
   ),
   issuesCertificate: z.boolean().default(false),
+  // T-123 · 0083: solo se escribe al editar (el INSERT de courses no concede la columna).
+  pdfDownloadEnabled: z.boolean().default(false),
 });
 
 export type CourseFormInput = z.input<typeof courseFormSchema>;

@@ -88,6 +88,7 @@ export interface TeacherCourseFields {
   teacherId: string;
   coverPath: string | null;
   modality: CourseModality;
+  pdfDownloadEnabled: boolean;
 }
 
 export interface TeacherLessonSummary {
@@ -133,6 +134,7 @@ interface CourseFieldsRow extends ModalityRow {
   status: "draft" | "published" | "archived";
   teacher_id: string;
   cover_path: string | null;
+  pdf_download_enabled?: boolean;
 }
 
 function mapCourseFields(row: CourseFieldsRow): TeacherCourseFields {
@@ -158,6 +160,7 @@ function mapCourseFields(row: CourseFieldsRow): TeacherCourseFields {
     teacherId: row.teacher_id,
     coverPath: row.cover_path ?? null,
     modality: toModality(row),
+    pdfDownloadEnabled: row.pdf_download_enabled ?? false,
   };
 }
 
@@ -177,7 +180,7 @@ export async function getTeacherCourseDetail(
       `id, slug, title, title_em, subtitle, intro, discipline, level, price_cents, currency,
        moon_glyph, includes, status, teacher_id, cover_path,
        learning_objectives, prerequisites, description, language, promo_video_id,
-       ${MODALITY_COLUMNS},
+       pdf_download_enabled, ${MODALITY_COLUMNS},
        course_modules(id, position, title, description,
          lessons(id, position, title, is_preview, is_published, duration_seconds))`
     )
