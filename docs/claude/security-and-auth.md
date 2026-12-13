@@ -81,17 +81,24 @@ covered by mutation tests that fail loudly if you regress them.
    Storage policy at all, so no session reads, lists, signs, uploads or deletes there. A PDF of up to
    25 MiB does not fit a Server Action, so the upload has three steps: `requestBlockUploadAction`
    (teacher + `assertOwnsCourse`) checks the declared type and size and returns a signed upload URL
-   (2 h, no upsert) for `lessons/<course_id>/<lesson_id>/<uuid>.<ext>`, a path the server chose; the
+   (2 h, no upsert) for `lessons/<course_id>/<lesson_id>/<uuid>.<ext>`, a path the server chose (the
+   name is `objectNameFor(blockId, nonce, ext)`, a SHA-256 of the block id and the returned `fileId`'s
+   nonce, so a `fileId` confirmed on another block names another object); the
    browser uploads straight to Storage; `finalizeBlockUploadAction` reads the stored size and MIME
    (`info`) and the first bytes (`Range`, body cut after 16 bytes) and only then writes `file_path`,
    `file_name` (sanitized; a locator-looking name becomes «documento.pdf») and `size_bytes`, with an
-   UPDATE conditioned on the previous path (race), deleting the old object afterwards. A failed check
-   deletes the object. `lesson_blocks.file_path` is tied to its own course and lesson and to the
+   UPDATE conditioned on the previous path (race), deleting the old object afterwards. Only a
+   rejection on content (signature, stored MIME, size, empty) deletes the object: those bytes cannot
+   change and no block could have attached them. Every other rejection (type, `alt`, race, unique
+   index, missing, network or DB error) deletes nothing and leaves orphans to the folder sweep; a
+   short header read throws instead of reading as a bad signature. `lesson_blocks.file_path` is tied to its own course and lesson and to the
    block type's extension by the CHECK `lesson_blocks_file_path_shape`, also for `service_role`, and
    one object belongs to one block (`lesson_blocks_file_path_key`). The PDF is served only by
    `GET /leccion/[id]/archivo/[blockId]`: `getLessonAccess`, then `can_read_lesson_blocks` with the
    session (so a preview without session gets no PDF), then `service_role`; a 60 s signed URL, with
-   `download` only if `courses.pdf_download_enabled`. The CSP did not change: the upload goes to the
+   `download` only if `courses.pdf_download_enabled`. `download` is appended to the signed URL
+   (`&download=<encodeURIComponent(name)>`), not passed to `createSignedUrl`, which double-encodes it
+   in storage-js 2.112.2; it is not part of the signature (known limit, ADR-019 (7)). The CSP did not change: the upload goes to the
    Supabase origin already in `connect-src`.
    Every `uploads` URL is signed server-side for 1 h; public pages sign through
    `signPublicUploadUrls`, which calls `connection()`: a page that shows a signed URL must never
