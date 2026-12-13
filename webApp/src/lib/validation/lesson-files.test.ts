@@ -126,6 +126,11 @@ describe("sanitizePdfFileName: nunca falla, y lo que devuelve pasa el CHECK de l
     ["solo puntos y espacios", " . . ", GENERIC_PDF_NAME],
     ["no es texto", 42, GENERIC_PDF_NAME],
     ["undefined", undefined, GENERIC_PDF_NAME],
+    ["M2 · surrogate suelto: se quita", "\uD800Clase 7\uDC00.pdf", "Clase 7.pdf"],
+    ["M2 · solo marcas combinantes: generico", "\u0301\u0301.pdf", GENERIC_PDF_NAME],
+    ["M2 · solo signos, sin letra ni numero: generico", "— · —.pdf", GENERIC_PDF_NAME],
+    ["M2 · una letra con su acento combinante se conserva", "Lecci\u006F\u0301n.pdf", "Lección.pdf"],
+    ["M1 · nombre de mas de 1000 caracteres: se corta", `${"Tarot ".repeat(300)}.pdf`, `${"Tarot ".repeat(20).trim()}.pdf`],
   ];
   it.each(casos)("%s", (_n, raw, esperado) => {
     expect(sanitizePdfFileName(raw)).toBe(esperado);

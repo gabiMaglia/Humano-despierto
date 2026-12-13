@@ -76,16 +76,17 @@ export function sanitizePdfFileName(raw: unknown): string {
   const base = raw.split(/[\\/]/).pop() ?? "";
   let stem = base
     .normalize("NFC")
-    // Controles, formato (cero ancho, marcas bidi que dan vuelta el texto) y separadores de linea.
-    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "")
+    // Controles, formato (cero ancho, marcas bidi que dan vuelta el texto), separadores de linea y
+    // surrogates sueltos (rompen el encodeURIComponent del enlace de descarga).
+    .replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, "")
     .replace(/\p{Zs}/gu, " ")
     .replace(/\.pdf\s*$/i, "")
     .replace(/_/g, " ")
     .replace(/ {2,}/g, " ")
     .trim();
   stem = Array.from(stem).slice(0, MAX_STEM).join("").trim();
-  // Un nombre hecho solo de puntos y espacios no dice nada.
-  if (!/[^.\s]/.test(stem)) return GENERIC_PDF_NAME;
+  // Sin una letra o un numero el nombre no dice nada (solo puntos, signos o marcas combinantes).
+  if (!/[\p{L}\p{N}]/u.test(stem)) return GENERIC_PDF_NAME;
   const name = `${stem}.pdf`;
   return hasLocator(name) ? GENERIC_PDF_NAME : name;
 }
