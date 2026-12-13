@@ -7,7 +7,6 @@ const lib = vi.hoisted(() => ({
   requireTeacher: vi.fn(),
   assertOwnsCourse: vi.fn(),
   getFileBlock: vi.fn(),
-  fileBlockOwningPath: vi.fn(),
   createLessonUploadUrl: vi.fn(),
   inspectLessonFile: vi.fn(),
   attachBlockFile: vi.fn(),
@@ -17,7 +16,6 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/server/teacher", () => ({ requireTeacher: lib.requireTeacher, assertOwnsCourse: lib.assertOwnsCourse }));
 vi.mock("@/lib/server/lesson-files", () => ({
   getFileBlock: lib.getFileBlock,
-  fileBlockOwningPath: lib.fileBlockOwningPath,
   createLessonUploadUrl: lib.createLessonUploadUrl,
   inspectLessonFile: lib.inspectLessonFile,
   attachBlockFile: lib.attachBlockFile,
@@ -29,7 +27,8 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceRoleClient: vi.fn(() => 
 import { finalizeBlockUploadAction, requestBlockUploadAction } from "./block-file-actions";
 import { UserFacingError } from "@/lib/server/action-error";
 import { __resetRateLimiterForTests } from "@/lib/server/rate-limit";
-import { GENERIC_PDF_NAME, MAX_LESSON_IMAGE_BYTES, MAX_LESSON_PDF_BYTES, parseFileId } from "@/lib/validation/lesson-files";
+import { GENERIC_PDF_NAME, MAX_LESSON_IMAGE_BYTES, MAX_LESSON_PDF_BYTES, buildLessonFilePath, parseFileId } from "@/lib/validation/lesson-files";
+import { objectNameFor } from "@/lib/server/lesson-file-names";
 
 const TEACHER = { id: "20000000-0000-4000-8000-00000000000a", role: "teacher" };
 const COURSE = "40000000-0000-4000-8000-00000000000a";
@@ -38,7 +37,13 @@ const BLOCK = "c1000000-0000-4000-8000-00000000000a";
 const OTHER_BLOCK = "c1000000-0000-4000-8000-00000000000b";
 const UUID_A = "a1b2c3d4-0000-4000-8000-00000000000a";
 const UUID_B = "b1b2c3d4-0000-4000-8000-00000000000b";
-const PATH = `lessons/${COURSE}/${LESSON}/${UUID_A}.pdf`;
+// El objeto se llama por un uuid derivado del bloque y del fileId (ronda 2, B1): el de un bloque no es el de otro.
+const pathFor = (block: string, fileId: string) => {
+  const f = parseFileId(fileId)!;
+  return buildLessonFilePath(COURSE, LESSON, objectNameFor(block, f.uuid, f.kind));
+};
+const PATH = pathFor(BLOCK, `${UUID_A}.pdf`);
+const PNG_PATH = pathFor(BLOCK, `${UUID_A}.png`);
 const OLD = `lessons/${COURSE}/${LESSON}/${UUID_B}.pdf`;
 const UPLOAD_URL = `https://abc.supabase.co/storage/v1/object/upload/sign/lesson-files/${PATH}?token=u`;
 
@@ -55,7 +60,6 @@ beforeEach(() => {
   lib.requireTeacher.mockResolvedValue(TEACHER);
   lib.assertOwnsCourse.mockResolvedValue(undefined);
   lib.getFileBlock.mockResolvedValue(pdfBlock());
-  lib.fileBlockOwningPath.mockResolvedValue(null);
   lib.createLessonUploadUrl.mockResolvedValue(UPLOAD_URL);
   lib.inspectLessonFile.mockResolvedValue({ ok: true, kind: "pdf", size: 4321 });
   lib.attachBlockFile.mockImplementation(async (a: { fileName: string | null; sizeBytes: number }) => ({ ok: true, fileName: a.fileName, sizeBytes: a.sizeBytes }));
@@ -77,7 +81,7 @@ describe("requestBlockUploadAction", () => {
     expect(Object.keys(r).sort()).toEqual(["fileId", "ok", "uploadUrl"]);
     const parsed = parseFileId(r.fileId);
     expect(parsed?.kind).toBe("pdf");
-    expect(lib.createLessonUploadUrl).toHaveBeenCalledWith(`lessons/${COURSE}/${LESSON}/${r.fileId}`);
+    expect(lib.createLessonUploadUrl).toHaveBeenCalledWith(pathFor(BLOCK, r.fileId));
     expect(lib.assertOwnsCourse).toHaveBeenCalledWith(COURSE, TEACHER.id);
     expect(lib.getFileBlock).toHaveBeenCalledWith(COURSE, BLOCK);
     // Es una credencial de escritura de un objeto suyo; ninguna URL de lectura sale de la accion.
@@ -189,7 +193,7 @@ describe("finalizeBlockUploadAction", () => {
     lib.inspectLessonFile.mockResolvedValue({ ok: true, kind: "png", size: 900 });
     const r = await finalize({ fileId: `${UUID_A}.png`, fileName: "foto.png" });
     expect(r).toEqual({ ok: true, fileName: null, sizeBytes: 900 });
-    expect(lib.attachBlockFile).toHaveBeenCalledWith(expect.objectContaining({ fileName: null, path: PATH.replace(".pdf", ".png") }));
+    expect(lib.attachBlockFile).toHaveBeenCalledWith(expect.objectContaining({ fileName: null, path: PNG_PATH }));
   });
 
   it("sin nombre o con un nombre que parece un localizador: generico, nunca falla", async () => {
@@ -224,12 +228,24 @@ describe("finalizeBlockUploadAction", () => {
     expect(lib.removeLessonFiles).not.toHaveBeenCalled();
   });
 
-  it("el objeto ya es el archivo de OTRO bloque: rechazado sin verificar y sin borrarlo", async () => {
-    lib.fileBlockOwningPath.mockResolvedValue(OTHER_BLOCK);
-    const r = await finalize();
-    expect(r.ok).toBe(false);
-    expect(lib.inspectLessonFile).not.toHaveBeenCalled();
+  it("B1 · el fileId pedido para un bloque no alcanza el objeto de otro: cada bloque tiene su espacio de nombres", async () => {
+    const pedido = await request();
+    expect(pedido.ok).toBe(true);
+    if (!pedido.ok) return;
+    const subido = lib.createLessonUploadUrl.mock.calls[0][0] as string;
+    lib.getFileBlock.mockResolvedValue(pdfBlock({ id: OTHER_BLOCK }));
+    await finalize({ blockId: OTHER_BLOCK, fileId: pedido.fileId });
+    const inspeccionado = lib.inspectLessonFile.mock.calls[0][0] as string;
+    expect(inspeccionado).not.toBe(subido);
+    expect(inspeccionado).toBe(pathFor(OTHER_BLOCK, pedido.fileId));
+  });
+
+  it("B1 · caso del verificador: confirmar F en un bloque sin alt no toca Storage (ni el objeto que otro bloque adjunta)", async () => {
+    lib.getFileBlock.mockResolvedValue(imageBlock({ id: OTHER_BLOCK, alt: null }));
+    const r = await finalize({ blockId: OTHER_BLOCK, fileId: `${UUID_A}.png` });
+    expect(r).toEqual({ ok: false, error: expect.stringMatching(/descripción/) });
     expect(lib.removeLessonFiles).not.toHaveBeenCalled();
+    expect(lib.inspectLessonFile).not.toHaveBeenCalled();
   });
 
   it("extension que no corresponde al bloque (png en un pdf): rechazado sin tocar Storage", async () => {
@@ -239,39 +255,34 @@ describe("finalizeBlockUploadAction", () => {
     expect(lib.removeLessonFiles).not.toHaveBeenCalled();
   });
 
-  it("imagen cuya descripcion se borro entre la subida y la confirmacion: borra el objeto y pide la descripcion", async () => {
-    lib.getFileBlock.mockResolvedValue(imageBlock({ alt: null }));
-    const r = await finalize({ fileId: `${UUID_A}.png` });
-    expect(r).toEqual({ ok: false, error: expect.stringMatching(/descripción/) });
-    expect(lib.removeLessonFiles).toHaveBeenCalledWith([PATH.replace(".pdf", ".png")]);
-    expect(lib.inspectLessonFile).not.toHaveBeenCalled();
-  });
-
-  it("carrera perdida (otra confirmacion cambio el bloque): borra SU objeto si nadie lo apunta y avisa", async () => {
-    lib.attachBlockFile.mockResolvedValue({ ok: false, reason: "conflict" });
-    const r = await finalize();
-    expect(r).toEqual({ ok: false, error: expect.stringMatching(/cambió/) });
-    expect(lib.fileBlockOwningPath).toHaveBeenLastCalledWith(PATH);
-    expect(lib.removeLessonFiles).toHaveBeenCalledWith([PATH]);
-  });
-
-  it("carrera perdida contra la MISMA confirmacion (el objeto ya quedo en el bloque): no lo borra", async () => {
-    lib.attachBlockFile.mockResolvedValue({ ok: false, reason: "conflict" });
-    lib.fileBlockOwningPath.mockResolvedValueOnce(null).mockResolvedValueOnce(BLOCK);
-    await finalize();
+  it("B1 · doble confirmacion del mismo bloque, la segunda falla por red al leer: no borra el objeto que la primera adjunto", async () => {
+    lib.inspectLessonFile.mockRejectedValue(new Error("No se pudo leer el archivo subido (HTTP 503)"));
+    expect(await finalize()).toEqual({ ok: false, error: "No se pudo guardar el archivo." });
     expect(lib.removeLessonFiles).not.toHaveBeenCalled();
   });
 
-  it("el indice unico gano (taken): no borra el objeto, que ya es de otro bloque", async () => {
+  it("B1 · carrera perdida (otra confirmacion cambio el bloque): avisa y no borra nada (el barrido de la carpeta lo recoge)", async () => {
+    lib.attachBlockFile.mockResolvedValue({ ok: false, reason: "conflict" });
+    expect(await finalize()).toEqual({ ok: false, error: expect.stringMatching(/cambió/) });
+    expect(lib.removeLessonFiles).not.toHaveBeenCalled();
+  });
+
+  it("el indice unico gano (taken): no borra el objeto", async () => {
     lib.attachBlockFile.mockResolvedValue({ ok: false, reason: "taken" });
     expect((await finalize()).ok).toBe(false);
     expect(lib.removeLessonFiles).not.toHaveBeenCalled();
   });
 
-  it("error de la base al escribir: actionError, y el objeto no apuntado se borra", async () => {
+  it("B1 · error de la base al escribir: actionError y no borra (pudo haber quedado escrito)", async () => {
     lib.attachBlockFile.mockRejectedValue(new Error("No se pudo guardar el archivo en el bloque (23514)"));
     expect(await finalize()).toEqual({ ok: false, error: "No se pudo guardar el archivo." });
-    expect(lib.removeLessonFiles).toHaveBeenCalledWith([PATH]);
+    expect(lib.removeLessonFiles).not.toHaveBeenCalled();
+  });
+
+  it("M1 · un nombre de mas de 1000 caracteres o que no es texto no hace fallar la confirmacion", async () => {
+    expect(await finalize({ fileName: `${"Clase ".repeat(400)}.pdf` })).toEqual({ ok: true, fileName: expect.stringMatching(/^Clase .*\.pdf$/), sizeBytes: 4321 });
+    expect(await finalize({ fileName: 42 })).toEqual({ ok: true, fileName: GENERIC_PDF_NAME, sizeBytes: 4321 });
+    expect(await finalize({ fileName: { a: 1 } })).toEqual({ ok: true, fileName: GENERIC_PDF_NAME, sizeBytes: 4321 });
   });
 
   it("no dueña: rechazada antes de leer el bloque o Storage", async () => {
@@ -287,7 +298,6 @@ describe("finalizeBlockUploadAction", () => {
     ["fileId que no es uuid", { fileId: "documento.pdf" }],
     ["fileId con extension no admitida", { fileId: `${UUID_A}.svg` }],
     ["blockId no uuid", { blockId: "x" }],
-    ["nombre que no es texto", { fileName: 42 }],
   ])("entrada invalida (%s): rechazada sin tocar nada", async (_n, over) => {
     expect((await finalize(over)).ok).toBe(false);
     expect(lib.requireTeacher).not.toHaveBeenCalled();

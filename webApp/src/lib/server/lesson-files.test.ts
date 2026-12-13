@@ -14,7 +14,6 @@ import {
   READ_URL_TTL_SECONDS,
   attachBlockFile,
   createLessonUploadUrl,
-  fileBlockOwningPath,
   getFileBlock,
   getLessonFileRedirect,
   inspectLessonFile,
@@ -22,6 +21,7 @@ import {
   removeLessonFilesUnder,
 } from "./lesson-files";
 import { buildCsp } from "@/lib/security/csp";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { GENERIC_PDF_NAME, LESSON_FILES_BUCKET, MAX_LESSON_IMAGE_BYTES, MAX_LESSON_PDF_BYTES } from "@/lib/validation/lesson-files";
 
 const SUPABASE = "https://abc.supabase.co";
@@ -37,6 +37,15 @@ const OLD = `lessons/${COURSE}/${LESSON}/${UUID_B}.pdf`;
 const SIGNED_READ = `${SUPABASE}/storage/v1/object/sign/${LESSON_FILES_BUCKET}/${PATH}?token=t`;
 
 type Result = { data: unknown; error: unknown };
+
+/** Cliente real de supabase-js con un fetch falso: lo que se prueba es la URL que arma storage-js. */
+function realStorageClient(fakeFetch: (...a: unknown[]) => Promise<Response>, from: unknown = vi.fn()) {
+  const real = createSupabaseClient(SUPABASE, "service-key", {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: fakeFetch as typeof fetch },
+  });
+  return { from, storage: real.storage };
+}
 
 /** Doble de la parte de Storage que usa la libreria. Cada metodo es un vi.fn con respuesta fija. */
 function fakeStorage(over: Partial<Record<string, (...a: unknown[]) => Promise<Result>>> = {}) {
@@ -87,9 +96,10 @@ describe("createLessonUploadUrl", () => {
     expect(s.bucket.createSignedUploadUrl).not.toHaveBeenCalled();
   });
 
-  it("la URL de subida va al origen de Supabase, que la CSP ya admite en connect-src", async () => {
-    const s = fakeStorage();
-    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+  it("la URL de subida (storage-js real) va al origen de Supabase, que la CSP ya admite en connect-src", async () => {
+    // storage-js arma la URL con el origen del cliente; el doble solo contesta lo que contesta Storage.
+    const fakeFetch = vi.fn(async () => Response.json({ url: `/object/upload/sign/${LESSON_FILES_BUCKET}/${PATH}?token=u` }));
+    createServiceRoleClient.mockReturnValue(realStorageClient(fakeFetch));
     const url = new URL(await createLessonUploadUrl(PATH));
     const csp = buildCsp({ nonce: "bm9uY2U=", supabaseUrl: SUPABASE, siteUrl: "https://x", isDev: false, enforce: true });
     const connect = csp.value.split("; ").find((d) => d.startsWith("connect-src "))!.split(" ");
@@ -152,6 +162,21 @@ describe("inspectLessonFile: tamaño real y firma real, sin bajar el archivo ent
     const pdf = new TextEncoder().encode("%PDF-1.4");
     expect((await inspectLessonFile(PATH, "pdf", setup({ data: { size: MAX_LESSON_PDF_BYTES, contentType: "application/pdf" }, error: null }, pdf).fetchImpl)).ok).toBe(true);
     expect(await inspectLessonFile(PATH, "pdf", setup({ data: { size: MAX_LESSON_PDF_BYTES + 1, contentType: "application/pdf" }, error: null }, pdf).fetchImpl)).toEqual({ ok: false, reason: "too_big" });
+  });
+
+  it("B1 · lectura cortada antes de los bytes de firma: lanza (no es «firma invalida», que borraria el objeto)", async () => {
+    const s = fakeStorage({ info: async () => ({ data: { size: 1000, contentType: "application/pdf" }, error: null }) });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    const body = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode("%P")); c.close(); } });
+    const fetchImpl = vi.fn(async () => new Response(body, { status: 206 }));
+    await expect(inspectLessonFile(PATH, "pdf", fetchImpl)).rejects.toThrow();
+  });
+
+  it("un archivo mas chico que los bytes de firma se juzga con lo que tiene", async () => {
+    const s = fakeStorage({ info: async () => ({ data: { size: 3, contentType: "application/pdf" }, error: null }) });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    const body = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode("%PD")); c.close(); } });
+    expect(await inspectLessonFile(PATH, "pdf", vi.fn(async () => new Response(body, { status: 200 })))).toEqual({ ok: false, reason: "signature" });
   });
 
   it("tamaño 0 o ausente: empty", async () => {
@@ -371,9 +396,32 @@ describe("getLessonFileRedirect", () => {
     getLessonAccess.mockResolvedValue(ACCESS);
     const svc = fakeRouteService({ data: PDF_BLOCK, error: null }, { data: { pdf_download_enabled: true }, error: null });
     createServiceRoleClient.mockReturnValue(svc.client);
-    expect(await getLessonFileRedirect(LESSON, BLOCK, true)).toBe(SIGNED_READ);
-    expect(svc.bucket.createSignedUrl).toHaveBeenCalledWith(PATH, 60, { download: "Apunte de casas.pdf" });
+    expect(new URL((await getLessonFileRedirect(LESSON, BLOCK, true))!).searchParams.get("download")).toBe("Apunte de casas.pdf");
+    expect(svc.bucket.createSignedUrl).toHaveBeenCalledWith(PATH, 60);
     expect(svc.selects.courses).toBe("pdf_download_enabled");
+  });
+
+  it("B2 · descarga con storage-js real: el nombre con acentos llega decodificado una sola vez y la firma no cambia", async () => {
+    getLessonAccess.mockResolvedValue(ACCESS);
+    const tables = fakeRouteService({ data: { ...PDF_BLOCK, file_name: "Pere Puiggros - PLUTÓN.pdf" }, error: null }, { data: { pdf_download_enabled: true }, error: null });
+    const fakeFetch = vi.fn(async () => Response.json({ signedURL: `/object/sign/${LESSON_FILES_BUCKET}/${PATH}?token=t.firma` }));
+    createServiceRoleClient.mockReturnValue(realStorageClient(fakeFetch, tables.from));
+    const location = new URL((await getLessonFileRedirect(LESSON, BLOCK, true))!);
+    expect(location.searchParams.get("download")).toBe("Pere Puiggros - PLUTÓN.pdf");
+    expect(location.searchParams.get("token")).toBe("t.firma");
+    expect(location.origin).toBe(SUPABASE);
+    // El pedido de firma no lleva el nombre: `download` no forma parte de la firma (ADR-019).
+    const [, init] = fakeFetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(String(init.body)).not.toContain("download");
+  });
+
+  it("B2 · abrir (sin descarga) con storage-js real: la URL no lleva download", async () => {
+    getLessonAccess.mockResolvedValue(ACCESS);
+    const tables = fakeRouteService({ data: PDF_BLOCK, error: null });
+    const fakeFetch = vi.fn(async () => Response.json({ signedURL: `/object/sign/${LESSON_FILES_BUCKET}/${PATH}?token=t` }));
+    createServiceRoleClient.mockReturnValue(realStorageClient(fakeFetch, tables.from));
+    const location = new URL((await getLessonFileRedirect(LESSON, BLOCK, false))!);
+    expect(location.searchParams.has("download")).toBe(false);
   });
 
   it("descarga con el curso que no lo permite (o sin fila): null, sin firmar", async () => {
@@ -487,17 +535,4 @@ describe("lecturas de bloque para las acciones de subida (service_role, despues 
     expect(err.message).not.toContain("invalid input");
   });
 
-  it("fileBlockOwningPath devuelve el id del bloque que apunta a la ruta, o null", async () => {
-    const f = fakeBlockRead({ data: { id: BLOCK }, error: null });
-    createServiceRoleClient.mockReturnValue(f.client);
-    expect(await fileBlockOwningPath(PATH)).toBe(BLOCK);
-    expect(f.seen.filters).toEqual([["file_path", PATH]]);
-    createServiceRoleClient.mockReturnValue(fakeBlockRead({ data: null, error: null }).client);
-    expect(await fileBlockOwningPath(PATH)).toBeNull();
-  });
-
-  it("fileBlockOwningPath con error: lanza (ante la duda no se borra nada)", async () => {
-    createServiceRoleClient.mockReturnValue(fakeBlockRead({ data: null, error: { code: "XX000", message: "x" } }).client);
-    await expect(fileBlockOwningPath(PATH)).rejects.toThrow();
-  });
 });

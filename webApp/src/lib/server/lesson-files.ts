@@ -70,12 +70,14 @@ export async function inspectLessonFile(
   const stored = info.contentType ?? (info.metadata as { mimetype?: string } | undefined)?.mimetype;
   if (stored !== LESSON_FILE_MIME[expected]) return { ok: false, reason: "mime" };
 
-  const head = await readHead(path, fetchImpl);
+  const head = await readHead(path, Math.min(HEAD_BYTES, size), fetchImpl);
   if (detectLessonFileKind(head) !== expected) return { ok: false, reason: "signature" };
   return { ok: true, kind: expected, size };
 }
 
-async function readHead(path: string, fetchImpl: typeof fetch): Promise<Uint8Array> {
+// `needed` = bytes que el objeto TIENE que dar (16, o su tamaño si es menor). Una lectura que trae menos
+// es un problema de red, no un archivo invalido: lanza, y el objeto no se borra (B1, ronda 2).
+async function readHead(path: string, needed: number, fetchImpl: typeof fetch): Promise<Uint8Array> {
   const { data, error } = await bucket().createSignedUrl(path, READ_URL_TTL_SECONDS);
   if (error || !data) throw new Error(`No se pudo firmar la lectura (${error?.message ?? "sin datos"})`);
   const res = await fetchImpl(data.signedUrl, { headers: { Range: `bytes=0-${HEAD_BYTES - 1}` }, cache: "no-store" });
@@ -94,6 +96,7 @@ async function readHead(path: string, fetchImpl: typeof fetch): Promise<Uint8Arr
   } finally {
     await reader.cancel().catch(() => {});
   }
+  if (filled < needed) throw new Error(`Lectura incompleta del archivo subido (${filled} de ${needed} bytes)`);
   return head.subarray(0, filled);
 }
 
@@ -121,18 +124,6 @@ export async function getFileBlock(courseId: string, blockId: string): Promise<F
     .maybeSingle();
   if (error) throw new Error(`No se pudo leer el bloque (${error.code ?? "sin código"})`);
   return (data as FileBlockRow | null) ?? null;
-}
-
-/** Id del bloque que ya apunta a esa ruta, o null. Ante un error lanza: en la duda no se borra. */
-export async function fileBlockOwningPath(path: string): Promise<string | null> {
-  const { data, error } = await createServiceRoleClient()
-    .from("lesson_blocks")
-    .select("id")
-    .eq("file_path", path)
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new Error(`No se pudo verificar el archivo (${error.code ?? "sin código"})`);
-  return (data as { id: string } | null)?.id ?? null;
 }
 
 export type AttachResult =
@@ -284,10 +275,12 @@ export async function getLessonFileRedirect(lessonId: string, blockId: string, d
     if (course?.pdf_download_enabled !== true) return null;
   }
 
-  const storage = service.storage.from(LESSON_FILES_BUCKET);
-  const signed = download
-    ? await storage.createSignedUrl(block.file_path, READ_URL_TTL_SECONDS, { download: block.file_name ?? GENERIC_PDF_NAME })
-    : await storage.createSignedUrl(block.file_path, READ_URL_TTL_SECONDS);
+  const signed = await service.storage.from(LESSON_FILES_BUCKET).createSignedUrl(block.file_path, READ_URL_TTL_SECONDS);
   if (signed.error || !signed.data) throw new Error("No se pudo firmar el archivo");
-  return signed.data.signedUrl;
+  if (!download) return signed.data.signedUrl;
+  // B2 (ronda 2): storage-js 2.112.2 codifica `download` dos veces (URLSearchParams y despues
+  // encodeURI sobre toda la URL), y un nombre con acentos se guardaba con `%C3%93`. Se agrega aca,
+  // codificado una vez. No forma parte de la firma (el pedido de firma solo lleva `expiresIn`):
+  // por eso el permiso de descarga se decide antes, en el servidor (ADR-019).
+  return `${signed.data.signedUrl}&download=${encodeURIComponent(block.file_name ?? GENERIC_PDF_NAME)}`;
 }

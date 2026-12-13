@@ -10,7 +10,6 @@ import { requireTeacher, assertOwnsCourse } from "@/lib/server/teacher";
 import {
   attachBlockFile,
   createLessonUploadUrl,
-  fileBlockOwningPath,
   getFileBlock,
   inspectLessonFile,
   removeLessonFiles,
@@ -25,6 +24,7 @@ import {
   sanitizePdfFileName,
   type LessonFileKind,
 } from "@/lib/validation/lesson-files";
+import { objectNameFor } from "@/lib/server/lesson-file-names";
 import { z } from "@/lib/validation/zod";
 import { withRateLimit } from "@/lib/server/rate-limit";
 import { rateLimitMessage, type RateLimitDenied } from "@/lib/rate-limit/core";
@@ -48,7 +48,8 @@ const finalizeSchema = z.object({
   courseId: z.string().regex(UUID_RE),
   blockId: z.string().regex(UUID_RE),
   fileId: z.string().max(60),
-  fileName: z.string().max(1000).optional(),
+  // M1: el nombre nunca hace fallar la confirmacion; lo que no sea texto lo resuelve el saneo.
+  fileName: z.unknown().optional(),
 });
 
 const ERR = {
@@ -79,11 +80,6 @@ function rejectionMessage(reason: Exclude<FileInspection, { ok: true }>["reason"
 
 const needsAlt = (block: { type: string; alt: string | null }) => block.type === "image" && !block.alt?.trim();
 
-/** Borra un objeto subido que no quedo en ningun bloque. Si ya es de alguno, no se toca. */
-async function discard(path: string): Promise<void> {
-  if ((await fileBlockOwningPath(path)) === null) await removeLessonFiles([path]);
-}
-
 /** Paso 1: valida lo declarado, elige la ruta y devuelve una URL de subida firmada para ella. */
 export const requestBlockUploadAction = withRateLimit(
   "requestBlockUploadAction",
@@ -109,7 +105,8 @@ export const requestBlockUploadAction = withRateLimit(
       if (needsAlt(block)) return fail(ERR.alt);
 
       const fileId = newFileId(kind);
-      const uploadUrl = await createLessonUploadUrl(buildLessonFilePath(block.course_id, block.lesson_id, fileId));
+      const object = objectNameFor(block.id, parseFileId(fileId)!.uuid, kind);
+      const uploadUrl = await createLessonUploadUrl(buildLessonFilePath(block.course_id, block.lesson_id, object));
       return { ok: true, uploadUrl, fileId };
     } catch (err) {
       return fail(actionError(err, "No se pudo preparar la subida."));
@@ -120,8 +117,13 @@ export const requestBlockUploadAction = withRateLimit(
 
 /**
  * Paso 3: lee lo que quedo en Storage (tamaño y firma reales), y recien entonces escribe
- * `file_path`, `file_name` y `size_bytes`. Si la verificacion falla, borra el objeto y el bloque
- * queda como estaba. La respuesta no lleva la ruta ni ninguna URL.
+ * `file_path`, `file_name` y `size_bytes`. La respuesta no lleva la ruta ni ninguna URL.
+ *
+ * B1 (ronda 2). Un rechazo solo borra el objeto cuando la verificacion lo juzgo por su contenido
+ * (firma, MIME o tamaño guardados). Ese juicio depende solo de bytes y metadatos que no cambian
+ * (sin upsert un objeto no se reescribe) y adjuntar exige pasarlo, asi que ninguna confirmacion pudo
+ * haberlo adjuntado: borrar es seguro sin consultar la base. Cualquier otro rechazo (tipo, alt,
+ * carrera, red o base) deja el objeto; si quedo huerfano lo recoge el barrido de la carpeta.
  */
 export const finalizeBlockUploadAction = withRateLimit(
   "finalizeBlockUploadAction",
@@ -129,7 +131,7 @@ export const finalizeBlockUploadAction = withRateLimit(
     courseId: string;
     blockId: string;
     fileId: string;
-    fileName?: string;
+    fileName?: unknown;
   }): Promise<FinalizeBlockUploadResult> {
     const parsed = finalizeSchema.safeParse(input);
     if (!parsed.success) return fail(ERR.invalid);
@@ -137,28 +139,22 @@ export const finalizeBlockUploadAction = withRateLimit(
     const file = parseFileId(fileId);
     if (!file) return fail(ERR.invalid);
 
-    let path: string | null = null;
     try {
       const teacher = await requireTeacher();
       await assertOwnsCourse(courseId, teacher.id);
       const block = await getFileBlock(courseId, blockId);
       if (!block) return fail(ERR.noBlock);
+      // Rechazos baratos primero, sin mirar ni tocar el objeto.
       if ((block.type === "pdf") !== (file.kind === "pdf") || (block.type !== "pdf" && block.type !== "image")) {
         return fail(ERR.type);
       }
+      if (needsAlt(block)) return fail(ERR.alt);
 
-      const target = buildLessonFilePath(block.course_id, block.lesson_id, fileId);
+      // El objeto es el de ESTE bloque: el nombre sale del bloque y del fileId (objectNameFor).
+      const target = buildLessonFilePath(block.course_id, block.lesson_id, objectNameFor(block.id, file.uuid, file.kind));
       // La misma confirmacion dos veces: el archivo ya es el del bloque. Nada que verificar ni borrar.
       if (block.file_path === target) {
         return { ok: true, fileName: block.file_name, sizeBytes: block.size_bytes ?? 0 };
-      }
-      // Un objeto que ya es de otro bloque no se adjunta ni se borra (lo respalda el indice unico).
-      if ((await fileBlockOwningPath(target)) !== null) return fail(ERR.taken);
-      path = target;
-
-      if (needsAlt(block)) {
-        await removeLessonFiles([target]);
-        return fail(ERR.alt);
       }
 
       const inspection = await inspectLessonFile(target, file.kind);
@@ -175,13 +171,9 @@ export const finalizeBlockUploadAction = withRateLimit(
         fileName: file.kind === "pdf" ? sanitizePdfFileName(fileName) : null,
         sizeBytes: inspection.size,
       });
-      if (!attached.ok) {
-        if (attached.reason === "conflict") await discard(target);
-        return fail(attached.reason === "conflict" ? ERR.conflict : ERR.taken);
-      }
+      if (!attached.ok) return fail(attached.reason === "conflict" ? ERR.conflict : ERR.taken);
       return { ok: true, fileName: attached.fileName, sizeBytes: attached.sizeBytes };
     } catch (err) {
-      if (path) await discard(path).catch(() => {});
       return fail(actionError(err, "No se pudo guardar el archivo."));
     }
   },
