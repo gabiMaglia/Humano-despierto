@@ -367,7 +367,7 @@ const formOf = (fields: Record<string, string>) => {
   return fd;
 };
 
-describe("T-121 · attachLessonVideoAction crea el bloque video de la pila", () => {
+describe("T-121 · attachLessonVideoAction: el bloque video lo crea la base (0086)", () => {
   beforeEach(() => {
     requireTeacher.mockReset().mockResolvedValue(TEACHER);
     assertOwnsCourse.mockReset().mockResolvedValue(undefined);
@@ -377,44 +377,30 @@ describe("T-121 · attachLessonVideoAction crea el bloque video de la pila", () 
   const attach = () =>
     attachLessonVideoAction(INITIAL, formOf({ courseId: COURSE, lessonId: T121_LESSON, url: "https://youtu.be/dQw4w9WgXcQ" }));
 
-  it("sin bloque video: guarda el video (service_role) y agrega su bloque al final (sesión)", async () => {
-    const session = queueClient([{ data: { id: T121_LESSON } }, { data: [] }, { data: [{ position: 2 }] }, {}]);
+  it("guarda el video (service_role) y no escribe bloques desde la app", async () => {
+    const session = queueClient([{ data: { id: T121_LESSON } }]);
     const service = queueClient([{}]);
     createClient.mockReset().mockResolvedValue(session.client);
     createServiceRoleClient.mockReset().mockReturnValue(service.client);
     expect((await attach()).success).toMatch(/Video cargado/);
     expect(service.calls[0].ops[0]).toEqual(["update", [{ video_id: "dQw4w9WgXcQ", duration_seconds: 212 }]]);
-    expect(session.calls[3].ops[0]).toEqual(["insert", [{ course_id: COURSE, lesson_id: T121_LESSON, position: 3, type: "video" }]]);
+    expect([...session.calls, ...service.calls].some((c) => c.table === "lesson_blocks")).toBe(false);
   });
 
-  it("ya tiene bloque video (reemplazo): no agrega otro", async () => {
-    const session = queueClient([{ data: { id: T121_LESSON } }, { data: [{ id: "v" }] }]);
+  it("si el bloque no entra (tope de 40), falla el adjunto entero con el mensaje del tope", async () => {
+    const session = queueClient([{ data: { id: T121_LESSON } }]);
     createClient.mockReset().mockResolvedValue(session.client);
-    createServiceRoleClient.mockReset().mockReturnValue(queueClient([{}]).client);
-    expect((await attach()).success).toMatch(/Video cargado/);
-    expect(session.calls).toHaveLength(2);
+    createServiceRoleClient
+      .mockReset()
+      .mockReturnValue(queueClient([{ error: { code: "23514", message: "una leccion admite como maximo 40 bloques" } }]).client);
+    expect(await attach()).toEqual({ error: "Una lección admite hasta 40 bloques.", success: null });
   });
 
-  it("si el bloque no entra (tope de 40), el video queda cargado igual y se registra", async () => {
-    const session = queueClient([
-      { data: { id: T121_LESSON } },
-      { data: [] },
-      { data: [{ position: 40 }] },
-      { error: { code: "23514", message: "una leccion admite como maximo 40 bloques" } },
-    ]);
-    createClient.mockReset().mockResolvedValue(session.client);
-    createServiceRoleClient.mockReset().mockReturnValue(queueClient([{}]).client);
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect((await attach()).success).toMatch(/Video cargado/);
-    expect(warn.mock.calls.flat().join(" ")).toMatch(/lesson_video_block_missing/);
-  });
-
-  it("si el video falla, no se agrega ningún bloque", async () => {
+  it("cualquier otro error del motor sigue siendo el genérico", async () => {
     const session = queueClient([{ data: { id: T121_LESSON } }]);
     createClient.mockReset().mockResolvedValue(session.client);
     createServiceRoleClient.mockReset().mockReturnValue(queueClient([{ error: { code: "XX000", message: "x" } }]).client);
     expect((await attach()).error).toBe("No se pudo guardar el video.");
-    expect(session.calls).toHaveLength(1);
   });
 });
 

@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireTeacher, assertOwnsCourse } from "@/lib/server/teacher";
 import { cleanupDeletedBlockFile, getFileBlock } from "@/lib/server/lesson-files";
-import { blockWriteError, detachLessonVideo, insertBlockAtEnd } from "@/lib/server/lesson-blocks";
+import { blockWriteError, insertBlockAtEnd } from "@/lib/server/lesson-blocks";
 import {
   BLOCK_ALT_MAX,
   BLOCK_BODY_MAX,
@@ -79,7 +79,8 @@ type BlockFields =
   | { text?: { body: string }; image?: { alt: string | null; caption: string | null } };
 
 function readFields(formData: FormData): BlockFields {
-  const body = field(formData, "body");
+  // El formulario manda los saltos como CRLF; la vista previa y la base cuentan LF (O6).
+  const body = field(formData, "body")?.replace(/\r\n?/g, "\n");
   const alt = field(formData, "alt");
   const caption = field(formData, "caption");
   let text: { body: string } | undefined;
@@ -205,12 +206,8 @@ export const deleteBlockAction = withRateLimit(
       if (!block) return fail(NO_BLOCK);
       filePath = block.file_path;
 
-      // El video vive en la lección: se quita primero, así un rechazo (publicada sin lectura) deja todo igual.
-      if (block.type === "video") {
-        const videoError = await detachLessonVideo(courseId, block.lesson_id);
-        if (videoError) return fail(blockWriteError(videoError, "No se pudo quitar el video."));
-      }
-
+      // Un bloque video se lleva el video de la lección en la misma sentencia (trigger de 0086): si la
+      // lección publicada queda vacía, la base rechaza todo con 23514 y no queda nada a medias.
       const supabase = await createClient();
       const { data: deleted, error } = await supabase
         .from("lesson_blocks")

@@ -22,6 +22,7 @@ import {
   removeLessonFilesUnder,
   sweepRetiredLessonFiles,
   cleanupDeletedLessonFiles,
+  cleanupDeletedBlockFile,
   getOwnerLessonFileRedirect,
   CLEANUP_SWEEP_LIMIT,
 } from "./lesson-files";
@@ -561,6 +562,22 @@ describe("limpieza tras borrar filas (T-121)", () => {
     createServiceRoleClient.mockReturnValue({ storage: s.storage, from: fakeTables().from });
     await cleanupDeletedLessonFiles(COURSE);
     expect(s.bucket.list).toHaveBeenCalledWith(`lessons/${COURSE}`, expect.anything());
+  });
+
+  // S14 (QA T-121): el objeto del bloque borrado se borra en el momento, no queda esperando al barrido.
+  it("cleanupDeletedBlockFile(ruta): borra ese objeto primero, aunque no haya retiradas pendientes", async () => {
+    const s = fakeStorage();
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: fakeTables({ pending: [] }).from });
+    await cleanupDeletedBlockFile(PATH);
+    expect(s.bucket.remove.mock.calls[0]?.[0]).toEqual([PATH]);
+  });
+
+  it("cleanupDeletedBlockFile(null) (texto o video): no borra objetos, solo barre", async () => {
+    const s = fakeStorage();
+    const t = fakeTables({ pending: [OLD] });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: t.from });
+    await cleanupDeletedBlockFile(null);
+    expect(s.bucket.remove.mock.calls.flatMap((c) => c[0] as string[])).toEqual([OLD]);
   });
 
   it("nunca lanza, aunque el cliente de servicio no se pueda crear", async () => {

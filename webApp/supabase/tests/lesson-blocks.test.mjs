@@ -118,9 +118,14 @@ const sembrar = async (db) => {
   await bloque(db, L.lectura, 3, {
     type: 'pdf', file_path: RUTA(L.lectura, 'b2.pdf'), file_name: 'Apunte de casas.pdf', size_bytes: 90000,
   });
-  await nuevaLeccion(db, L.mixta, 4, { video: VIDEO_MIXTA, duracion: DURACION_MIXTA });
+  // T-121 (0086): poner el video crea su bloque al final; para tenerlo en la posicion 1, se reserva
+  // antes el bloque video y despues llega el video.
+  await nuevaLeccion(db, L.mixta, 4);
   await bloque(db, L.mixta, 1, { type: 'video' });
   await bloque(db, L.mixta, 2, { type: 'text', body: 'Despues del video, esta lectura.' });
+  await comoOwner(db, `update public.lessons set video_id = $2, duration_seconds = $3 where id = $1`, [
+    L.mixta, VIDEO_MIXTA, DURACION_MIXTA,
+  ]);
   await nuevaLeccion(db, L.borrador, 5);
   await bloque(db, L.borrador, 1, { type: 'text', body: 'Todavia en preparacion.' });
   await nuevaLeccion(db, L.sola, 6);
@@ -625,7 +630,7 @@ describe('T-119 · lesson_blocks', () => {
       // Video cargado con duracion 0 y una lectura: no se publica, aunque la lectura sola alcanzaria.
       const id2 = '61190000-0000-4000-8000-0000000000d3';
       await nuevaLeccion(db, id2, 72, { video: 'wQw4w9WgXcQ', duracion: 0 });
-      await bloque(db, id2, 1, { type: 'text', body: 'Lectura' });
+      await bloque(db, id2, 2, { type: 'text', body: 'Lectura' }); // 1 es el bloque video (0086)
       const r = await publicar(db, id2);
       assert.equal(r.code, CHECK_VIOLATION, 'se publico un video de duracion 0');
     });
@@ -984,7 +989,7 @@ describe('T-119 · controles de mutacion', () => {
     ]);
     const id = '61190000-0000-4000-8000-0000000000d3';
     await nuevaLeccion(db, id, 72, { video: 'wQw4w9WgXcQ', duracion: 0 });
-    await bloque(db, id, 1, { type: 'text', body: 'Lectura' });
+    await bloque(db, id, 2, { type: 'text', body: 'Lectura' }); // 1 es el bloque video (0086)
     assert.equal((await publicar(db, id)).ok, true);
     await db.close();
   });
@@ -1454,6 +1459,11 @@ describe('T-119 ronda 2 · controles de mutacion', () => {
     });
     await seed(db);
     await inscribir(db, ID.teacherB, ID.courseA);
+    // T-121 (0086): sin otra lectura, quitar el video de una publicada falla por la regla de contenido y
+    // no por la policy; con un texto, lo unico que decide es la policy.
+    await comoOwner(db, `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 2, 'text', 'Lectura')`, [
+      ID.courseA, ID.lessonA,
+    ]);
     const r = await asUser(db, OTRA_DOCENTE, () =>
       attempt(db, `delete from public.lesson_blocks where id = $1 returning id`, [ID.blockVideoA]),
     );

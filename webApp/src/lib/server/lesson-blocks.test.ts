@@ -11,8 +11,7 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceRoleClient }));
 import {
   LESSON_EMPTY_MESSAGE,
   blockWriteError,
-  detachLessonVideo,
-  ensureVideoBlock,
+  isBlockCapError,
   insertBlockAtEnd,
   listTeacherLessonBlocks,
 } from "./lesson-blocks";
@@ -115,51 +114,11 @@ describe("insertBlockAtEnd", () => {
   });
 });
 
-describe("ensureVideoBlock", () => {
-  it("ya hay bloque video: no inserta", async () => {
-    const { client, calls } = fakeClient([{ data: [{ id: "v" }] }]);
-    expect(await ensureVideoBlock(client as never, COURSE, LESSON)).toBeNull();
-    expect(calls).toHaveLength(1);
-    expect(calls[0].ops).toContainEqual(["eq", ["type", "video"]]);
-  });
-
-  it("sin bloque video: lo agrega al final", async () => {
-    const { client, calls } = fakeClient([{ data: [] }, { data: [{ position: 3 }] }, {}]);
-    expect(await ensureVideoBlock(client as never, COURSE, LESSON)).toBeNull();
-    expect(calls[2].ops[0]).toEqual(["insert", [{ course_id: COURSE, lesson_id: LESSON, position: 4, type: "video" }]]);
-  });
-
-  it("otra pestaña lo creó en el medio (índice de un video): no es error", async () => {
-    const err = { code: "23505", message: 'duplicate key value violates unique constraint "lesson_blocks_one_video"' };
-    const { client } = fakeClient([{ data: [] }, { data: [] }, { error: err }]);
-    expect(await ensureVideoBlock(client as never, COURSE, LESSON)).toBeNull();
-  });
-
-  it("tope de 40: devuelve el error", async () => {
-    const err = { code: "23514", message: "una leccion admite como maximo 40 bloques" };
-    const { client } = fakeClient([{ data: [] }, { data: [] }, { error: err }]);
-    expect(await ensureVideoBlock(client as never, COURSE, LESSON)).toEqual(err);
-  });
-});
-
-describe("detachLessonVideo", () => {
-  it("service_role vacía video y duración de ESA lección de ESE curso", async () => {
-    const { client, calls } = fakeClient([{}]);
-    createServiceRoleClient.mockReset().mockReturnValue(client);
-    expect(await detachLessonVideo(COURSE, LESSON)).toBeNull();
-    expect(calls[0].table).toBe("lessons");
-    expect(calls[0].ops).toEqual([
-      ["update", [{ video_id: null, duration_seconds: 0 }]],
-      ["eq", ["id", LESSON]],
-      ["eq", ["course_id", COURSE]],
-    ]);
-  });
-
-  it("devuelve el error (p. ej. 23514 en una publicada sin lectura)", async () => {
-    const err = { code: "23514", message: 'new row for relation "lessons" violates check constraint "lessons_published_needs_content"' };
-    const { client } = fakeClient([{ error: err }]);
-    createServiceRoleClient.mockReset().mockReturnValue(client);
-    expect(await detachLessonVideo(COURSE, LESSON)).toEqual(err);
+describe("isBlockCapError", () => {
+  it("reconoce el tope de 0083 por código y regla, y nada más", () => {
+    expect(isBlockCapError({ code: "23514", message: "una leccion admite como maximo 40 bloques" })).toBe(true);
+    expect(isBlockCapError({ code: "XX000", message: "una leccion admite como maximo 40 bloques" })).toBe(false);
+    expect(isBlockCapError({ code: "23514", message: 'violates check constraint "lessons_published_needs_content"' })).toBe(false);
   });
 });
 

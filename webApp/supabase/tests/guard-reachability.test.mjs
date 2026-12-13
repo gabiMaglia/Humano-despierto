@@ -116,6 +116,9 @@ const CASOS = {
   // --- T-120 ronda 3 · rutas retiradas (ADR-019)
   lesson_blocks_file_path_not_retired: 'service_role adjunta, reemplaza y vuelve a escribir la misma ruta; la duena borra el bloque',
   lesson_blocks_retire_file_path: 'borrar un bloque con archivo y borrar la leccion entera pasan',
+  // --- T-121 ronda 2 · video y bloque video juntos (0086, ADR-018)
+  lessons_video_block: 'service_role adjunta, reemplaza y quita el video; una leccion nace con video; borrar la leccion pasa',
+  lesson_blocks_video_detach: 'la duena quita el bloque video de una leccion publicada con lectura; borrar la leccion con video pasa',
   // --- T-049 · invitaciones
   teacher_invitations_guard: 'service_role crea, revoca y acepta; borrar la cuenta de quien invito o acepto',
 };
@@ -1184,5 +1187,46 @@ describe('ADR-011 · lecciones por bloques: el camino legitimo pasa', () => {
     assert.equal(borra.rows?.length, 1, borra.message);
     const entera = await comoDuena(`delete from public.lessons where id = $1 returning id`, [LECTURA]);
     assert.equal(entera.rows?.length, 1, `borrar la leccion publicada choco con el CHECK: ${entera.message}`);
+  });
+  test(`lessons_video_block · ${CASOS.lessons_video_block}`, async () => {
+    const LV = '61210086-0000-4000-8000-0000000000a1';
+    const LN = '61210086-0000-4000-8000-0000000000a2';
+    await db.exec('reset role;');
+    await db.query(`insert into public.lessons (id, course_id, module_id, position, title) values ($1, $2, $3, 61, 'Con video')`,
+      [LV, ID.courseA, ID.moduleA]);
+    for (const [paso, sql] of [
+      ['adjunta', `update public.lessons set video_id = 'kQw4w9WgXcQ', duration_seconds = 120 where id = $1 returning id`],
+      ['reemplaza', `update public.lessons set video_id = 'mQw4w9WgXcQ', duration_seconds = 130 where id = $1 returning id`],
+      ['quita', `update public.lessons set video_id = null, duration_seconds = 0 where id = $1 returning id`],
+      ['vuelve a adjuntar', `update public.lessons set video_id = 'kQw4w9WgXcQ', duration_seconds = 120 where id = $1 returning id`],
+    ]) {
+      const r = await asService(db, () => attempt(db, sql, [LV]));
+      assert.equal(r.rows?.length, 1, `service_role no pudo (${paso}): ${r.message}`);
+    }
+    await db.exec('reset role;');
+    const nace = await attempt(db,
+      `insert into public.lessons (id, course_id, module_id, position, title, video_id, duration_seconds)
+       values ($1, $2, $3, 62, 'Nace con video', 'nQw4w9WgXcQ', 60) returning id`, [LN, ID.courseA, ID.moduleA]);
+    assert.equal(nace.rows?.length, 1, nace.message);
+    const borra = await comoDuena(`delete from public.lessons where id = any($1::uuid[]) returning id`, [[LV, LN]]);
+    assert.equal(borra.rows?.length, 2, borra.message);
+  });
+
+  test(`lesson_blocks_video_detach · ${CASOS.lesson_blocks_video_detach}`, async () => {
+    const LD = '61210086-0000-4000-8000-0000000000a3';
+    const LE = '61210086-0000-4000-8000-0000000000a4';
+    await db.exec('reset role;');
+    for (const [id, pos] of [[LD, 63], [LE, 64]]) {
+      await db.query(`insert into public.lessons (id, course_id, module_id, position, title, video_id, duration_seconds)
+        values ($1, $2, $3, $4, 'Video y lectura', 'pQw4w9WgXcQ', 90)`, [id, ID.courseA, ID.moduleA, pos]);
+      await db.query(`insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 2, 'text', 'Lectura')`,
+        [ID.courseA, id]);
+    }
+    const pub = await asService(db, () => attempt(db, `update public.lessons set is_published = true where id = $1 returning id`, [LD]));
+    assert.equal(pub.rows?.length, 1, pub.message);
+    const quita = await comoDuena(`delete from public.lesson_blocks where lesson_id = $1 and type = 'video' returning id`, [LD]);
+    assert.equal(quita.rows?.length, 1, `la duena no pudo quitar el bloque video: ${quita.message}`);
+    const entera = await comoDuena(`delete from public.lessons where id = $1 returning id`, [LE]);
+    assert.equal(entera.rows?.length, 1, entera.message);
   });
 });
