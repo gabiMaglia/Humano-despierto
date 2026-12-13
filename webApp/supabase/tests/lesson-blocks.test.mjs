@@ -559,11 +559,12 @@ describe('T-119 · lesson_blocks', () => {
         attempt(db, `update public.lesson_blocks set body = null where lesson_id = $1 and type = 'text'`, [L.lectura]),
       );
       assert.equal(t.code, CHECK_VIOLATION);
-      // Restaura el fixture para los casos de progreso.
+      // Restaura el fixture para los casos de progreso. Con OTRA ruta: la de antes quedo retirada y
+      // la base no deja volver a adjuntarla (0084, T-120 ronda 3).
       await comoOwner(
         db,
         `update public.lesson_blocks set file_path = $2, size_bytes = 1200 where lesson_id = $1 and type = 'image'`,
-        [L.lectura, RUTA(L.lectura, 'a1.png')],
+        [L.lectura, RUTA(L.lectura, 'a1r.png')],
       );
     });
 
