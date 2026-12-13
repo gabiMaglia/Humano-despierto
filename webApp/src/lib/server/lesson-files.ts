@@ -75,26 +75,48 @@ export async function inspectLessonFile(
   return { ok: true, kind: expected, size };
 }
 
-// `needed` = bytes que el objeto TIENE que dar (16, o su tamaño si es menor). Una lectura que trae menos
-// es un problema de red, no un archivo invalido: lanza, y el objeto no se borra (B1, ronda 2).
+/** Tope de la lectura de la cabecera: un Storage lento no retiene la confirmacion (ni las demas acciones de la pagina). */
+export const HEAD_READ_TIMEOUT_MS = 10_000;
+
+// `needed` = bytes que el objeto TIENE que dar (16, o su tamaño si es menor). Una lectura que trae menos,
+// o que no llega a tiempo, es un problema de red y no un archivo invalido: lanza, y el objeto no se borra
+// (B1, ronda 2 de T-120).
+//
+// B1 (QA T-121): en Next el `fetch` global deduplica todo GET sin `signal` partiendo el cuerpo con `tee()` y
+// guardando la otra rama sin leer; `cancel()` de una rama no resuelve hasta cancelar las dos, y esperarlo
+// colgaba la accion. Con su propia señal el pedido sale de la deduplicacion; al terminar se aborta, lo que
+// cierra la conexion del rango, y el `cancel` no se espera.
 async function readHead(path: string, needed: number, fetchImpl: typeof fetch): Promise<Uint8Array> {
   const { data, error } = await bucket().createSignedUrl(path, READ_URL_TTL_SECONDS);
   if (error || !data) throw new Error(`No se pudo firmar la lectura (${error?.message ?? "sin datos"})`);
-  const res = await fetchImpl(data.signedUrl, { headers: { Range: `bytes=0-${HEAD_BYTES - 1}` }, cache: "no-store" });
-  if (!res.ok || !res.body) throw new Error(`No se pudo leer el archivo subido (HTTP ${res.status})`);
-  const reader = res.body.getReader();
+
+  const controller = new AbortController();
+  const timedOut = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () => reject(new Error("Se agoto el tiempo para leer el archivo subido")), { once: true });
+  });
+  timedOut.catch(() => {});
+  const timer = setTimeout(() => controller.abort(), HEAD_READ_TIMEOUT_MS);
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   const head = new Uint8Array(HEAD_BYTES);
   let filled = 0;
   try {
+    const res = await Promise.race([
+      fetchImpl(data.signedUrl, { headers: { Range: `bytes=0-${HEAD_BYTES - 1}` }, cache: "no-store", signal: controller.signal }),
+      timedOut,
+    ]);
+    if (!res.ok || !res.body) throw new Error(`No se pudo leer el archivo subido (HTTP ${res.status})`);
+    reader = res.body.getReader();
     while (filled < HEAD_BYTES) {
-      const { done, value } = await reader.read();
+      const { done, value } = await Promise.race([reader.read(), timedOut]);
       if (done || !value) break;
       const take = Math.min(value.length, HEAD_BYTES - filled);
       head.set(value.subarray(0, take), filled);
       filled += take;
     }
   } finally {
-    await reader.cancel().catch(() => {});
+    clearTimeout(timer);
+    controller.abort();
+    void reader?.cancel().catch(() => {});
   }
   if (filled < needed) throw new Error(`Lectura incompleta del archivo subido (${filled} de ${needed} bytes)`);
   return head.subarray(0, filled);

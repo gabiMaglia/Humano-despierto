@@ -17,6 +17,7 @@ import {
   getFileBlock,
   getLessonFileRedirect,
   inspectLessonFile,
+  HEAD_READ_TIMEOUT_MS,
   removeLessonFiles,
   removeLessonFilesUnder,
   sweepRetiredLessonFiles,
@@ -25,6 +26,7 @@ import {
   CLEANUP_SWEEP_LIMIT,
 } from "./lesson-files";
 import { buildCsp } from "@/lib/security/csp";
+import { createDedupeFetch } from "next/dist/server/lib/dedupe-fetch";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { GENERIC_PDF_NAME, LESSON_FILES_BUCKET, MAX_LESSON_IMAGE_BYTES, MAX_LESSON_PDF_BYTES } from "@/lib/validation/lesson-files";
 
@@ -174,6 +176,66 @@ describe("inspectLessonFile: tamaño real y firma real, sin bajar el archivo ent
     const body = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode("%P")); c.close(); } });
     const fetchImpl = vi.fn(async () => new Response(body, { status: 206 }));
     await expect(inspectLessonFile(PATH, "pdf", fetchImpl)).rejects.toThrow();
+  });
+
+  // B1 (QA T-121): dentro de Next el `fetch` global es `createDedupeFetch`, que parte con `tee()` todo GET sin
+  // `signal` y se queda con la otra rama sin leer. Cancelar la rama propia no resuelve hasta cancelar las
+  // dos, asi que esperar ese `cancel` colgaba la confirmacion. Se usa el envoltorio real de Next.
+  const within = <T,>(p: Promise<T>, ms = 1500) =>
+    Promise.race([p, new Promise<"colgada">((r) => setTimeout(() => r("colgada"), ms))]);
+
+  it("B1 · con el fetch de Next (deduplicado con tee) la lectura de la cabecera termina", async () => {
+    const pdf = new TextEncoder().encode("%PDF-1.7\n%");
+    const { fetchImpl } = setup({ data: { size: 1234, contentType: "application/pdf" }, error: null }, pdf);
+    const nextFetch = createDedupeFetch(fetchImpl as unknown as typeof fetch);
+    expect(await within(inspectLessonFile(PATH, "pdf", nextFetch))).toEqual({ ok: true, kind: "pdf", size: 1234 });
+  });
+
+  it("B1 · pide con su propia señal (sale de la deduplicacion) y la aborta al terminar: no queda la conexion abierta", async () => {
+    const { fetchImpl } = setup({ data: { size: 1234, contentType: "application/pdf" }, error: null }, new TextEncoder().encode("%PDF-1.7\n%"));
+    await inspectLessonFile(PATH, "pdf", fetchImpl);
+    const init = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(init.signal!.aborted).toBe(true);
+  });
+
+  it("B1 · un cuerpo cuyo cancel() nunca resuelve no retiene la confirmacion", async () => {
+    const s = fakeStorage({ info: async () => ({ data: { size: 1234, contentType: "application/pdf" }, error: null }) });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) { c.enqueue(new TextEncoder().encode("%PDF-1.7\n%PDF-1.7\n")); },
+      cancel: () => new Promise<void>(() => {}),
+    });
+    expect(await within(inspectLessonFile(PATH, "pdf", vi.fn(async () => new Response(body, { status: 206 }))))).toEqual({ ok: true, kind: "pdf", size: 1234 });
+  });
+
+  it("B1 · Storage que no manda bytes: lanza al vencer el tope (no es firma invalida, no borra)", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = fakeStorage({ info: async () => ({ data: { size: 1234, contentType: "application/pdf" }, error: null }) });
+      createServiceRoleClient.mockReturnValue({ storage: s.storage });
+      const stalled = new ReadableStream<Uint8Array>({ pull: () => new Promise<void>(() => {}) });
+      const run = inspectLessonFile(PATH, "pdf", vi.fn(async () => new Response(stalled, { status: 206 })));
+      const settled = expect(run).rejects.toThrow(/tiempo/);
+      await vi.advanceTimersByTimeAsync(HEAD_READ_TIMEOUT_MS + 1);
+      await settled;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("B1 · un fetch que no responde tambien vence", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = fakeStorage({ info: async () => ({ data: { size: 1234, contentType: "application/pdf" }, error: null }) });
+      createServiceRoleClient.mockReturnValue({ storage: s.storage });
+      const run = inspectLessonFile(PATH, "pdf", vi.fn(() => new Promise<Response>(() => {})));
+      const settled = expect(run).rejects.toThrow(/tiempo/);
+      await vi.advanceTimersByTimeAsync(HEAD_READ_TIMEOUT_MS + 1);
+      await settled;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("un archivo mas chico que los bytes de firma se juzga con lo que tiene", async () => {
