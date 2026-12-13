@@ -19,10 +19,10 @@ import type { TeacherBlockView } from "@/lib/server/lesson-blocks";
 
 const C = "11111111-1111-4111-8111-111111111111";
 const L = "22222222-2222-4222-8222-222222222222";
-const base = { body: null, alt: null, caption: null, fileName: null, sizeBytes: null, hasFile: false, version: "v0" };
+const base = { body: null, alt: null, caption: null, fileName: null, hasFile: false, version: "v0" };
 const TEXT: TeacherBlockView = { ...base, id: "b-text", position: 1, type: "text", body: "## Intro\n\nHola **mundo**" };
-const IMAGE: TeacherBlockView = { ...base, id: "b-img", position: 2, type: "image", alt: "Carta del Loco", caption: "El Loco", hasFile: true, sizeBytes: 1000, version: "2026-12-13T10:00:00Z" };
-const PDF: TeacherBlockView = { ...base, id: "b-pdf", position: 3, type: "pdf", fileName: "Apunte.pdf", sizeBytes: 1.3 * 1024 * 1024, hasFile: true };
+const IMAGE: TeacherBlockView = { ...base, id: "b-img", position: 2, type: "image", alt: "Carta del Loco", caption: "El Loco", hasFile: true, version: "2026-12-13T10:00:00Z" };
+const PDF: TeacherBlockView = { ...base, id: "b-pdf", position: 3, type: "pdf", fileName: "Apunte.pdf", hasFile: true };
 const VIDEO: TeacherBlockView = { ...base, id: "b-vid", position: 4, type: "video" };
 
 const fileRoute = (id: string) => `/panel/docente/cursos/${C}/lecciones/${L}/archivo/${id}`;
@@ -57,7 +57,7 @@ describe("editor de bloques (T-121)", () => {
     expect(html).toContain('alt="Carta del Loco"');
     expect(html).toContain(`href="${fileRoute("b-pdf")}"`);
     expect(html).toContain("Apunte.pdf");
-    expect(html).toContain("1,3 MB");
+    expect(html).not.toContain("1,3 MB");
     expect(html).not.toMatch(/lessons\/|file_path|filePath|supabase|token=/i);
   });
 

@@ -26,7 +26,7 @@ export default function ReaderBlockView({ block }: { block: FileOrTextBlock }) {
       <Icon name="file" className="h-6 w-6 flex-none text-musgo" />
       <div className="min-w-0 flex-1">
         <p className="break-words text-base font-semibold text-bosque">{block.name}</p>
-        {block.sizeLabel && <p className="text-sm text-suave">PDF · {block.sizeLabel}</p>}
+        <p className="text-sm text-suave">PDF</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {/* Enlace común: una ruta que redirige no se precarga ni se navega como página. */}

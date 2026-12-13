@@ -1,5 +1,4 @@
 import { buttonClass } from "@/components/atoms/Button";
-import { formatFileSize } from "@/lib/lesson-blocks/labels";
 import FileUploadField from "./FileUploadField";
 import { ownerFileHref } from "./fileRoute";
 import type { TeacherBlockView } from "@/lib/server/lesson-blocks";
@@ -17,7 +16,6 @@ export default function PdfBlockEditor({ courseId, lessonId, block }: Props) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-linea bg-fondo px-4 py-3">
           <p className="min-w-0 flex-1 text-tinta [overflow-wrap:anywhere]">
             <span className="font-semibold">{block.fileName ?? "Documento PDF"}</span>
-            {block.sizeBytes !== null && <span className="text-suave"> · {formatFileSize(block.sizeBytes)}</span>}
           </p>
           <a
             href={ownerFileHref(courseId, lessonId, block.id)}
