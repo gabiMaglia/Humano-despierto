@@ -20,6 +20,8 @@ export interface TeacherBlockView {
   sizeBytes: number | null;
   /** `size_bytes` va siempre junto a `file_path` (CHECK de forma de 0083). */
   hasFile: boolean;
+  /** `updated_at`: cambia al reemplazar el archivo, así la vista previa no se queda con la imagen vieja. */
+  version: string;
 }
 
 interface BlockRow {
@@ -31,13 +33,14 @@ interface BlockRow {
   caption: string | null;
   file_name: string | null;
   size_bytes: number | null;
+  updated_at: string;
 }
 
 export async function listTeacherLessonBlocks(courseId: string, lessonId: string): Promise<TeacherBlockView[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("lesson_blocks")
-    .select("id, position, type, body, alt, caption, file_name, size_bytes")
+    .select("id, position, type, body, alt, caption, file_name, size_bytes, updated_at")
     .eq("lesson_id", lessonId)
     .eq("course_id", courseId)
     .order("position");
@@ -52,6 +55,7 @@ export async function listTeacherLessonBlocks(courseId: string, lessonId: string
     fileName: r.file_name,
     sizeBytes: r.size_bytes,
     hasFile: r.size_bytes !== null,
+    version: r.updated_at,
   }));
 }
 

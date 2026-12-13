@@ -74,7 +74,11 @@ export const createBlockAction = withRateLimit(
  * Lo que manda el formulario, con los topes de la base, antes de abrir sesión. Cuál se guarda lo
  * decide el tipo del bloque: un texto solo cambia `body`; una imagen, `alt` y `caption`.
  */
-function readFields(formData: FormData) {
+type BlockFields =
+  | { error: string }
+  | { text?: { body: string }; image?: { alt: string | null; caption: string | null } };
+
+function readFields(formData: FormData): BlockFields {
   const body = field(formData, "body");
   const alt = field(formData, "alt");
   const caption = field(formData, "caption");

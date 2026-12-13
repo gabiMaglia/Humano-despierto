@@ -20,6 +20,8 @@ interface Props {
   lessonId: string;
   durationSeconds: number;
   preview: TeacherLessonPreview | null;
+  /** Dentro de un bloque del editor (T-121): la tarjeta y el título los pone el bloque. */
+  embedded?: boolean;
 }
 
 // c.4/c.4b: la docente pega la URL, el servidor extrae el `video_id` y resuelve
@@ -34,7 +36,7 @@ interface Props {
 // ticket y mezclaría dos superficies de acceso distintas — esta página ya verificó
 // titularidad de servidor para poder editar la lección, así que sirve su propia vista previa
 // ahí mismo, sin pasar por `getLessonPlayerData`.
-export default function VideoAttachForm({ courseId, lessonId, durationSeconds, preview }: Props) {
+export default function VideoAttachForm({ courseId, lessonId, durationSeconds, preview, embedded = false }: Props) {
   const [state, formAction, isPending] = useActionState(attachLessonVideoAction, TEACHER_ACTION_INITIAL_STATE);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -42,10 +44,15 @@ export default function VideoAttachForm({ courseId, lessonId, durationSeconds, p
     if (state.success) formRef.current?.reset();
   }, [state.success]);
 
+  const Wrapper = embedded ? "div" : "section";
   return (
-    <section aria-labelledby="video-titulo" className="tarjeta space-y-4 p-6">
+    <Wrapper aria-labelledby={embedded ? undefined : "video-titulo"} className={embedded ? "space-y-4" : "tarjeta space-y-4 p-6"}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="video-titulo" className="text-xl font-semibold text-bosque">Video de YouTube</h2>
+        {embedded ? (
+          <p className="font-semibold text-tinta">Video de YouTube</p>
+        ) : (
+          <h2 id="video-titulo" className="text-xl font-semibold text-bosque">Video de YouTube</h2>
+        )}
         {durationSeconds > 0 ? (
           <StatusChip tone="ok">
             Cargado · <span className="tabular-nums">{formatDuration(durationSeconds)}</span>
@@ -87,6 +94,6 @@ export default function VideoAttachForm({ courseId, lessonId, durationSeconds, p
           </div>
         </div>
       )}
-    </section>
+    </Wrapper>
   );
 }

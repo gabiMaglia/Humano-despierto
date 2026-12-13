@@ -65,7 +65,7 @@ function form(fields: Record<string, string>) {
 
 let session: ReturnType<typeof fakeClient>;
 let service: ReturnType<typeof fakeClient>;
-function useClients(sessionQueue: Result[], serviceQueue: Result[] = []) {
+function setClients(sessionQueue: Result[], serviceQueue: Result[] = []) {
   session = fakeClient(sessionQueue);
   service = fakeClient(serviceQueue);
   h.createClient.mockResolvedValue(session.client);
@@ -90,7 +90,7 @@ describe("createBlockAction", () => {
     createBlockAction(INITIAL, form({ courseId: COURSE, lessonId: LESSON, type: "text", ...over }));
 
   it("dueña: verifica la lección con la sesión e inserta al final con la sesión", async () => {
-    useClients([{ data: { id: LESSON } }, { data: [{ position: 4 }] }, {}]);
+    setClients([{ data: { id: LESSON } }, { data: [{ position: 4 }] }, {}]);
     const r = await create({ type: "pdf" });
     expect(r).toEqual({ error: null, success: "Bloque agregado." });
     expect(h.assertOwnsCourse).toHaveBeenCalledWith(COURSE, TEACHER.id);
@@ -101,21 +101,21 @@ describe("createBlockAction", () => {
   });
 
   it("tipo fuera de la lista o ids malformados: Datos inválidos sin tocar nada", async () => {
-    useClients([]);
-    for (const over of [{ type: "audio" }, { courseId: "x" }, { lessonId: "" }]) {
+    setClients([]);
+    for (const over of [{ type: "audio" }, { courseId: "x" }, { lessonId: "" }] as Record<string, string>[]) {
       expect((await create(over)).error).toBe("Datos inválidos.");
     }
     expect(h.requireTeacher).not.toHaveBeenCalled();
   });
 
   it("lección de otro curso con el courseId propio: rechazo sin insertar", async () => {
-    useClients([{ data: null }]);
+    setClients([{ data: null }]);
     expect((await create()).error).toBe("Esa lección no pertenece a este curso.");
     expect(session.calls).toHaveLength(1);
   });
 
   it("no dueña / degradada: el mensaje de la verificación, dentro del try, sin consultas", async () => {
-    useClients([]);
+    setClients([]);
     h.assertOwnsCourse.mockRejectedValue(new UserFacingError(NOT_YOURS));
     expect((await create()).error).toBe(NOT_YOURS);
     h.requireTeacher.mockRejectedValue(new UserFacingError("No autorizado: se requiere rol docente."));
@@ -124,9 +124,9 @@ describe("createBlockAction", () => {
   });
 
   it("segundo video y tope de 40: mensajes claros, sin el texto del motor", async () => {
-    useClients([{ data: { id: LESSON } }, { data: [{ position: 1 }] }, { error: { code: "23505", message: 'duplicate key value violates unique constraint "lesson_blocks_one_video"' } }]);
+    setClients([{ data: { id: LESSON } }, { data: [{ position: 1 }] }, { error: { code: "23505", message: 'duplicate key value violates unique constraint "lesson_blocks_one_video"' } }]);
     expect((await create({ type: "video" })).error).toBe("La lección ya tiene un video.");
-    useClients([{ data: { id: LESSON } }, { data: [{ position: 40 }] }, { error: { code: "23514", message: "una leccion admite como maximo 40 bloques" } }]);
+    setClients([{ data: { id: LESSON } }, { data: [{ position: 40 }] }, { error: { code: "23514", message: "una leccion admite como maximo 40 bloques" } }]);
     expect((await create()).error).toBe("Una lección admite hasta 40 bloques.");
   });
 });
@@ -135,7 +135,7 @@ describe("updateBlockAction", () => {
   const update = (fields: Record<string, string>) => updateBlockAction(INITIAL, form({ courseId: COURSE, blockId: BLOCK, ...fields }));
 
   it("texto: solo body, con la sesión, filtrando por bloque y curso", async () => {
-    useClients([{ data: { id: BLOCK, type: "text", lesson_id: LESSON } }, { data: [{ id: BLOCK }] }]);
+    setClients([{ data: { id: BLOCK, type: "text", lesson_id: LESSON } }, { data: [{ id: BLOCK }] }]);
     const r = await update({ body: "## Hola", alt: "colado", caption: "colado" });
     expect(r).toEqual({ error: null, success: "Bloque guardado." });
     expect(session.calls[1].ops[0]).toEqual(["update", [{ body: "## Hola" }]]);
@@ -145,13 +145,13 @@ describe("updateBlockAction", () => {
   });
 
   it("imagen: solo alt y caption (recortados; vacío = null)", async () => {
-    useClients([{ data: { id: BLOCK, type: "image", lesson_id: LESSON } }, { data: [{ id: BLOCK }] }]);
+    setClients([{ data: { id: BLOCK, type: "image", lesson_id: LESSON } }, { data: [{ id: BLOCK }] }]);
     await update({ alt: " Rueda zodiacal ", caption: "", body: "colado" });
     expect(session.calls[1].ops[0]).toEqual(["update", [{ alt: "Rueda zodiacal", caption: null }]]);
   });
 
   it("topes de la base: body de 20000 + 1, alt de 301, caption de 501 no llegan a la base", async () => {
-    useClients([]);
+    setClients([]);
     expect((await update({ body: "a".repeat(BLOCK_BODY_MAX + 1) })).error).toMatch(/20000/);
     expect((await update({ alt: "a".repeat(301), caption: "" })).error).toMatch(/300/);
     expect((await update({ alt: "a", caption: "c".repeat(501) })).error).toMatch(/500/);
@@ -160,27 +160,27 @@ describe("updateBlockAction", () => {
 
   it("pdf y video no tienen campos editables", async () => {
     for (const type of ["pdf", "video"]) {
-      useClients([{ data: { id: BLOCK, type, lesson_id: LESSON } }]);
+      setClients([{ data: { id: BLOCK, type, lesson_id: LESSON } }]);
       expect((await update({ body: "x" })).error).toMatch(/no tiene campos/);
       expect(session.calls).toHaveLength(1);
     }
   });
 
   it("campos de otro tipo (alt en un texto, body en una imagen): datos inválidos", async () => {
-    useClients([{ data: { id: BLOCK, type: "text", lesson_id: LESSON } }]);
+    setClients([{ data: { id: BLOCK, type: "text", lesson_id: LESSON } }]);
     expect((await update({ alt: "x", caption: "" })).error).toBe("Datos inválidos.");
-    useClients([{ data: { id: BLOCK, type: "image", lesson_id: LESSON } }]);
+    setClients([{ data: { id: BLOCK, type: "image", lesson_id: LESSON } }]);
     expect((await update({ body: "x" })).error).toBe("Datos inválidos.");
   });
 
   it("bloque de otro curso con el courseId propio (o inexistente): no encontrado", async () => {
-    useClients([{ data: null }]);
+    setClients([{ data: null }]);
     expect((await update({ body: "x" })).error).toBe("No se encontró el bloque.");
     expect(session.calls[0].ops).toContainEqual(["eq", ["course_id", COURSE]]);
   });
 
   it("vaciar el único texto de una publicada sin video: «Una lección publicada no puede quedar vacía»", async () => {
-    useClients([
+    setClients([
       { data: { id: BLOCK, type: "text", lesson_id: LESSON } },
       { error: { code: "23514", message: 'new row for relation "lessons" violates check constraint "lessons_published_needs_content"' } },
     ]);
@@ -188,7 +188,7 @@ describe("updateBlockAction", () => {
   });
 
   it("imagen con archivo sin descripción: mensaje claro", async () => {
-    useClients([
+    setClients([
       { data: { id: BLOCK, type: "image", lesson_id: LESSON } },
       { error: { code: "23514", message: 'violates check constraint "lesson_blocks_image_shape"' } },
     ]);
@@ -196,7 +196,7 @@ describe("updateBlockAction", () => {
   });
 
   it("0 filas (RLS: no puede escribir): genérico", async () => {
-    useClients([{ data: { id: BLOCK, type: "text", lesson_id: LESSON } }, { data: [] }]);
+    setClients([{ data: { id: BLOCK, type: "text", lesson_id: LESSON } }, { data: [] }]);
     expect((await update({ body: "x" })).error).toBe("No se pudo guardar el bloque.");
   });
 });
@@ -205,31 +205,31 @@ describe("moveBlockAction", () => {
   const move = (direction = "up") => moveBlockAction(INITIAL, form({ courseId: COURSE, blockId: BLOCK, direction }));
 
   it("llama a move_lesson_block con la sesión", async () => {
-    useClients([{ data: 1 }]);
+    setClients([{ data: 1 }]);
     expect(await move("down")).toEqual({ error: null, success: null });
     expect(session.calls[0]).toEqual({ table: "rpc:move_lesson_block", ops: [["args", [{ p_course_id: COURSE, p_block_id: BLOCK, p_direction: "down" }]]] });
     expect(h.createServiceRoleClient).not.toHaveBeenCalled();
   });
 
   it("borde (0): nada que hacer, sin error", async () => {
-    useClients([{ data: 0 }]);
+    setClients([{ data: 0 }]);
     expect(await move()).toEqual({ error: null, success: null });
   });
 
   it("-1 (otro curso, ajeno o inexistente): no encontrado", async () => {
-    useClients([{ data: -1 }]);
+    setClients([{ data: -1 }]);
     expect((await move()).error).toBe("No se encontró el bloque.");
   });
 
   it("dirección inválida no llega a la base; error del motor: genérico", async () => {
-    useClients([]);
+    setClients([]);
     expect((await move("left")).error).toBe("Datos inválidos.");
-    useClients([{ error: { code: "42501", message: "move_lesson_block: sin permiso" } }]);
+    setClients([{ error: { code: "42501", message: "move_lesson_block: sin permiso" } }]);
     expect((await move()).error).toBe("No se pudo reordenar.");
   });
 
   it("no dueña: rechazada sin llamar a la base", async () => {
-    useClients([]);
+    setClients([]);
     h.assertOwnsCourse.mockRejectedValue(new UserFacingError(NOT_YOURS));
     expect((await move()).error).toBe(NOT_YOURS);
     expect(session.client.rpc).not.toHaveBeenCalled();
@@ -245,7 +245,7 @@ describe("deleteBlockAction", () => {
   it("con archivo: primero la fila (sesión), después el objeto y el barrido", async () => {
     const order: string[] = [];
     h.getFileBlock.mockResolvedValue(fileBlock());
-    useClients([{ data: [{ id: BLOCK }] }]);
+    setClients([{ data: [{ id: BLOCK }] }]);
     const from = session.client.from;
     session.client.from = vi.fn((t: string) => (order.push("delete-row"), from(t)));
     h.cleanupDeletedBlockFile.mockImplementation(async () => void order.push("cleanup"));
@@ -259,7 +259,7 @@ describe("deleteBlockAction", () => {
 
   it("el DELETE va con la sesión y filtra por bloque y curso", async () => {
     h.getFileBlock.mockResolvedValue(fileBlock({ type: "text", file_path: null }));
-    useClients([{ data: [{ id: BLOCK }] }]);
+    setClients([{ data: [{ id: BLOCK }] }]);
     await del();
     expect(session.calls[0].ops).toEqual([["delete", []], ["eq", ["id", BLOCK]], ["eq", ["course_id", COURSE]], ["select", ["id"]]]);
     expect(h.cleanupDeletedBlockFile).toHaveBeenCalledWith(null);
@@ -267,21 +267,21 @@ describe("deleteBlockAction", () => {
 
   it("quitar el último contenido de una publicada sin video: el mensaje, y no se toca Storage", async () => {
     h.getFileBlock.mockResolvedValue(fileBlock());
-    useClients([{ error: { code: "23514", message: 'new row for relation "lessons" violates check constraint "lessons_published_needs_content"' } }]);
+    setClients([{ error: { code: "23514", message: 'new row for relation "lessons" violates check constraint "lessons_published_needs_content"' } }]);
     expect((await del()).error).toBe(EMPTY);
     expect(h.cleanupDeletedBlockFile).not.toHaveBeenCalled();
   });
 
   it("un fallo de Storage no se muestra como error del borrado", async () => {
     h.getFileBlock.mockResolvedValue(fileBlock());
-    useClients([{ data: [{ id: BLOCK }] }]);
+    setClients([{ data: [{ id: BLOCK }] }]);
     h.cleanupDeletedBlockFile.mockRejectedValue(new Error("storage down"));
     expect(await del()).toEqual({ error: null, success: "Bloque quitado." });
   });
 
   it("bloque de otro curso con el courseId propio (o inexistente): no encontrado, sin borrar", async () => {
     h.getFileBlock.mockResolvedValue(null);
-    useClients([]);
+    setClients([]);
     expect((await del()).error).toBe("No se encontró el bloque.");
     expect(session.calls).toHaveLength(0);
     expect(h.cleanupDeletedBlockFile).not.toHaveBeenCalled();
@@ -289,21 +289,21 @@ describe("deleteBlockAction", () => {
 
   it("no dueña: rechazada antes de leer el bloque con service_role", async () => {
     h.assertOwnsCourse.mockRejectedValue(new UserFacingError(NOT_YOURS));
-    useClients([]);
+    setClients([]);
     expect((await del()).error).toBe(NOT_YOURS);
     expect(h.getFileBlock).not.toHaveBeenCalled();
   });
 
   it("0 filas borradas (RLS): genérico y sin limpiar", async () => {
     h.getFileBlock.mockResolvedValue(fileBlock());
-    useClients([{ data: [] }]);
+    setClients([{ data: [] }]);
     expect((await del()).error).toBe("No se pudo quitar el bloque.");
     expect(h.cleanupDeletedBlockFile).not.toHaveBeenCalled();
   });
 
   it("video: primero quita el video de la lección (service_role) y después el bloque (sesión)", async () => {
     h.getFileBlock.mockResolvedValue(fileBlock({ type: "video", file_path: null }));
-    useClients([{ data: [{ id: BLOCK }] }], [{}]);
+    setClients([{ data: [{ id: BLOCK }] }], [{}]);
     expect(await del()).toEqual({ error: null, success: "Bloque quitado." });
     expect(service.calls[0].table).toBe("lessons");
     expect(service.calls[0].ops).toEqual([
@@ -316,8 +316,37 @@ describe("deleteBlockAction", () => {
 
   it("video de una publicada sin lectura: el mensaje, y el bloque queda", async () => {
     h.getFileBlock.mockResolvedValue(fileBlock({ type: "video", file_path: null }));
-    useClients([], [{ error: { code: "23514", message: 'violates check constraint "lessons_published_needs_content"' } }]);
+    setClients([], [{ error: { code: "23514", message: 'violates check constraint "lessons_published_needs_content"' } }]);
     expect((await del()).error).toBe(EMPTY);
     expect(session.calls).toHaveLength(0);
+  });
+});
+
+describe("las cuatro acciones exigen docente y dueña antes de abrir un cliente", () => {
+  const ALL = [
+    () => createBlockAction(INITIAL, form({ courseId: COURSE, lessonId: LESSON, type: "text" })),
+    () => updateBlockAction(INITIAL, form({ courseId: COURSE, blockId: BLOCK, body: "Hola" })),
+    () => moveBlockAction(INITIAL, form({ courseId: COURSE, blockId: BLOCK, direction: "up" })),
+    () => deleteBlockAction(INITIAL, form({ courseId: COURSE, blockId: BLOCK })),
+  ];
+
+  it("sin sesión de docente: error y ninguna consulta", async () => {
+    h.requireTeacher.mockRejectedValue(new Error("redirect"));
+    for (const run of ALL) {
+      const r = await run();
+      expect(r.error).toBeTruthy();
+      expect(r.success).toBeFalsy();
+    }
+    expect(h.createClient).not.toHaveBeenCalled();
+    expect(h.createServiceRoleClient).not.toHaveBeenCalled();
+    expect(h.getFileBlock).not.toHaveBeenCalled();
+  });
+
+  it("curso ajeno: el mensaje de titularidad y ninguna consulta", async () => {
+    h.assertOwnsCourse.mockRejectedValue(new UserFacingError(NOT_YOURS));
+    for (const run of ALL) expect((await run()).error).toBe(NOT_YOURS);
+    expect(h.createClient).not.toHaveBeenCalled();
+    expect(h.createServiceRoleClient).not.toHaveBeenCalled();
+    expect(h.getFileBlock).not.toHaveBeenCalled();
   });
 });

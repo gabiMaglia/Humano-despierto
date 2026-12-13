@@ -55,8 +55,8 @@ describe("listTeacherLessonBlocks", () => {
     const { client, calls } = fakeClient([
       {
         data: [
-          { id: "b1", position: 1, type: "text", body: "## Hola", alt: null, caption: null, file_name: null, size_bytes: null },
-          { id: "b2", position: 2, type: "pdf", body: null, alt: null, caption: null, file_name: "Apunte.pdf", size_bytes: 2048 },
+          { id: "b1", position: 1, type: "text", body: "## Hola", alt: null, caption: null, file_name: null, size_bytes: null, updated_at: "t1" },
+          { id: "b2", position: 2, type: "pdf", body: null, alt: null, caption: null, file_name: "Apunte.pdf", size_bytes: 2048, updated_at: "t2" },
         ],
       },
     ]);
@@ -68,8 +68,8 @@ describe("listTeacherLessonBlocks", () => {
     expect(calls[0].ops).toContainEqual(["eq", ["course_id", COURSE]]);
     expect(calls[0].ops).toContainEqual(["order", ["position"]]);
     expect(blocks).toEqual([
-      { id: "b1", position: 1, type: "text", body: "## Hola", alt: null, caption: null, fileName: null, sizeBytes: null, hasFile: false },
-      { id: "b2", position: 2, type: "pdf", body: null, alt: null, caption: null, fileName: "Apunte.pdf", sizeBytes: 2048, hasFile: true },
+      { id: "b1", position: 1, type: "text", body: "## Hola", alt: null, caption: null, fileName: null, sizeBytes: null, hasFile: false, version: "t1" },
+      { id: "b2", position: 2, type: "pdf", body: null, alt: null, caption: null, fileName: "Apunte.pdf", sizeBytes: 2048, hasFile: true, version: "t2" },
     ]);
     expect(JSON.stringify(blocks)).not.toMatch(/lessons\//);
   });

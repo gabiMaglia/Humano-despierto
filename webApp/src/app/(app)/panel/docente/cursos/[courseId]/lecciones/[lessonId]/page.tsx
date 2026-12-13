@@ -3,7 +3,8 @@ import PanelFrame from "@/components/panel/PanelFrame";
 import PanelSection from "@/components/panel/PanelSection";
 import { requireTeacher, getTeacherLessonDetail } from "@/lib/server/teacher";
 import LessonFieldsForm from "@/components/teacher/LessonFieldsForm";
-import VideoAttachForm from "@/components/teacher/VideoAttachForm";
+import LessonBlocksEditor from "@/components/teacher/blocks/LessonBlocksEditor";
+import { listTeacherLessonBlocks } from "@/lib/server/lesson-blocks";
 import PublishLessonControl from "@/components/teacher/PublishLessonControl";
 import ChaptersSection from "@/components/teacher/ChaptersSection";
 import ResourcesSection from "@/components/teacher/ResourcesSection";
@@ -28,6 +29,9 @@ export default async function TeacherLessonEditorPage({ params }: Props) {
     notFound();
   }
   if (!detail) notFound();
+
+  // Después de `getTeacherLessonDetail`: la titularidad ya está verificada y la lectura va por RLS.
+  const blocks = await listTeacherLessonBlocks(courseId, lessonId);
 
   // G-01: alumnas con avance en esta lección, para el texto del borrado. Sin conteo, el texto avisa.
   const impact = await getStudentProgressCounts(courseId, teacher.id, []).catch((err) => {
@@ -55,7 +59,12 @@ export default async function TeacherLessonEditorPage({ params }: Props) {
           <LessonFieldsForm lesson={detail.lesson} />
         </PanelSection>
 
-        <VideoAttachForm courseId={courseId} lessonId={lessonId} durationSeconds={detail.lesson.durationSeconds} preview={detail.preview} />
+        <LessonBlocksEditor
+          courseId={courseId}
+          lessonId={lessonId}
+          blocks={blocks}
+          video={{ durationSeconds: detail.lesson.durationSeconds, preview: detail.preview }}
+        />
 
         <ChaptersSection courseId={courseId} lessonId={lessonId} chapters={detail.chapters} />
 
