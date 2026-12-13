@@ -39,14 +39,16 @@ describe("editor de bloques (T-121)", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it("el texto tiene barra de marcas, tope de la base y vista previa interpretada", () => {
+  it("el texto se edita en el editor visual (T-124): sin textarea ni vista previa, el guardado lleva las marcas", () => {
     const html = render([TEXT]);
-    for (const label of ["Título", "Negrita", "Cursiva", "Lista", "Lista numerada", "Cita"]) {
-      expect(html).toContain(`aria-label="${label}"`);
-    }
-    expect(html).toContain('maxLength="20000"');
-    expect(html).toMatch(/<h3[^>]*>Intro<\/h3>/);
-    expect(html).toContain("<strong>mundo</strong>");
+    expect(html).toContain("Texto del bloque 1");
+    expect(html).not.toContain("<textarea");
+    expect(html).not.toContain("Así lo ven las alumnas");
+    // El texto guardado viaja en el campo oculto que lee `updateBlockAction`.
+    expect(html).toMatch(/<input type="hidden" name="body" value="## Intro\n\nHola \*\*mundo\*\*"\/>/);
+    expect(html).toContain("Cargando el editor");
+    expect(html).toContain("24 / 20.000 caracteres");
+    expect(html).toContain("Guardar texto");
   });
 
   it("imagen y PDF se ven por la ruta de la dueña, nunca por la ruta del bucket", () => {
