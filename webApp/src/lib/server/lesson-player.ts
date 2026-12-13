@@ -24,7 +24,6 @@ export interface PlayerResource {
   position: number;
   type: string;
   name: string;
-  sizeLabel: string | null;
   /** Ruta del handler que verifica acceso y redirige; nunca el localizador (ADR-003). */
   href: string;
 }
@@ -267,7 +266,7 @@ export const getLessonPlayerData = cache(async function getLessonPlayerData(
       .order("position"),
     supabase
       .from("lesson_resources")
-      .select("id, position, type, name, size_label")
+      .select("id, position, type, name")
       .eq("lesson_id", lessonId)
       .order("position"),
     userId
@@ -369,7 +368,6 @@ export const getLessonPlayerData = cache(async function getLessonPlayerData(
       position: r.position,
       type: r.type,
       name: r.name,
-      sizeLabel: r.size_label,
       href: `/leccion/${row.id}/recurso/${r.id}`,
     })),
     notes: (notesRes.data ?? []).map((n) => ({

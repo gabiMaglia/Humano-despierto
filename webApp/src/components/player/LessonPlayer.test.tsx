@@ -28,7 +28,7 @@ const data = (over: Partial<LessonPlayerData>): LessonPlayerData => ({
 });
 const TEXT = { id: "t", type: "text", body: "## Hola\n\nUn texto" } as const;
 const IMG = { id: "i", type: "image", src: `/leccion/${LESSON}/archivo/i?v=1`, alt: "Carta", caption: null } as const;
-const PDF = { id: "p", type: "pdf", name: "Apunte.pdf", sizeLabel: "1 MB", openHref: `/leccion/${LESSON}/archivo/p`, downloadHref: null } as const;
+const PDF = { id: "p", type: "pdf", name: "Apunte.pdf", openHref: `/leccion/${LESSON}/archivo/p`, downloadHref: null } as const;
 const render = (d: LessonPlayerData) => renderToStaticMarkup(<LessonPlayer data={d} />);
 
 describe("LessonPlayer · lección de lectura (T-122)", () => {

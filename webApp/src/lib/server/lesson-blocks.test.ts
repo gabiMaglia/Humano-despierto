@@ -67,8 +67,8 @@ describe("listTeacherLessonBlocks", () => {
     expect(calls[0].ops).toContainEqual(["eq", ["course_id", COURSE]]);
     expect(calls[0].ops).toContainEqual(["order", ["position"]]);
     expect(blocks).toEqual([
-      { id: "b1", position: 1, type: "text", body: "## Hola", alt: null, caption: null, fileName: null, sizeBytes: null, hasFile: false, version: "t1" },
-      { id: "b2", position: 2, type: "pdf", body: null, alt: null, caption: null, fileName: "Apunte.pdf", sizeBytes: 2048, hasFile: true, version: "t2" },
+      { id: "b1", position: 1, type: "text", body: "## Hola", alt: null, caption: null, fileName: null, hasFile: false, version: "t1" },
+      { id: "b2", position: 2, type: "pdf", body: null, alt: null, caption: null, fileName: "Apunte.pdf", hasFile: true, version: "t2" },
     ]);
     expect(JSON.stringify(blocks)).not.toMatch(/lessons\//);
   });

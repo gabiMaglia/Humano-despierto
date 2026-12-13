@@ -1,5 +1,3 @@
-import { formatFileSize } from "./labels";
-
 // Bloques tal como los ve la alumna. Nunca llevan `file_path`: los archivos salen por la ruta
 // autorizada `/leccion/<id>/archivo/<bloque>` (ADR-019).
 
@@ -18,7 +16,7 @@ export interface ReaderBlockRow {
 export type ReaderBlock =
   | { id: string; type: "text"; body: string }
   | { id: string; type: "image"; src: string; alt: string; caption: string | null }
-  | { id: string; type: "pdf"; name: string; sizeLabel: string | null; openHref: string; downloadHref: string | null }
+  | { id: string; type: "pdf"; name: string; openHref: string; downloadHref: string | null }
   | { id: string; type: "video" };
 
 interface Options {
@@ -51,7 +49,6 @@ export function toReaderBlocks(rows: ReaderBlockRow[], o: Options): { blocks: Re
           id: r.id,
           type: "pdf",
           name: r.file_name ?? "Documento PDF",
-          sizeLabel: formatFileSize(r.size_bytes),
           openHref: route(r.id),
           downloadHref: o.downloadEnabled ? `${route(r.id)}?descargar=1` : null,
         });

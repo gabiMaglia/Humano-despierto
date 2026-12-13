@@ -3,15 +3,6 @@ import type { UploadStage } from "./upload-flow";
 
 export const BLOCK_TYPE_LABEL: Record<BlockType, string> = { text: "Texto", image: "Imagen", pdf: "PDF", video: "Video" };
 
-const KB = 1024;
-const MB = 1024 * 1024;
-
-export function formatFileSize(bytes: number): string {
-  if (bytes < MB) return `${Math.max(1, Math.round(bytes / KB))} KB`;
-  const mb = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(bytes / MB);
-  return `${mb} MB`;
-}
-
 const STAGE_LABEL: Record<UploadStage, string | null> = {
   preparing: "Preparando…",
   uploading: "Subiendo el archivo…",

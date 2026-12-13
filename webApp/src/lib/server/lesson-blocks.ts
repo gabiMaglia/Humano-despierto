@@ -16,7 +16,6 @@ export interface TeacherBlockView {
   alt: string | null;
   caption: string | null;
   fileName: string | null;
-  sizeBytes: number | null;
   /** `size_bytes` va siempre junto a `file_path` (CHECK de forma de 0083). */
   hasFile: boolean;
   /** `updated_at`: cambia al reemplazar el archivo, así la vista previa no se queda con la imagen vieja. */
@@ -52,7 +51,6 @@ export async function listTeacherLessonBlocks(courseId: string, lessonId: string
     alt: r.alt,
     caption: r.caption,
     fileName: r.file_name,
-    sizeBytes: r.size_bytes,
     hasFile: r.size_bytes !== null,
     version: r.updated_at,
   }));

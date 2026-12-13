@@ -83,17 +83,15 @@ test("crear curso, editarlo, armar módulo y lección, editar recursos y capítu
 
   await recursos.getByRole("button", { name: "Editar" }).click();
   await recursos.getByLabel("Nombre").first().fill("Guía renombrada");
-  await recursos.getByLabel("Tamaño").first().fill("1.2 MB");
   await recursos.getByRole("button", { name: "Guardar" }).click();
   await expect
     .poll(() =>
-      psql(`select name || '|' || coalesce(size_label, '') from public.lesson_resources r join public.courses c on c.id = r.course_id where c.slug = '${SLUG}'`),
+      psql(`select name from public.lesson_resources r join public.courses c on c.id = r.course_id where c.slug = '${SLUG}'`),
     )
-    .toBe("Guía renombrada|1.2 MB");
+    .toBe("Guía renombrada");
   // El formulario de edición queda abierto tras guardar: se cierra para ver la fila.
   await recursos.getByRole("button", { name: "Cancelar" }).click();
   await expect(recursos.getByText("Guía renombrada")).toBeVisible();
-  await expect(recursos.getByText("1.2 MB")).toBeVisible();
 
   await recursos.getByRole("button", { name: "Borrar" }).click();
   await expect(recursos.getByText("Sin recursos todavía.")).toBeVisible();

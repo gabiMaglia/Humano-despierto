@@ -285,7 +285,6 @@ export interface TeacherLessonResource {
   position: number;
   type: "pdf" | "audio" | "texto" | "link";
   name: string;
-  sizeLabel: string | null;
 }
 
 export interface TeacherLessonPreview {
@@ -357,7 +356,7 @@ export async function getTeacherLessonDetail(
       .order("position"),
     supabase
       .from("lesson_resources")
-      .select("id, position, type, name, size_label")
+      .select("id, position, type, name")
       .eq("lesson_id", lessonId)
       .order("position"),
   ]);
@@ -411,7 +410,6 @@ export async function getTeacherLessonDetail(
       position: r.position,
       type: r.type as TeacherLessonResource["type"],
       name: r.name,
-      sizeLabel: r.size_label,
     })),
     preview,
   };
