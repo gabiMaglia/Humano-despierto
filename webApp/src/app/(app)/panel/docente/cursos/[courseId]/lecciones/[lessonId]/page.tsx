@@ -68,7 +68,9 @@ export default async function TeacherLessonEditorPage({ params }: Props) {
           video={{ durationSeconds: detail.lesson.durationSeconds, preview: detail.preview }}
         />
 
-        <ChaptersSection courseId={courseId} lessonId={lessonId} chapters={detail.chapters} />
+        {detail.preview && (
+          <ChaptersSection courseId={courseId} lessonId={lessonId} chapters={detail.chapters} />
+        )}
 
         <ResourcesSection courseId={courseId} lessonId={lessonId} resources={detail.resources} />
       </div>
