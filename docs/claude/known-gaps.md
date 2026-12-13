@@ -81,9 +81,16 @@
   (T-121); there is no cron, so a school with no deletes keeps them until the next one. The
   2 h upload token can recreate the object of a retired path after it was deleted: an orphan only
   the folder sweep collects.
-- **The block editor upload was not tried in a real browser** (T-121): the flow (signed URL → `PUT` →
-  confirm) is covered by unit tests with the exact `fetch` call, and the b1 `lf*` cases against Storage
-  still have not run. Progress is shown by stage, not by bytes (`fetch` gives no upload progress).
+- **Block editor upload, tried in a real browser** (T-121 round 2, isolated local stack, Chromium): PDF
+  and image confirm in about 1 s. Round 1 hung in «Verificando…»: Next's global `fetch` dedupes every GET
+  without a `signal` by `tee()`-ing the body and keeping the other branch unread, so `await
+  reader.cancel()` never resolved. A server-side `fetch` that reads only part of a body must pass its own
+  `signal` and must not await `cancel()` (`readHead` in `lib/server/lesson-files.ts`). The b1 `lf*` cases
+  against Storage still have not run. Progress is shown by stage, not by bytes (`fetch` gives no upload
+  progress).
+- **Moving a block while its lesson is deleted can deadlock** (T-121, O5, reasoned, not reproduced): the
+  move holds the block rows and asks for the lesson row; the cascade holds the lesson and asks for the
+  blocks. Postgres cancels one and the teacher sees the generic error. Accepted.
 - **«Abrir PDF» uses the browser's viewer** (design §6, accepted for stage 1): a student with access
   can save the PDF from there even when the course does not allow downloads; turning downloads off
   only removes the `?descargar=1` link. `download` is not part of the Storage signature, so the

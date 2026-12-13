@@ -103,9 +103,14 @@ covered by mutation tests that fail loudly if you regress them.
    `sweepRetiredLessonFiles(50)` (T-121). The owner teacher sees her block files only through
    `GET /panel/docente/cursos/[courseId]/lecciones/[lessonId]/archivo/[blockId]` (`requireTeacher` +
    `assertOwnsCourse` in the `try`, same lesson, `pdf`/`image`, path shape; 302 to a 60 s signed URL,
-   any other case the same empty 403); the editor's props carry no `file_path`. Block writes go
-   through the session (RLS); moving is the RPC `move_lesson_block` (0085, INVOKER, `authenticated`
-   only), one statement. `lesson_blocks.file_path` is tied to its own course and lesson and to the
+   the same empty 403 for a teacher who is not the owner or was demoted; anon, students and admins
+   never reach the handler, the panel proxy answers them with a 307); the editor's props carry no
+   `file_path`. Block writes go through the session (RLS); moving is the RPC `move_lesson_block`
+   (0085, INVOKER, `authenticated` only), one statement. **A lesson with a video always has its
+   `video` block** (0086, DEFINER triggers, no client EXECUTE): deleting the block clears
+   `lessons.video_id`/`duration_seconds` in the same statement, setting a video adds the block at the
+   end (or fails whole at 40 blocks), clearing it deletes the block. `lesson_blocks.position` is
+   1..100000 (`lesson_blocks_position_range`). `lesson_blocks.file_path` is tied to its own course and lesson and to the
    block type's extension by the CHECK `lesson_blocks_file_path_shape`, also for `service_role`, and
    one object belongs to one block (`lesson_blocks_file_path_key`). The PDF is served only by
    `GET /leccion/[id]/archivo/[blockId]`: `getLessonAccess`, then `can_read_lesson_blocks` with the
