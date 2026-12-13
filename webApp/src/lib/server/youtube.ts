@@ -74,8 +74,8 @@ export type YoutubeLookupResult =
  *                         puede agotarse por otro consumidor de la misma key.
  *   · `zero_duration`  — un live sin grabación cerrada da `contentDetails.duration = "P0D"`
  *                         (0 segundos). Con duración 0 ninguna lección se puede completar
- *                         nunca (ADR-007) y el `CHECK lessons_published_needs_video` ni
- *                         siquiera deja publicarla — se bloquea acá, antes de guardar nada.
+ *                         nunca (ADR-007) y `lessons_published_needs_content` (0083) no deja
+ *                         publicarla con ese video — se bloquea acá, antes de guardar nada.
  *   · `api_error`      — falta la key, la red falló, o la API devolvió algo inesperado.
  */
 export async function resolveYoutubeVideo(rawUrl: string): Promise<YoutubeLookupResult> {

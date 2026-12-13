@@ -19,6 +19,7 @@ import { log } from "@/lib/server/log";
 import { withRateLimit } from "@/lib/server/rate-limit";
 import { limitedState } from "@/lib/rate-limit/core";
 import { actionError } from "@/lib/server/action-error";
+import { cleanupDeletedLessonFiles } from "@/lib/server/lesson-files";
 
 function invalid(error: Parameters<typeof firstIssue>[0]): TeacherActionState {
   const { field, message } = firstIssue(error);
@@ -226,6 +227,12 @@ export const deleteCourseAction = withRateLimit(
       }
     } catch (err) {
       return { error: actionError(err, "No se pudo borrar el curso."), success: null };
+    }
+    // T-121: archivos de los bloques, con el curso ya borrado (ADR-019 (10)). Nunca rompe el borrado.
+    try {
+      await cleanupDeletedLessonFiles(courseId);
+    } catch (err) {
+      log.error("lesson_files_cleanup_failed", { course_id: courseId, err });
     }
 
     revalidatePath("/panel/docente");
