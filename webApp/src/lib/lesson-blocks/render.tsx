@@ -37,8 +37,8 @@ export function LessonText({ body }: { body: string }) {
             </ol>
           );
         return (
-          <blockquote key={i} className="border-l-4 border-salvia pl-4 italic">
-            {lines(n.lines)}
+          <blockquote key={i} className="space-y-2 border-l-4 border-salvia pl-4 italic">
+            {n.paragraphs.length === 1 ? lines(n.paragraphs[0]) : n.paragraphs.map((p, j) => <p key={j}>{lines(p)}</p>)}
           </blockquote>
         );
       })}

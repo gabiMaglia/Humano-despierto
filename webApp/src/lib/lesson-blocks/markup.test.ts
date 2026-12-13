@@ -62,7 +62,7 @@ describe("parseLessonText", () => {
       { kind: "paragraph", lines: [[t("Primera línea")], [t("segunda línea")]] },
       { kind: "ul", items: [[t("uno")], [{ kind: "strong", children: [t("dos")] }]] },
       { kind: "ol", start: 3, items: [[t("tres")], [t("cuatro")]] },
-      { kind: "quote", lines: [[t("una cita")], [t("que sigue")]] },
+      { kind: "quote", paragraphs: [[[t("una cita")], [t("que sigue")]]] },
     ]);
   });
 
@@ -95,5 +95,63 @@ describe("parseLessonText", () => {
     expect(parseLessonText("-uno\n1.dos\n>tres\n##cuatro")).toEqual([
       { kind: "paragraph", lines: [[t("-uno")], [t("1.dos")], [t(">tres")], [t("##cuatro")]] },
     ]);
+  });
+});
+
+// T-124: lo que escribe el editor visual vuelve por este intérprete, así que entiende escapes y marcas pegadas.
+describe("escapes con barra invertida (T-124)", () => {
+  it("\\* \\# \\> \\- \\. y \\\\ dan el carácter literal", () => {
+    expect(parseInline("a \\*b\\* c")).toEqual([t("a *b* c")]);
+    expect(parseInline("\\\\")).toEqual([t("\\")]);
+    expect(parseInline("1\\. x")).toEqual([t("1. x")]);
+  });
+
+  it("un escape no abre ni cierra marcas", () => {
+    expect(parseInline("**a \\* b**")).toEqual([{ kind: "strong", children: [t("a * b")] }]);
+    expect(parseInline("\\*a*")).toEqual([t("*a*")]);
+  });
+
+  it("una barra delante de otro carácter queda tal cual", () => {
+    expect(parseInline("C:\\temp \\n")).toEqual([t("C:\\temp \\n")]);
+    expect(parseInline("termina\\")).toEqual([t("termina\\")]);
+  });
+
+  it("al comienzo de línea evita título, lista, lista numerada y cita", () => {
+    expect(parseLessonText("\\## no\n\\- no\n\\> no\n1\\. no")).toEqual([
+      { kind: "paragraph", lines: [[t("## no")], [t("- no")], [t("> no")], [t("1. no")]] },
+    ]);
+  });
+});
+
+describe("marcas pegadas (T-124)", () => {
+  const strong = (...children: unknown[]) => ({ kind: "strong", children });
+  const em = (...children: unknown[]) => ({ kind: "em", children });
+
+  it("negrita y cursiva a la vez", () => {
+    expect(parseInline("***a***")).toEqual([strong(em(t("a")))]);
+    expect(parseInline("***a* b**")).toEqual([strong(em(t("a")), t(" b"))]);
+    expect(parseInline("**a *b***")).toEqual([strong(t("a "), em(t("b")))]);
+  });
+
+  it("negrita seguida de cursiva y cursiva seguida de negrita", () => {
+    expect(parseInline("**a***b*")).toEqual([strong(t("a")), em(t("b"))]);
+    expect(parseInline("*a***b**")).toEqual([em(t("a")), strong(t("b"))]);
+  });
+
+  it("cursiva que contiene negrita al final", () => {
+    expect(parseInline("*a **b***")).toEqual([em(t("a "), strong(t("b")))]);
+  });
+});
+
+describe("cita con párrafos (T-124)", () => {
+  it("una línea con solo > separa párrafos de la misma cita", () => {
+    expect(parseLessonText("> uno\n> dos\n>\n> tres")).toEqual([
+      { kind: "quote", paragraphs: [[[t("uno")], [t("dos")]], [[t("tres")]]] },
+    ]);
+  });
+
+  it("un > solo al comienzo o al final no crea párrafos vacíos", () => {
+    expect(parseLessonText(">\n> a\n>")).toEqual([{ kind: "quote", paragraphs: [[[t("a")]]] }]);
+    expect(parseLessonText(">")).toEqual([]);
   });
 });
