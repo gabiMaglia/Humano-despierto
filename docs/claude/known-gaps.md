@@ -13,7 +13,7 @@
 - **«Ver como alumna» needs a published lesson** (T-123): `getLessonAccess` returns `null` (404) for a
   lesson with `is_published = false`, owner included, so the editor shows the link only once the lesson
   is published and says so before. Serving the draft to its owner is a change in `lesson-player.ts`
-  (`resolvePlayerAccess` already lets the owner view), not done in T-123.
+  (`resolvePlayerAccess` already lets the owner view). Not done in T-123 on purpose: it is debt D-T123-1.
 - **Google OAuth is wired but unproven against Google** (T-041): it needs the PO's OAuth client
   credentials (see "External dependencies"); e2e only intercepts `/auth/v1/authorize`.
 - **Profiles are not editable** and there is no Storage usage (T-042).
