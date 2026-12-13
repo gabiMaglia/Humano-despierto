@@ -145,6 +145,9 @@ interface AttachArgs {
  * Escribe la ruta nueva en UNA sentencia (una leccion publicada sin video no puede quedar un
  * instante sin contenido: 23514) y recien despues borra el objeto anterior. El UPDATE esta
  * condicionado a la ruta que se leyo: si otra confirmacion gano, no se pisa nada (`conflict`).
+ * Ese CAS mira el valor, no la historia (ABA, D4): lo completa la base, que retira la ruta vieja y
+ * no deja volver a escribirla (55000, lanza: la accion responde el error generico). Por eso borrar
+ * el objeto anterior despues del UPDATE es siempre seguro.
  */
 export async function attachBlockFile(args: AttachArgs): Promise<AttachResult> {
   const service = createServiceRoleClient();
@@ -178,24 +181,73 @@ export async function attachBlockFile(args: AttachArgs): Promise<AttachResult> {
 const REMOVE_CHUNK = 100;
 
 /**
- * Borra objetos del bucket. Solo rutas con la forma de 0084: nunca un path que no sea de una
- * leccion. No lanza: un objeto que no se pudo borrar queda huerfano y se registra.
+ * Ronda 3: anota que Storage ya borro esos objetos. Solo afecta rutas retiradas (las que estan en
+ * `lesson_file_retired`); para las demas no hay fila y no hace nada. Si falla, el barrido de
+ * retiradas las vuelve a borrar: borrar un objeto que ya no existe no rompe nada.
  */
-export async function removeLessonFiles(paths: (string | null | undefined)[]): Promise<number> {
-  const valid = [...new Set(paths.filter((p): p is string => isLessonFilePath(p)))];
-  if (valid.length === 0) return 0;
+async function markRemoved(paths: string[]): Promise<void> {
+  const { error } = await createServiceRoleClient()
+    .from("lesson_file_retired")
+    .update({ object_removed_at: new Date().toISOString() })
+    .in("path", paths)
+    .is("object_removed_at", null);
+  if (error) log.error("lesson_files_mark_failed", { count: paths.length, code: error.code ?? null });
+}
+
+/** Borra por tandas y devuelve cuantos objetos borro Storage y que rutas quedaron resueltas. */
+async function removeChunks(paths: string[]): Promise<{ removed: number; cleared: string[] }> {
   const storage = bucket();
   let removed = 0;
-  for (let i = 0; i < valid.length; i += REMOVE_CHUNK) {
-    const chunk = valid.slice(i, i + REMOVE_CHUNK);
+  const cleared: string[] = [];
+  for (let i = 0; i < paths.length; i += REMOVE_CHUNK) {
+    const chunk = paths.slice(i, i + REMOVE_CHUNK);
     const { data, error } = await storage.remove(chunk);
     if (error) {
       log.error("lesson_files_orphan", { count: chunk.length, message: error.message });
       continue;
     }
     removed += data?.length ?? 0;
+    cleared.push(...chunk);
+    await markRemoved(chunk);
   }
-  return removed;
+  return { removed, cleared };
+}
+
+/**
+ * Borra objetos del bucket. Solo rutas con la forma de 0084: nunca un path que no sea de una
+ * leccion. No lanza: un objeto que no se pudo borrar queda huerfano y se registra.
+ */
+export async function removeLessonFiles(paths: (string | null | undefined)[]): Promise<number> {
+  const valid = [...new Set(paths.filter((p): p is string => isLessonFilePath(p)))];
+  if (valid.length === 0) return 0;
+  return (await removeChunks(valid)).removed;
+}
+
+const SWEEP_MAX = 1000;
+
+/**
+ * Ronda 3: borra los objetos de rutas retiradas que todavia no se borraron (un borrado que fallo, o
+ * una ruta que retiro la cascada de una leccion o un curso) y las marca. Siempre seguro: la base no
+ * deja volver a adjuntar una ruta retirada. Las filas no se borran: son la garantia. Devuelve
+ * cuantas rutas quedaron resueltas. No lanza. Sin llamador todavia: lo decide la pieza 3.
+ */
+export async function sweepRetiredLessonFiles(limit: number): Promise<number> {
+  const n = Math.min(SWEEP_MAX, Math.max(1, Math.floor(Number.isFinite(limit) ? limit : 1)));
+  try {
+    const { data, error } = await createServiceRoleClient()
+      .from("lesson_file_retired")
+      .select("path")
+      .is("object_removed_at", null)
+      .order("retired_at")
+      .limit(n);
+    if (error) throw new Error(`No se pudieron leer las rutas retiradas (${error.code ?? "sin código"})`);
+    const paths = ((data ?? []) as { path: string }[]).map((r) => r.path).filter((p) => isLessonFilePath(p));
+    if (paths.length === 0) return 0;
+    return (await removeChunks(paths)).cleared.length;
+  } catch (err) {
+    log.error("lesson_files_sweep_failed", { err });
+    return 0;
+  }
 }
 
 const LIST_PAGE = 100;
@@ -212,13 +264,27 @@ async function listAll(prefix: string): Promise<{ id: string | null; name: strin
 }
 
 /**
- * Borra todo lo que haya en la carpeta de una leccion, o de todas las lecciones de un curso,
- * confirmado o no (un objeto subido y nunca confirmado tambien vive ahi). Recorre Storage y no la
+ * Borra todo lo que haya en la carpeta de una leccion BORRADA, o de todas las lecciones de un curso
+ * BORRADO, confirmado o no (un objeto subido y nunca confirmado tambien vive ahi). Llamarla despues
+ * de borrar la fila; con la fila viva no hace nada. Recorre Storage y no la
  * tabla, a proposito: asi tambien encuentra lo que ninguna fila apunta. No lanza.
  */
 export async function removeLessonFilesUnder(courseId: string, lessonId?: string): Promise<number> {
   if (!isUuid(courseId) || (lessonId !== undefined && !isUuid(lessonId))) return 0;
   try {
+    // Ronda 3: solo la carpeta de algo que ya no existe. En una leccion viva, una confirmacion en
+    // curso podia adjuntar un objeto que este barrido borraba (bloque apuntando a nada). Borrada la
+    // fila, ningun bloque puede volver a apuntar ahi (FK y CHECK de forma de 0084).
+    const { data: alive, error } = await createServiceRoleClient()
+      .from(lessonId ? "lessons" : "courses")
+      .select("id")
+      .eq("id", lessonId ?? courseId)
+      .maybeSingle();
+    if (error) throw new Error(`No se pudo verificar que la carpeta sea de algo borrado (${error.code ?? "sin código"})`);
+    if (alive) {
+      log.error("lesson_files_sweep_live_folder", { course_id: courseId, lesson_id: lessonId ?? null });
+      return 0;
+    }
     const lessons = lessonId
       ? [lessonId]
       : (await listAll(`lessons/${courseId}`)).filter((e) => e.id === null && isUuid(e.name)).map((e) => e.name);

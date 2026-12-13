@@ -19,6 +19,7 @@ import {
   inspectLessonFile,
   removeLessonFiles,
   removeLessonFilesUnder,
+  sweepRetiredLessonFiles,
 } from "./lesson-files";
 import { buildCsp } from "@/lib/security/csp";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
@@ -217,6 +218,49 @@ function fakeBlocksUpdate(responses: Result[]) {
   return { from, calls };
 }
 
+/**
+ * Doble de las tablas que tocan la limpieza (ronda 3): `lesson_file_retired` (leer pendientes, marcar
+ * `object_removed_at`) y `lessons`/`courses` (¿la carpeta es de algo que sigue vivo?). Cada consulta
+ * es un builder encadenable que se resuelve al `await`.
+ */
+function fakeTables(opts: { pending?: string[]; live?: { lessons?: readonly string[]; courses?: readonly string[] }; failMark?: boolean; failRead?: boolean } = {}) {
+  const marks: { values: Record<string, unknown>; filters: [string, string, unknown][] }[] = [];
+  const reads: [string, string, unknown][][] = [];
+  const from = vi.fn((table: string) => {
+    const filters: [string, string, unknown][] = [];
+    let mode: "select" | "update" = "select";
+    let values: Record<string, unknown> = {};
+    const result = (): Result => {
+      if (table === "lesson_file_retired" && mode === "update") {
+        marks.push({ values, filters });
+        return { data: null, error: opts.failMark ? { code: "XX000", message: "down" } : null };
+      }
+      if (table === "lesson_file_retired") {
+        reads.push(filters);
+        if (opts.failRead) return { data: null, error: { code: "XX000", message: "down" } };
+        const limit = filters.find((f) => f[0] === "limit")?.[2] as number | undefined;
+        return { data: (opts.pending ?? []).slice(0, limit ?? Infinity).map((path) => ({ path })), error: null };
+      }
+      const id = filters.find((f) => f[0] === "eq" && f[1] === "id")?.[2] as string;
+      const alive = (table === "lessons" ? opts.live?.lessons : opts.live?.courses) ?? [];
+      return { data: alive.includes(id) ? { id } : null, error: null };
+    };
+    const b = {
+      select: () => b,
+      update: (v: Record<string, unknown>) => ((mode = "update"), (values = v), b),
+      eq: (c: string, v: unknown) => (filters.push(["eq", c, v]), b),
+      is: (c: string, v: unknown) => (filters.push(["is", c, v]), b),
+      in: (c: string, v: unknown) => (filters.push(["in", c, v]), b),
+      order: (c: string) => (filters.push(["order", c, null]), b),
+      limit: (n: number) => (filters.push(["limit", "", n]), b),
+      maybeSingle: async () => result(),
+      then: (ok: (r: Result) => unknown, ko?: (e: unknown) => unknown) => Promise.resolve(result()).then(ok, ko),
+    };
+    return b;
+  });
+  return { from, marks, reads };
+}
+
 describe("attachBlockFile: escribe la ruta nueva SOLO si el bloque sigue como se leyo", () => {
   let s: ReturnType<typeof fakeStorage>;
   beforeEach(() => {
@@ -238,7 +282,8 @@ describe("attachBlockFile: escribe la ruta nueva SOLO si el bloque sigue como se
   it("reemplazo: UPDATE condicionado a la ruta vieja, y la vieja se borra DESPUES de escribir la nueva", async () => {
     const order: string[] = [];
     const db = fakeBlocksUpdate([{ data: [{ id: BLOCK }], error: null }]);
-    const from = vi.fn((...a: unknown[]) => (order.push("update"), (db.from as (...x: unknown[]) => unknown)(...a)));
+    const t = fakeTables();
+    const from = vi.fn((table: string) => (table === "lesson_blocks" ? (order.push("update"), db.from()) : t.from(table)));
     s.bucket.remove.mockImplementation(async (p: unknown) => (order.push("remove"), { data: (p as string[]).map((name) => ({ name })), error: null }));
     createServiceRoleClient.mockReturnValue({ from, storage: s.storage });
     expect((await attachBlockFile(args({ previousPath: OLD }))).ok).toBe(true);
@@ -286,12 +331,37 @@ describe("attachBlockFile: escribe la ruta nueva SOLO si el bloque sigue como se
     await expect(attachBlockFile(args())).rejects.toThrow(/23514/);
   });
 
+  it("r3 · reemplazo: borrado el objeto viejo, marca object_removed_at de esa ruta retirada", async () => {
+    const db = fakeBlocksUpdate([{ data: [{ id: BLOCK }], error: null }]);
+    const t = fakeTables();
+    const from = vi.fn((table: string) => (table === "lesson_blocks" ? db.from() : t.from(table)));
+    createServiceRoleClient.mockReturnValue({ from, storage: s.storage });
+    expect((await attachBlockFile(args({ previousPath: OLD }))).ok).toBe(true);
+    expect(t.marks).toHaveLength(1);
+    expect(t.marks[0].filters).toEqual([["in", "path", [OLD]], ["is", "object_removed_at", null]]);
+    expect(t.marks[0].values).toHaveProperty("object_removed_at");
+  });
+
+  it("r3 · D4: la base rechaza readjuntar una ruta retirada (55000): lanza generico, sin reintento ni borrado", async () => {
+    const db = fakeBlocksUpdate([{ data: null, error: { code: "55000", message: "lesson_file_retired: esa ruta ya se retiro" } }]);
+    createServiceRoleClient.mockReturnValue({ from: db.from, storage: s.storage });
+    const err = await attachBlockFile(args({ previousPath: OLD })).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).not.toMatch(/lesson_file_retired/);
+    expect(db.calls).toHaveLength(1);
+    expect(s.bucket.remove).not.toHaveBeenCalled();
+  });
+
   it("un fallo al borrar el viejo no deshace lo escrito: queda huerfano y se registra", async () => {
     const db = fakeBlocksUpdate([{ data: [{ id: BLOCK }], error: null }]);
     s.bucket.remove.mockResolvedValue({ data: null, error: { message: "storage down" } });
-    createServiceRoleClient.mockReturnValue({ from: db.from, storage: s.storage });
+    const t = fakeTables();
+    const from = vi.fn((table: string) => (table === "lesson_blocks" ? db.from() : t.from(table)));
+    createServiceRoleClient.mockReturnValue({ from, storage: s.storage });
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await attachBlockFile(args({ previousPath: OLD }))).ok).toBe(true);
+    // Sin marca: el barrido de retiradas lo vuelve a intentar.
+    expect(t.marks).toHaveLength(0);
   });
 });
 
@@ -303,7 +373,7 @@ describe("limpieza de objetos", () => {
 
   it("removeLessonFiles borra solo rutas de lessons/, sin repetir; nada que borrar = 0 sin llamar a Storage", async () => {
     const s = fakeStorage();
-    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: fakeTables().from });
     expect(await removeLessonFiles([PATH, PATH, null, undefined, `covers/${COURSE}/${UUID_A}.png`, "../../etc/passwd"])).toBe(1);
     expect(s.bucket.remove).toHaveBeenCalledWith([PATH]);
     s.bucket.remove.mockClear();
@@ -313,8 +383,18 @@ describe("limpieza de objetos", () => {
 
   it("removeLessonFiles no lanza si Storage falla: devuelve 0", async () => {
     const s = fakeStorage({ remove: async () => ({ data: null, error: { message: "down" } }) });
-    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    const t = fakeTables();
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: t.from });
     expect(await removeLessonFiles([PATH])).toBe(0);
+    expect(t.marks).toHaveLength(0);
+  });
+
+  it("r3 · un fallo al marcar no hace fallar el borrado (el barrido lo repite: borrar dos veces no rompe nada)", async () => {
+    const s = fakeStorage();
+    const t = fakeTables({ failMark: true });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: t.from });
+    expect(await removeLessonFiles([PATH])).toBe(1);
+    expect(t.marks).toHaveLength(1);
   });
 
   it("removeLessonFilesUnder(curso, leccion) lista la carpeta paginando y borra todo, confirmado o no", async () => {
@@ -325,8 +405,11 @@ describe("limpieza de objetos", () => {
         return { data: files.slice(offset, offset + limit), error: null };
       },
     });
-    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    const t = fakeTables();
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: t.from });
     expect(await removeLessonFilesUnder(COURSE, LESSON)).toBe(150);
+    // r3: lo barrido por prefijo queda marcado si estaba retirado.
+    expect(t.marks.flatMap((m) => m.filters.find((f) => f[0] === "in")![2] as string[])).toHaveLength(150);
     expect(s.bucket.list).toHaveBeenCalledWith(`lessons/${COURSE}/${LESSON}`, expect.objectContaining({ offset: 0 }));
     const removed = s.bucket.remove.mock.calls.flatMap((c) => c[0] as string[]);
     expect(removed).toHaveLength(150);
@@ -340,7 +423,7 @@ describe("limpieza de objetos", () => {
         return { data: [{ id: "x", name: `${UUID_A}.pdf` }], error: null };
       },
     });
-    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: fakeTables().from });
     expect(await removeLessonFilesUnder(COURSE)).toBe(2);
     const removed = s.bucket.remove.mock.calls.flatMap((c) => c[0] as string[]);
     expect(removed.sort()).toEqual([`lessons/${COURSE}/${LESSON}/${UUID_A}.pdf`, `lessons/${COURSE}/${OTHER_LESSON}/${UUID_A}.pdf`].sort());
@@ -352,6 +435,62 @@ describe("limpieza de objetos", () => {
     expect(await removeLessonFilesUnder("", undefined)).toBe(0);
     expect(await removeLessonFilesUnder(COURSE, "../otro")).toBe(0);
     expect(s.bucket.list).not.toHaveBeenCalled();
+  });
+
+  it("r3 · removeLessonFilesUnder no barre la carpeta de una leccion (ni de un curso) que sigue viva", async () => {
+    for (const [live, call] of [
+      [{ lessons: [LESSON] }, () => removeLessonFilesUnder(COURSE, LESSON)],
+      [{ courses: [COURSE] }, () => removeLessonFilesUnder(COURSE)],
+    ] as const) {
+      const s = fakeStorage({ list: async () => ({ data: [{ id: "x", name: `${UUID_A}.pdf` }], error: null }) });
+      createServiceRoleClient.mockReturnValue({ storage: s.storage, from: fakeTables({ live }).from });
+      expect(await call()).toBe(0);
+      expect(s.bucket.list).not.toHaveBeenCalled();
+      expect(s.bucket.remove).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe("sweepRetiredLessonFiles: borra los objetos de rutas retiradas y los marca", () => {
+  beforeEach(() => {
+    createServiceRoleClient.mockReset();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("lee solo las pendientes (sin marca), las mas viejas primero y hasta el limite; borra y marca", async () => {
+    const s = fakeStorage();
+    const t = fakeTables({ pending: [PATH, OLD, `lessons/${COURSE}/${LESSON}/${UUID_B}.png`] });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: t.from });
+    expect(await sweepRetiredLessonFiles(2)).toBe(2);
+    expect(t.reads[0]).toEqual([["is", "object_removed_at", null], ["order", "retired_at", null], ["limit", "", 2]]);
+    expect(s.bucket.remove).toHaveBeenCalledWith([PATH, OLD]);
+    expect(t.marks[0].filters).toEqual([["in", "path", [PATH, OLD]], ["is", "object_removed_at", null]]);
+  });
+
+  it("si Storage falla no marca nada (siguen pendientes) y no lanza", async () => {
+    const s = fakeStorage({ remove: async () => ({ data: null, error: { message: "down" } }) });
+    const t = fakeTables({ pending: [PATH] });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: t.from });
+    expect(await sweepRetiredLessonFiles(10)).toBe(0);
+    expect(t.marks).toHaveLength(0);
+  });
+
+  it("nada pendiente: 0 sin tocar Storage; error de lectura: 0 sin tocar Storage", async () => {
+    for (const opts of [{ pending: [] }, { failRead: true }]) {
+      const s = fakeStorage();
+      createServiceRoleClient.mockReturnValue({ storage: s.storage, from: fakeTables(opts).from });
+      expect(await sweepRetiredLessonFiles(10)).toBe(0);
+      expect(s.bucket.remove).not.toHaveBeenCalled();
+    }
+  });
+
+  it("un limite fuera de rango se acota (1..1000)", async () => {
+    const s = fakeStorage();
+    const t = fakeTables({ pending: [PATH] });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: t.from });
+    await sweepRetiredLessonFiles(0);
+    await sweepRetiredLessonFiles(1e9);
+    expect(t.reads.map((r) => r.find((f) => f[0] === "limit")![2])).toEqual([1, 1000]);
   });
 });
 
@@ -413,6 +552,18 @@ describe("getLessonFileRedirect", () => {
     // El pedido de firma no lleva el nombre: `download` no forma parte de la firma (ADR-019).
     const [, init] = fakeFetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(String(init.body)).not.toContain("download");
+  });
+
+  it("B2 · un nombre con &, +, # y % no inyecta parametros: un solo token y download exacto", async () => {
+    getLessonAccess.mockResolvedValue(ACCESS);
+    const name = "a+b&token=x#y%z.pdf";
+    const tables = fakeRouteService({ data: { ...PDF_BLOCK, file_name: name }, error: null }, { data: { pdf_download_enabled: true }, error: null });
+    const fakeFetch = vi.fn(async () => Response.json({ signedURL: `/object/sign/${LESSON_FILES_BUCKET}/${PATH}?token=t.firma` }));
+    createServiceRoleClient.mockReturnValue(realStorageClient(fakeFetch, tables.from));
+    const location = new URL((await getLessonFileRedirect(LESSON, BLOCK, true))!);
+    expect(location.searchParams.getAll("token")).toEqual(["t.firma"]);
+    expect(location.searchParams.getAll("download")).toEqual([name]);
+    expect(location.hash).toBe("");
   });
 
   it("B2 · abrir (sin descarga) con storage-js real: la URL no lleva download", async () => {

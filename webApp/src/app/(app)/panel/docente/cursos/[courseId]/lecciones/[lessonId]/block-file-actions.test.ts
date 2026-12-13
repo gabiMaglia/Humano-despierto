@@ -279,6 +279,28 @@ describe("finalizeBlockUploadAction", () => {
     expect(lib.removeLessonFiles).not.toHaveBeenCalled();
   });
 
+  // D4 (ronda 3). El cierre vive en la base (0084: una ruta retirada no vuelve a adjuntarse; rojo
+  // reproducido en supabase/tests/lesson-file-retired.test.mjs). Aca, lo que la accion hace con eso.
+  const T0 = pathFor(BLOCK, `${UUID_A}.pdf`);
+  const T1 = pathFor(BLOCK, `${UUID_B}.pdf`);
+
+  it("D4 · reintento de F0 con el bloque ya en T1: verifica T0, la base rechaza (ruta retirada) y no borra ni T0 ni T1", async () => {
+    lib.getFileBlock.mockResolvedValue(pdfBlock({ file_path: T1, file_name: "Nuevo.pdf", size_bytes: 9 }));
+    lib.attachBlockFile.mockRejectedValue(new Error("No se pudo guardar el archivo en el bloque (55000)"));
+    expect(await finalize({ fileId: `${UUID_A}.pdf` })).toEqual({ ok: false, error: "No se pudo guardar el archivo." });
+    expect(lib.attachBlockFile).toHaveBeenCalledWith(expect.objectContaining({ previousPath: T1, path: T0 }));
+    expect(lib.removeLessonFiles).not.toHaveBeenCalled();
+  });
+
+  it("D4 · continuacion: con el bloque en T1, volver a confirmar F0 no toma el atajo (inspecciona T0) y no queda ok", async () => {
+    lib.getFileBlock.mockResolvedValue(pdfBlock({ file_path: T1, file_name: "Nuevo.pdf", size_bytes: 9 }));
+    lib.inspectLessonFile.mockResolvedValue({ ok: true, kind: "pdf", size: 10 });
+    lib.attachBlockFile.mockRejectedValue(new Error("No se pudo guardar el archivo en el bloque (55000)"));
+    const r = await finalize({ fileId: `${UUID_A}.pdf` });
+    expect(lib.inspectLessonFile).toHaveBeenCalledWith(T0, "pdf");
+    expect(r.ok).toBe(false);
+  });
+
   it("M1 · un nombre de mas de 1000 caracteres o que no es texto no hace fallar la confirmacion", async () => {
     expect(await finalize({ fileName: `${"Clase ".repeat(400)}.pdf` })).toEqual({ ok: true, fileName: expect.stringMatching(/^Clase .*\.pdf$/), sizeBytes: 4321 });
     expect(await finalize({ fileName: 42 })).toEqual({ ok: true, fileName: GENERIC_PDF_NAME, sizeBytes: 4321 });

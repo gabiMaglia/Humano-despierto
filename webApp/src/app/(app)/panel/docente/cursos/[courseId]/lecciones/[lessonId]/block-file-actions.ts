@@ -153,6 +153,8 @@ export const finalizeBlockUploadAction = withRateLimit(
       // El objeto es el de ESTE bloque: el nombre sale del bloque y del fileId (objectNameFor).
       const target = buildLessonFilePath(block.course_id, block.lesson_id, objectNameFor(block.id, file.uuid, file.kind));
       // La misma confirmacion dos veces: el archivo ya es el del bloque. Nada que verificar ni borrar.
+      // Seguro porque un objeto adjunto no cambia: sin upsert el token no lo pisa (b1 lf10b/lf10d) y
+      // solo se borran rutas retiradas, que la base no deja volver a adjuntar (0084, ronda 3).
       if (block.file_path === target) {
         return { ok: true, fileName: block.file_name, sizeBytes: block.size_bytes ?? 0 };
       }
