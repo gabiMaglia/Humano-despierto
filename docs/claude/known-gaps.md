@@ -132,3 +132,8 @@
   pastillas?») depend on the model's verdict, as in `main`.
 
 - **Student lesson view (T-122):** the signal rule above holds: nothing in T-122 does a server `fetch` that reads a partial body. Images carry no known width/height (`lesson_blocks` stores no dimensions), so a lesson may shift layout while they load. `lessonFileGet` is 600 per 10 min because each image is a request.
+- **Lesson text editor (T-124), what is not done or checked:** (a) the weight of the editor chunk was measured with a standalone minified bundle
+  (about 110 KB gzip, 350 KB minified, without React), not with `next build` (the ticket forbade it); (b) the toolbar has no undo/redo buttons, only the
+  keyboard shortcuts; (c) there is no placeholder in the empty editor; (d) the invisible separator U+200B can reach the stored text when bold and italic touch
+  in a way the interpreter cannot tell apart; it is rare and the base treats it as empty content, not as text; (e) pasting Word lists gives plain paragraphs
+  (Word sends them as styled paragraphs, not `<ul>`); (f) e2e/Playwright on macOS: `Control+B` moves the caret, the shortcut is `ControlOrMeta+B`.

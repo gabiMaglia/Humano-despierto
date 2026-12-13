@@ -133,3 +133,29 @@ natal-chart sheets), titles <= 60 counting the template suffix; `meta.test.ts` w
 `/guias`, `/diario` carry a clean canonical. Card OG images use `public/tarot/rws/*` with the sizes in `lib/tarot/image-sizes.ts`.
 
 **Structured data and long text** (T-100): `src/lib/seo/jsonld.ts` builds the JSON-LD (`organizationLd`, `websiteLd`, `breadcrumbLd`, `courseLd`, `articleLd`, `blogPostingLd`, `personLd`) and `serializeJsonLd` escapes `<`, `>`, `&` and U+2028/9; `components/seo/JsonLd.tsx` emits the script, and each page passes `await getCspNonce()` (`lib/server/csp-nonce.ts`, reads `x-nonce`; undefined outside a request). Only what the page shows: no `offers`, `aggregateRating` or `review`; the school signs the sheets (`author`/`publisher` = the organization) and the post/teacher pages use the real author. Per page: home = Organization + WebSite; course = Course + BreadcrumbList; teacher = Person + BreadcrumbList; diary post = BlogPosting + BreadcrumbList; every natal-chart sheet and position page and every tarot card and spread = Article + BreadcrumbList. Position pages: title `X: carta natal` (`X: significado en la carta natal` when it fits), description 120-160 made of whole sentences from the position's own texto/luz/sombra (tried as ordered combinations; if none fits, a sentence cut at a comma/semicolon/colon; if still none, a whole combination of 90-119), never an ellipsis or a cut phrase, never opening with a question. It always names planet and sign or house (T-118): sentences that already do go as they are; otherwise `posicionDescription(entrada, nombre)` puts «Marte en Tauro: » in front, lowercases the first letter unless it is a proper noun, and the first sentence repeats neither planet nor place. Whole sentences always win over a clause (T-118 round 2: today all 240 are whole sentences of 120-160, `meta.test.ts` checks it); among them, one without a second colon is preferred (six keep one, pinned by name), and a sentence that points back («esto», «ese rasgo», «en tu caso», «aquí») only opens the description if it is the first sentence of the text. Long text comes only from existing data: spread pages append `TiradaTexto` (positions from `spreads.json`, reading lines from `templates.json`, the yes/no rule from `yes-no.ts`); sign, planet and house sheets list each position with its `extractoPosicion` under an `h3`.
+
+## Lesson text editor (T-124)
+- **Two sides, one format.** Students see text through our interpreter (`src/lib/lesson-blocks/markup.ts` to nodes, `render.tsx` to React). Teachers edit it in a visual
+  **Tiptap 3** editor (`@tiptap/react`, `starter-kit`, `pm`, `core`, `extension-list`, `extension-blockquote`, all pinned to the same version; `@tiptap/markdown`
+  is **not** installed on purpose: it parses CommonMark and emits `_`, `*` bullets, `&nbsp;` and other escapes our interpreter does not read). What is stored in
+  `lesson_blocks.body` is still the §9 subset (`## `, `**`, `*`, `- `, `1. `, `> `); no migration.
+- **`src/lib/lesson-blocks/editor-doc.ts` is the bridge**, pure and tested without a browser: `markupToDoc` (read, through the interpreter) and `docToMarkup`
+  (write). Every serialized line is parsed again and compared; if the interpreter would read something else it retries with an invisible separator (U+200B)
+  between glued mark groups and, as a last resort, writes plain escaped text. The interpreter understands `\\ \* \# \> \- \.` (literal), `***x***` and runs of
+  `*` (bold and italic touching), and a line with only `>` separates paragraphs inside one quote. A literal `*`, `#`, `>`, `-` or `1.` typed by the teacher is
+  escaped at the start of the line so the student sees it literal. `_` needs no escape (the interpreter has no underscore marks).
+- **Normalization on save** (what the student already saw): runs of spaces, tabs and nbsp become one space; empty paragraphs, items, titles and lines are dropped;
+  line breaks inside a title or a list item become a space; lists do not nest (flattened); ordered lists count one by one from their first number.
+- **Schema** (`editor-extensions.ts`): document, paragraph, title (one level, level 2), bold, italic, bullet list, ordered list, quote (paragraphs only), hard break,
+  undo/redo, drop and gap cursor. Link, underline, strike, code, code block, horizontal rule, trailing node and list keymap are off. Shift/Mod-Enter breaks
+  the line only in paragraphs and quotes and never twice; an empty paragraph without the cursor is removed so the editor shows what the student sees.
+- **Paste** (`paste.ts`): plain text, or HTML with no formatting of its own (a code editor copies `<div><span>`), goes through the interpreter (Markdown pasted
+  gets formatted, whatever is not in the subset stays as literal text); HTML with formatting (Word, a web page) goes through the editor schema, which drops
+  what is not allowed (colours, links, images, underline), and `h1`..`h6` become the title.
+- **No inline styles, no injected CSS:** `injectCSS: false`; the box and the text hierarchy are Tailwind classes with the same tokens as `LessonText`
+  (`RichTextEditor.tsx` `CONTENT_CLASS`), `white-space: break-spaces` (ProseMirror needs it for the caret next to a trailing space), the gap cursor rules live
+  in `globals.css`. The pressed state of a toolbar button is `.btn-ghost[aria-pressed="true"]` in `globals.css` (fill and border, not only colour).
+  CSP unchanged. Note: `style-src` keeps `'unsafe-inline'` (landing and player use `style={{}}`), so the browser would not flag an injected `<style>`; a test of
+  the DOM (no `style` attribute, no `<style data-tiptap-style>`) is the real guard.
+- **Limit:** the counter shows the stored length (what the database checks, 20 000); a warning from 90 %, and the save button is disabled above the limit.
+  A link rejected by the database (`text_has_locator`) leaves the editor untouched.

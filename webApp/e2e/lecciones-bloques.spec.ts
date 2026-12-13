@@ -61,7 +61,10 @@ test("lección de lectura: la docente la arma y publica, la alumna la lee y la c
   // ---- docente: segunda lección, solo texto, publicada (es el destino de «siguiente»)
   await page.goto(`/panel/docente/cursos/${courseId}/lecciones/${second}`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Texto", exact: true }).click();
-  await page.getByLabel(/^Texto del bloque 1/).fill("Cierre del tema.");
+  const editor = page.getByRole("textbox", { name: /^Texto del bloque 1/ });
+  await editor.click();
+  await page.keyboard.type("Cierre del tema.");
+  await expect(editor).toContainText("Cierre del tema.");
   await page.getByRole("button", { name: "Guardar texto" }).click();
   await expect.poll(() => psql(`select count(*) from public.lesson_blocks where lesson_id = '${second}' and body = 'Cierre del tema.'`)).toBe("1");
   await page.getByRole("button", { name: "Publicar lección" }).click();
@@ -73,9 +76,30 @@ test("lección de lectura: la docente la arma y publica, la alumna la lee y la c
   await expect(page.getByRole("link", { name: "Ver como alumna" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Texto", exact: true }).click();
-  await page.getByLabel(/^Texto del bloque 1/).fill("## Para empezar\n\nLeé con **calma**.");
+  // T-124 · la docente escribe con el editor visual: título y negrita desde la barra, sin ver marcas.
+  const texto = page.getByRole("textbox", { name: /^Texto del bloque 1/ });
+  const barra = page.getByRole("toolbar", { name: "Formato del texto" });
+  await texto.click();
+  await barra.getByRole("button", { name: "Título", exact: true }).click();
+  await expect(barra.getByRole("button", { name: "Título", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.type("Para empezar");
+  await page.keyboard.press("Enter");
+  await expect(barra.getByRole("button", { name: "Título", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.type("Leé con ");
+  await barra.getByRole("button", { name: "Negrita", exact: true }).click();
+  await expect(barra.getByRole("button", { name: "Negrita", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.type("calma");
+  await barra.getByRole("button", { name: "Negrita", exact: true }).click();
+  await page.keyboard.type(".");
+  await expect(texto).toContainText("Leé con calma.");
+  await expect(texto.locator("h2")).toHaveText("Para empezar");
+  await expect(texto.locator("strong")).toHaveText("calma");
+  // El editor nunca muestra los símbolos de marcado.
+  await expect(texto).not.toContainText("**");
+  await expect(texto).not.toContainText("##");
   await page.getByRole("button", { name: "Guardar texto" }).click();
-  await expect.poll(() => psql(`select count(*) from public.lesson_blocks where lesson_id = '${first}' and type = 'text' and body like '%calma%'`)).toBe("1");
+  // Lo guardado es el subconjunto de marcas de siempre (diseño §9).
+  await expect.poll(() => psql(`select count(*) from public.lesson_blocks where lesson_id = '${first}' and type = 'text' and body = E'## Para empezar\\n\\nLeé con **calma**.'`)).toBe("1");
 
   // La imagen exige su descripción guardada antes de subir el archivo.
   await page.getByRole("button", { name: "Imagen", exact: true }).click();
@@ -100,6 +124,10 @@ test("lección de lectura: la docente la arma y publica, la alumna la lee y la c
   await vista.waitForLoadState("networkidle");
   await expect(vista).toHaveURL(new RegExp(`/leccion/${first}$`));
   await expect(vista.getByText("Leé con")).toBeVisible();
+  // La alumna ve el formato que la docente aplicó: título y negrita, sin marcas.
+  await expect(vista.getByRole("heading", { name: "Para empezar" })).toBeVisible();
+  await expect(vista.locator("strong", { hasText: "calma" })).toBeVisible();
+  await expect(vista.getByText("**calma**")).toHaveCount(0);
   await expect(vista.locator('img[alt="Una carta del tarot"]')).toBeVisible();
   await expect(vista.getByRole("link", { name: "Abrir PDF" })).toBeVisible();
   await vista.close();
@@ -119,6 +147,8 @@ test("lección de lectura: la docente la arma y publica, la alumna la lee y la c
   await login(alumna, ALUMNA);
   await alumna.goto(`/leccion/${first}`, { waitUntil: "networkidle" });
   await expect(alumna.getByText("Leé con")).toBeVisible();
+  await expect(alumna.getByRole("heading", { name: "Para empezar" })).toBeVisible();
+  await expect(alumna.locator("strong", { hasText: "calma" })).toBeVisible();
   await expect(alumna.locator('img[alt="Una carta del tarot"]')).toBeVisible();
   const abrir = alumna.getByRole("link", { name: "Abrir PDF" });
   await expect(abrir).toBeVisible();

@@ -99,6 +99,7 @@ Full text, with the reason for each, in `docs/claude/security-and-auth.md` and `
 - **`lesson_progress.completed` and `lessons.has_reading` are derived**, with no `service_role` bypass (ADR-007, ADR-018); money and time are integers in their smallest unit.
 - **Closed lists** (disciplines, Diario categories) change as migration + list together; their tests compare both.
 - **Design «Brote»**: one light theme; cosmic tokens only inside `.cosmico`; semantic tokens from `tokens.css` only; text contrast ≥ 4.5:1, no opacity on text; Plus Jakarta Sans only; buttons only via `Button`/`ButtonLink`; dates via `DateField`/`TimeField`, never native pickers; raster only through `next/image` (signed uploads via `SignedImage`); no emojis, no stock portraits.
+- **Lesson text (§9 of the blocks design, T-124):** stored as a small subset of marks and drawn for students by our own interpreter (`src/lib/lesson-blocks/markup.ts` + `render.tsx`, no library, no `dangerouslySetInnerHTML`). Teachers write it in a **Tiptap 3** visual editor (`@tiptap/*`, versions pinned) that is loaded dynamically only on the lesson editor page, never in the student view; it reads and writes through `editor-doc.ts`, which re-interprets everything it serializes. Detail in `docs/claude/design-language.md`.
 - **Secrets** go in `webApp/.env.local`; `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY` never carry `NEXT_PUBLIC_`. **Never run the b1 harness against the cloud.**
 
 ## Coding standards

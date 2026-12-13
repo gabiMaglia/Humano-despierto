@@ -169,9 +169,9 @@ El bucket `uploads` no se toca: sigue siendo solo imágenes de hasta 5 MiB y sin
 
 - Se guarda como texto con un subconjunto de marcas: `## ` título, `**negrita**`, `*cursiva*`, listas con `- ` y `1. `, cita con `> ` y párrafos separados por línea en blanco.
 - Sin enlaces, sin HTML, sin imágenes en línea (la imagen es un bloque).
-- Intérprete propio en `src/lib/lesson-blocks/` que devuelve nodos de React. Sin `dangerouslySetInnerHTML` y sin dependencia nueva. Lo no reconocido se muestra como texto.
-- El mismo intérprete alimenta la vista previa del editor y la vista del alumno.
-- Cambiar más adelante a un editor tipo Word no exige migrar lo guardado.
+- Intérprete propio en `src/lib/lesson-blocks/` que devuelve nodos de React. Sin `dangerouslySetInnerHTML`; la vista de la alumna no suma dependencia. Lo no reconocido se muestra como texto. (T-124: el **editor** de la docente usa Tiptap 3, que se carga solo en la página del editor; lo guardado y el intérprete siguen siendo estos. Además de las marcas de arriba, el intérprete entiende `\*`, `\#`, `\>`, `\-`, `\.` y `\\` como literales, `***x***` y una línea con solo `>` que separa párrafos dentro de una cita.)
+- El mismo intérprete lee el texto que abre el editor visual y dibuja la vista del alumno; ya no hay panel de vista previa aparte (T-124: el editor es la vista previa).
+- Cambiar de editor no exige migrar lo guardado (T-124 lo comprobó: pasó de un `textarea` con botones a un editor visual sin tocar la base).
 
 ## 10. Server Actions y rutas nuevas
 
