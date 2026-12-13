@@ -45,6 +45,7 @@ const EXENTOS_NO_BLOQUEAN = [
   'course_announcements_set_updated_at',
   // Igual que courses/diario_posts: deriva published_at de status, sin `raise`.
   'course_announcements_sync_published_at',
+  'lesson_blocks_set_updated_at',
 ];
 
 // Cada entrada declara el trigger y QUE OPERACION protege de volverse inalcanzable. El texto va
@@ -106,6 +107,12 @@ const CASOS = {
   profiles_locator_guard: 'el hook de alta crea el perfil y la docente edita su bio',
   // --- perfil (T-042)
   profiles_avatar_path_guard: 'el alta crea el perfil sin avatar y la duena apunta el suyo a su carpeta y lo saca',
+  // --- T-119 · lecciones por bloques (ADR-018)
+  lesson_blocks_guard: 'la docente crea, edita y borra un bloque; service_role adjunta el archivo y lo cambia',
+  lesson_blocks_max: 'la docente llena una leccion hasta el bloque 40',
+  lesson_blocks_locator_guard: 'la docente escribe texto, alt y pie con prosa normal; service_role nombra el pdf',
+  lesson_blocks_sync_has_reading: 'editar y borrar bloques de una leccion publicada con lectura de sobra pasa; borrar la leccion entera pasa',
+  lessons_derive_has_reading: 'la docente renombra una leccion y service_role publica una de lectura',
   // --- T-049 · invitaciones
   teacher_invitations_guard: 'service_role crea, revoca y acepta; borrar la cuenta de quien invito o acepto',
 };
@@ -1040,5 +1047,100 @@ describe('ADR-011 · carta natal: guardar y borrar siguen siendo posibles', () =
     await db.exec(`reset role;`);
     const cuenta = await attempt(db, `delete from auth.users where id = $1`, [ID.otro]);
     assert.equal(cuenta.ok, true, `la cuenta con carta propia quedo imborrable: ${cuenta.message}`);
+  });
+});
+
+// T-119 · ADR-018 · los cinco triggers de lecciones por bloques, por el lado legitimo.
+describe('ADR-011 · lecciones por bloques: el camino legitimo pasa', () => {
+  let db;
+  const DUENA = { sub: ID.teacherA, userRole: 'teacher' };
+  const LECTURA = '61190000-0000-4000-8000-0000000000aa';
+  const TOPE = '61190000-0000-4000-8000-0000000000ab';
+  before(async () => {
+    ({ db } = await bootDatabase());
+    await seed(db);
+    await db.exec(`
+      insert into public.lessons (id, course_id, module_id, position, title) values
+        ('${LECTURA}', '${ID.courseA}', '${ID.moduleA}', 3, 'Lectura'),
+        ('${TOPE}',    '${ID.courseA}', '${ID.moduleA}', 4, 'Tope');
+    `);
+  });
+  after(async () => db?.close());
+
+  const comoDuena = (sql, params) => asUser(db, DUENA, () => attempt(db, sql, params));
+
+  test(`lesson_blocks_guard · ${CASOS.lesson_blocks_guard}`, async () => {
+    const alta = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 1, 'text', 'Primera') returning id`,
+      [ID.courseA, LECTURA],
+    );
+    assert.equal(alta.ok, true, alta.message);
+    const edita = await comoDuena(`update public.lesson_blocks set body = 'Primera, corregida', position = 2 where id = $1 returning id`, [alta.rows[0].id]);
+    assert.equal(edita.rows?.length, 1, edita.message);
+    const pdf = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type) values ($1, $2, 3, 'pdf') returning id`,
+      [ID.courseA, LECTURA],
+    );
+    assert.equal(pdf.ok, true, pdf.message);
+    const ruta = (n) => `lessons/${ID.courseA}/${LECTURA}/${n}.pdf`;
+    const sube = await asService(db, () => attempt(db,
+      `update public.lesson_blocks set file_path = $1, file_name = 'Apunte.pdf', size_bytes = 100 where id = $2 returning id`,
+      [ruta('a'), pdf.rows[0].id]));
+    assert.equal(sube.rows?.length, 1, `service_role no pudo adjuntar el archivo: ${sube.message}`);
+    const cambia = await asService(db, () => attempt(db,
+      `update public.lesson_blocks set file_path = $1, size_bytes = 200 where id = $2 returning id`,
+      [ruta('b'), pdf.rows[0].id]));
+    assert.equal(cambia.rows?.length, 1, `service_role no pudo reemplazar el archivo: ${cambia.message}`);
+    const borra = await comoDuena(`delete from public.lesson_blocks where id = $1 returning id`, [alta.rows[0].id]);
+    assert.equal(borra.rows?.length, 1, borra.message);
+  });
+
+  test(`lesson_blocks_max · ${CASOS.lesson_blocks_max}`, async () => {
+    const r = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, body)
+       select $1, $2, g, 'text', 'Parrafo' from generate_series(1, 39) g`,
+      [ID.courseA, TOPE],
+    );
+    assert.equal(r.ok, true, r.message);
+    const cuarenta = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 40, 'text', 'El ultimo') returning id`,
+      [ID.courseA, TOPE],
+    );
+    assert.equal(cuarenta.rows?.length, 1, `el tope corto el bloque 40: ${cuarenta.message}`);
+  });
+
+  test(`lesson_blocks_locator_guard · ${CASOS.lesson_blocks_locator_guard}`, async () => {
+    const img = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, alt, caption)
+       values ($1, $2, 10, 'image', 'Rueda de las casas', 'Sobre el video de la clase 3') returning id`,
+      [ID.courseA, LECTURA],
+    );
+    assert.equal(img.ok, true, img.message);
+    const nombre = await asService(db, () => attempt(db,
+      `update public.lesson_blocks set file_name = 'Casas, segunda parte.pdf' where lesson_id = $1 and type = 'pdf' returning id`,
+      [LECTURA]));
+    assert.equal(nombre.rows?.length, 1, nombre.message);
+  });
+
+  test(`lessons_derive_has_reading · ${CASOS.lessons_derive_has_reading}`, async () => {
+    const renombra = await comoDuena(`update public.lessons set title = 'Lectura de casas' where id = $1 returning has_reading`, [LECTURA]);
+    assert.equal(renombra.rows?.length, 1, renombra.message);
+    assert.equal(renombra.rows[0].has_reading, true, 'el pdf con archivo es lectura');
+    const pub = await asService(db, () => attempt(db, `update public.lessons set is_published = true where id = $1 returning id`, [LECTURA]));
+    assert.equal(pub.rows?.length, 1, `service_role no pudo publicar una leccion de lectura: ${pub.message}`);
+  });
+
+  test(`lesson_blocks_sync_has_reading · ${CASOS.lesson_blocks_sync_has_reading}`, async () => {
+    const extra = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 11, 'text', 'Otro texto') returning id`,
+      [ID.courseA, LECTURA],
+    );
+    assert.equal(extra.ok, true, extra.message);
+    const vacia = await comoDuena(`update public.lesson_blocks set body = '' where id = $1 returning id`, [extra.rows[0].id]);
+    assert.equal(vacia.rows?.length, 1, `el pdf sigue sosteniendo la leccion: ${vacia.message}`);
+    const borra = await comoDuena(`delete from public.lesson_blocks where id = $1 returning id`, [extra.rows[0].id]);
+    assert.equal(borra.rows?.length, 1, borra.message);
+    const entera = await comoDuena(`delete from public.lessons where id = $1 returning id`, [LECTURA]);
+    assert.equal(entera.rows?.length, 1, `borrar la leccion publicada choco con el CHECK: ${entera.message}`);
   });
 });

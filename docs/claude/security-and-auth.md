@@ -51,7 +51,14 @@ covered by mutation tests that fail loudly if you regress them.
    or diario post (`diario_posts_read`) is visible to its author only while
    `profiles.role = 'teacher'` (migration 0081, D-121); a downgraded teacher loses her drafts.
 4. **Paid-content locators are `service_role` only** — `lessons.video_id`,
-   `lesson_resources.drive_file_id`, `lesson_resources.url`. RLS filters *rows*, not *columns*,
+   `lesson_resources.drive_file_id`, `lesson_resources.url`, `lesson_blocks.file_path` (migration
+   0083, ADR-018; `file_name` and `size_bytes` are readable but written only by the server).
+   `lesson_blocks` is a paid row (ADR-003 rule B, like `lesson_chapters`): no `anon` grant, and
+   `authenticated` reads it through `can_read_lesson_blocks` (owner teacher or admin; otherwise a
+   published lesson plus active enrollment, or a preview of a course the reader can see: a preview
+   in a draft or archived course is not readable without enrollment). A text block counts as
+   reading only if it has visible content (`lesson_block_text_has_content`: no whitespace,
+   invisible characters or empty markup; locale-independent). RLS filters *rows*, not *columns*,
    and every authenticated user sees the rows of any published course. Serve them from a Server
    Action after checking enrollment. A `select *` on `lessons` from the client fails with 42501.
    Same for personal data: `profiles.phone` and `profiles.birth_date` have no SELECT for any
@@ -73,10 +80,16 @@ covered by mutation tests that fail loudly if you regress them.
    Every `uploads` URL is signed server-side for 1 h; public pages sign through
    `signPublicUploadUrls`, which calls `connection()`: a page that shows a signed URL must never
    be prerendered.
-5. **`lesson_progress.completed` is derived, never declared.** It is computed from
-   `seconds_watched` against `lessons.duration_seconds` at 90%, in INSERT and UPDATE, with no
-   `service_role` bypass. **With `duration_seconds = 0` nobody can ever complete a lesson** —
-   load the duration first.
+5. **`lesson_progress.completed` is derived, never declared.** It is computed in INSERT and UPDATE,
+   with no `service_role` bypass, by `lesson_progress_completes(lesson, seconds, read_confirmed)`
+   (migration 0083, ADR-018): a lesson with video (`video_id` and `duration_seconds > 0`) needs 90%
+   watched; a lesson with reading (`lessons.has_reading`) needs `read_confirmed_at`; a mixed one
+   needs both. `read_confirmed_at` is stamped `now()` by the guard (the client value is ignored,
+   once written it never changes). `lessons.has_reading` is derived from `lesson_blocks` for every
+   role. A lesson publishes only if it can be completed (`lessons_published_needs_content`): video
+   with duration, or no video and reading. Emptying a published lesson without video fails with
+   23514; deleting the whole lesson still works. **With `duration_seconds = 0` a video never counts**
+   — load the duration first.
 6. **Money and time are integers in their smallest unit.** `price_cents`, `duration_seconds`.
    Never float, never string. Formatting belongs to the view.
 7. **Q&A text is read by the whole cohort, so it carries both R-3 halves.** `lesson_questions`

@@ -17,6 +17,8 @@ export const ID = {
   postDraftB: '90000000-0000-4000-8000-00000000000b',
   questionA:  'b1000000-0000-4000-8000-00000000000a',
   answerA:    'b2000000-0000-4000-8000-00000000000a',
+  blockVideoA:       'c1000000-0000-4000-8000-00000000000a',
+  blockVideoPreview: 'c1000000-0000-4000-8000-00000000000b',
 };
 
 /** Valores centinela: si aparecen en una respuesta de cliente, hubo fuga. */
@@ -94,4 +96,16 @@ export async function seed(db) {
       ('${ID.answerA}', '${ID.questionA}', '${ID.teacherA}',
        'Porque el Loco invertido habla de una pausa, no de una caida.');
   `);
+
+  // T-119 · el bloque video que la migracion 0083 da a toda leccion con video (backfill), en
+  // posicion 1. Condicional: los tests que siembran una base anterior a 0083 (`until`) y aplican el
+  // resto despues reciben estos mismos bloques del backfill, no de aca.
+  const { rows } = await db.query(`select to_regclass('public.lesson_blocks') is not null as hay`);
+  if (rows[0].hay) {
+    await db.exec(`
+      insert into public.lesson_blocks (id, course_id, lesson_id, position, type) values
+        ('${ID.blockVideoA}',       '${ID.courseA}', '${ID.lessonA}',        1, 'video'),
+        ('${ID.blockVideoPreview}', '${ID.courseA}', '${ID.lessonPreviewB}', 1, 'video');
+    `);
+  }
 }
