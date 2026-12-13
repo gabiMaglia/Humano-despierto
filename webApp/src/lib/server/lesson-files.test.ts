@@ -14,6 +14,8 @@ import {
   READ_URL_TTL_SECONDS,
   attachBlockFile,
   createLessonUploadUrl,
+  fileBlockOwningPath,
+  getFileBlock,
   getLessonFileRedirect,
   inspectLessonFile,
   removeLessonFiles,
@@ -449,5 +451,53 @@ describe("getLessonFileRedirect", () => {
     svc2.bucket.createSignedUrl.mockResolvedValue({ data: null, error: { message: "Object not found" } });
     createServiceRoleClient.mockReturnValue(svc2.client);
     await expect(getLessonFileRedirect(LESSON, BLOCK, false)).rejects.toThrow();
+  });
+});
+
+/** Doble de una lectura simple de `lesson_blocks` con service_role: registra columnas y filtros. */
+function fakeBlockRead(result: Result) {
+  const seen: { select?: string; filters: [string, unknown][] } = { filters: [] };
+  const b = {
+    select: (cols: string) => ((seen.select = cols), b),
+    eq: (c: string, v: unknown) => (seen.filters.push([c, v]), b),
+    limit: () => b,
+    maybeSingle: async () => result,
+  };
+  return { client: { from: vi.fn(() => b) }, seen };
+}
+
+describe("lecturas de bloque para las acciones de subida (service_role, despues de assertOwnsCourse)", () => {
+  beforeEach(() => createServiceRoleClient.mockReset());
+
+  it("getFileBlock filtra por id Y por curso, y trae solo lo que la subida necesita", async () => {
+    const row = { id: BLOCK, course_id: COURSE, lesson_id: LESSON, type: "pdf", alt: null, file_path: null, file_name: null, size_bytes: null };
+    const f = fakeBlockRead({ data: row, error: null });
+    createServiceRoleClient.mockReturnValue(f.client);
+    expect(await getFileBlock(COURSE, BLOCK)).toEqual(row);
+    expect(f.seen.filters).toEqual([["id", BLOCK], ["course_id", COURSE]]);
+    expect(f.seen.select).toBe("id, course_id, lesson_id, type, alt, file_path, file_name, size_bytes");
+  });
+
+  it("getFileBlock: inexistente o de otro curso = null; error = lanza sin el mensaje del motor", async () => {
+    createServiceRoleClient.mockReturnValue(fakeBlockRead({ data: null, error: null }).client);
+    expect(await getFileBlock(COURSE, BLOCK)).toBeNull();
+    createServiceRoleClient.mockReturnValue(fakeBlockRead({ data: null, error: { code: "22P02", message: "invalid input" } }).client);
+    const err = (await getFileBlock(COURSE, BLOCK).catch((e: unknown) => e)) as Error;
+    expect(err.message).toContain("22P02");
+    expect(err.message).not.toContain("invalid input");
+  });
+
+  it("fileBlockOwningPath devuelve el id del bloque que apunta a la ruta, o null", async () => {
+    const f = fakeBlockRead({ data: { id: BLOCK }, error: null });
+    createServiceRoleClient.mockReturnValue(f.client);
+    expect(await fileBlockOwningPath(PATH)).toBe(BLOCK);
+    expect(f.seen.filters).toEqual([["file_path", PATH]]);
+    createServiceRoleClient.mockReturnValue(fakeBlockRead({ data: null, error: null }).client);
+    expect(await fileBlockOwningPath(PATH)).toBeNull();
+  });
+
+  it("fileBlockOwningPath con error: lanza (ante la duda no se borra nada)", async () => {
+    createServiceRoleClient.mockReturnValue(fakeBlockRead({ data: null, error: { code: "XX000", message: "x" } }).client);
+    await expect(fileBlockOwningPath(PATH)).rejects.toThrow();
   });
 });

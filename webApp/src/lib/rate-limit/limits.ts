@@ -112,6 +112,12 @@ export const RATE_LIMITS = {
   interpretTarotReadingPost: { max: 10, windowSeconds: 3600 },
   // Route Handler GET /leccion/[id]/recurso/[resourceId] (T-044)
   lessonResourceGet: { max: 60, windowSeconds: 600 },
+  // Lecciones por bloques, archivos (T-120). Cada pedido firma una subida de hasta 25 MiB y cada
+  // confirmación lee Storage: 30 en 10 min alcanzan para cargar una lección de 40 bloques en dos tandas.
+  requestBlockUploadAction: { max: 30, windowSeconds: 600 },
+  finalizeBlockUploadAction: { max: 30, windowSeconds: 600 },
+  // Route Handler GET /leccion/[id]/archivo/[blockId] (T-120): mismo tope que los recursos.
+  lessonFileGet: { max: 60, windowSeconds: 600 },
   // Route Handler GET /invitacion/[token] (T-049): suele llegar sin sesión, cuenta por IP.
   invitationGet: { max: 30, windowSeconds: 600 },
   // Route Handler POST /api/csp-report (T-052, D-46): 20/min por IP (spec SP-6).

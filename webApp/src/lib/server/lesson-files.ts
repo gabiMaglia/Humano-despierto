@@ -97,6 +97,44 @@ async function readHead(path: string, fetchImpl: typeof fetch): Promise<Uint8Arr
   return head.subarray(0, filled);
 }
 
+export interface FileBlockRow {
+  id: string;
+  course_id: string;
+  lesson_id: string;
+  type: string;
+  alt: string | null;
+  file_path: string | null;
+  file_name: string | null;
+  size_bytes: number | null;
+}
+
+/**
+ * El bloque de ESE curso (null si no existe o es de otro). service_role porque `file_path` no lo lee
+ * ninguna sesion; el llamador ya paso `assertOwnsCourse(courseId)`.
+ */
+export async function getFileBlock(courseId: string, blockId: string): Promise<FileBlockRow | null> {
+  const { data, error } = await createServiceRoleClient()
+    .from("lesson_blocks")
+    .select("id, course_id, lesson_id, type, alt, file_path, file_name, size_bytes")
+    .eq("id", blockId)
+    .eq("course_id", courseId)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo leer el bloque (${error.code ?? "sin código"})`);
+  return (data as FileBlockRow | null) ?? null;
+}
+
+/** Id del bloque que ya apunta a esa ruta, o null. Ante un error lanza: en la duda no se borra. */
+export async function fileBlockOwningPath(path: string): Promise<string | null> {
+  const { data, error } = await createServiceRoleClient()
+    .from("lesson_blocks")
+    .select("id")
+    .eq("file_path", path)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo verificar el archivo (${error.code ?? "sin código"})`);
+  return (data as { id: string } | null)?.id ?? null;
+}
+
 export type AttachResult =
   | { ok: true; fileName: string | null; sizeBytes: number }
   | { ok: false; reason: "conflict" | "taken" };
