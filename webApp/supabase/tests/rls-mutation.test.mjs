@@ -527,12 +527,15 @@ describe('T-001 · RLS y privilegios contra un JWT de student', () => {
       // `lesson_blocks` (Regla B) sin depender de la RLS de `lessons`. Devuelve si/no sobre un par
       // (curso, leccion) que el llamador ya tiene, con los mismos predicados que lesson_chapters. A
       // `anon` no se le otorga: no tiene grant sobre la tabla.
+      // T-121 suma `move_lesson_block` (0085): SECURITY INVOKER, la llama el editor de bloques con
+      // la sesion de la docente; la RLS de `lesson_blocks` decide. No lee nada que la sesion no lea.
       const ESPERADO_AUTH = [
         ...ESPERADO_ANON, 'array_has_locator', 'body_has_known_locator', 'campus_post_authors',
         'can_author', 'can_read_campus_thread', 'can_read_lesson_blocks', 'can_read_lesson_qa', 'can_report_review',
         'can_vote_lesson_question', 'can_write_campus_post', 'can_write_lesson_qa',
         'course_open_questions', 'has_course_access', 'is_campus_moderator', 'is_lesson_qa_moderator',
-        'is_service_context', 'lesson_qa_authors', 'lesson_question_vote_counts', 'my_enrollment_requests',
+        'is_service_context', 'lesson_qa_authors', 'lesson_question_vote_counts', 'move_lesson_block',
+        'my_enrollment_requests',
         'my_private_profile',
         'text_has_locator',
       ].sort();
