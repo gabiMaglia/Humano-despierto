@@ -98,7 +98,12 @@ test("crear curso, editarlo, armar módulo y lección, editar recursos y capítu
   await recursos.getByRole("button", { name: "Borrar" }).click();
   await expect(recursos.getByText("Sin recursos todavía.")).toBeVisible();
 
-  // Capítulos: alta, edición (minuto y etiqueta) y baja.
+  // Capítulos: sin video la sección no existe; con video, alta, edición (minuto y etiqueta) y baja.
+  await expect(page.getByRole("region", { name: "Capítulos" })).toHaveCount(0);
+  psql(
+    `update public.lessons l set video_id = 'abcdefghijk', duration_seconds = 60 from public.courses c where l.course_id = c.id and c.slug = '${SLUG}'`,
+  );
+  await page.reload({ waitUntil: "networkidle" });
   const capitulos = page.getByRole("region", { name: "Capítulos" });
   await capitulos.getByLabel("Minuto").fill("1:30");
   await capitulos.getByLabel("Etiqueta del capítulo").fill("Presentación");
