@@ -91,7 +91,15 @@ covered by mutation tests that fail loudly if you regress them.
    rejection on content (signature, stored MIME, size, empty) deletes the object: those bytes cannot
    change and no block could have attached them. Every other rejection (type, `alt`, race, unique
    index, missing, network or DB error) deletes nothing and leaves orphans to the folder sweep; a
-   short header read throws instead of reading as a bad signature. `lesson_blocks.file_path` is tied to its own course and lesson and to the
+   short header read throws instead of reading as a bad signature. **A retired path never comes
+   back** (T-120 round 3): when `file_path` stops holding a path (another value, null, the row
+   deleted, also by cascade) the trigger `lesson_blocks_retire_file_path` stores it in
+   `lesson_file_retired`, and `lesson_blocks_file_path_not_retired` rejects writing a retired path
+   again (`55000`, also for `service_role`), taking an advisory lock per path so two rows serialize.
+   That makes deleting a replaced object always safe (the compare-and-set alone missed an A→B→A
+   retry). `lesson_file_retired` is `service_role` only (select, and update of
+   `object_removed_at`); its rows are never deleted. `removeLessonFilesUnder` refuses while the
+   lesson or course row still exists. `lesson_blocks.file_path` is tied to its own course and lesson and to the
    block type's extension by the CHECK `lesson_blocks_file_path_shape`, also for `service_role`, and
    one object belongs to one block (`lesson_blocks_file_path_key`). The PDF is served only by
    `GET /leccion/[id]/archivo/[blockId]`: `getLessonAccess`, then `can_read_lesson_blocks` with the
