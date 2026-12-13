@@ -77,7 +77,6 @@ export interface TeacherCourseFields {
   level: string;
   priceCents: number;
   currency: string;
-  moonGlyph: string | null;
   includes: string[];
   learningObjectives: string[];
   prerequisites: string[];
@@ -124,7 +123,6 @@ interface CourseFieldsRow extends ModalityRow {
   level: string;
   price_cents: number;
   currency: string;
-  moon_glyph: string | null;
   includes: string[] | null;
   learning_objectives: string[] | null;
   prerequisites: string[] | null;
@@ -149,7 +147,6 @@ function mapCourseFields(row: CourseFieldsRow): TeacherCourseFields {
     level: row.level,
     priceCents: row.price_cents,
     currency: row.currency,
-    moonGlyph: row.moon_glyph,
     learningObjectives: row.learning_objectives ?? [],
     prerequisites: row.prerequisites ?? [],
     description: row.description,
@@ -178,7 +175,7 @@ export async function getTeacherCourseDetail(
     .from("courses")
     .select(
       `id, slug, title, title_em, subtitle, intro, discipline, level, price_cents, currency,
-       moon_glyph, includes, status, teacher_id, cover_path,
+       includes, status, teacher_id, cover_path,
        learning_objectives, prerequisites, description, language, promo_video_id,
        pdf_download_enabled, ${MODALITY_COLUMNS},
        course_modules(id, position, title, description,

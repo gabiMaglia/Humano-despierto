@@ -251,6 +251,38 @@ describe("updateCourseAction · interruptor de descarga (T-123)", () => {
   });
 });
 
+describe("glifo lunar fuera del formulario del curso", () => {
+  function courseForm() {
+    const fd = new FormData();
+    const base: Record<string, string> = {
+      courseId: COURSE, title: "Tarot", discipline: "tarot", level: "Inicial", price: "240", currency: "ARS", language: "es", moonGlyph: "☾",
+    };
+    for (const [k, v] of Object.entries(base)) fd.set(k, v);
+    return fd;
+  }
+
+  beforeEach(() => {
+    createClient.mockReset();
+    requireTeacher.mockReset().mockResolvedValue({ id: "t", role: "teacher" });
+    assertOwnsCourse.mockReset().mockResolvedValue(undefined);
+  });
+
+  it("editar no manda moon_glyph: el glifo guardado no se pisa ni se borra", async () => {
+    const update = vi.fn((_row: Record<string, unknown>) => ({ eq: async () => ({ error: null }) }));
+    createClient.mockResolvedValue({ from: () => ({ update }) });
+    await updateCourseAction(INITIAL, courseForm());
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0][0]).not.toHaveProperty("moon_glyph");
+  });
+
+  it("crear no manda moon_glyph", async () => {
+    const insert = vi.fn((_row: Record<string, unknown>) => ({ select: () => ({ single: async () => ({ data: { id: "nuevo" }, error: null }) }) }));
+    createClient.mockResolvedValue({ from: () => ({ insert }) });
+    await createCourseAction(INITIAL, courseForm());
+    expect(insert.mock.calls[0][0]).not.toHaveProperty("moon_glyph");
+  });
+});
+
 describe("setCoursePublishedAction · portada (DT2)", () => {
   beforeEach(() => {
     createClient.mockReset();
