@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getLessonFileRedirect } = vi.hoisted(() => ({ getLessonFileRedirect: vi.fn() }));
-vi.mock("@/lib/server/lesson-files", () => ({ getLessonFileRedirect }));
+const { getLessonBlockRedirect } = vi.hoisted(() => ({ getLessonBlockRedirect: vi.fn() }));
+vi.mock("@/lib/server/lesson-files", () => ({ getLessonBlockRedirect }));
 const { subject } = vi.hoisted(() => ({ subject: vi.fn() }));
 vi.mock("@/lib/server/rate-limit-subject", () => ({ currentRateLimitSubject: subject }));
 
 import { GET } from "./route";
+import { RATE_LIMITS } from "@/lib/rate-limit/limits";
 import { __resetRateLimiterForTests } from "@/lib/server/rate-limit";
 
 const LESSON = "11111111-1111-4111-8111-111111111111";
@@ -31,43 +32,43 @@ const DENIED = { status: 403, body: "", cacheControl: "private, no-store", robot
 
 describe("GET /leccion/[id]/archivo/[blockId]", () => {
   beforeEach(() => {
-    getLessonFileRedirect.mockReset();
+    getLessonBlockRedirect.mockReset();
     __resetRateLimiterForTests();
     subject.mockResolvedValue({ kind: "user", id: "u-1" });
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
   it("sin parametros: 302 a la URL firmada para abrir, privado y sin cache", async () => {
-    getLessonFileRedirect.mockResolvedValue(SIGNED);
+    getLessonBlockRedirect.mockResolvedValue(SIGNED);
     expect(await snapshot(await call(LESSON, BLOCK))).toEqual({
       status: 302, body: "", cacheControl: "private, no-store", robots: "noindex, nofollow", location: SIGNED,
     });
-    expect(getLessonFileRedirect).toHaveBeenCalledWith(LESSON, BLOCK, false);
+    expect(getLessonBlockRedirect).toHaveBeenCalledWith(LESSON, BLOCK, false);
   });
 
   it("?descargar=1: pide la descarga", async () => {
-    getLessonFileRedirect.mockResolvedValue(`${SIGNED}&download=Apunte.pdf`);
+    getLessonBlockRedirect.mockResolvedValue(`${SIGNED}&download=Apunte.pdf`);
     const res = await call(LESSON, BLOCK, "?descargar=1");
     expect(res.status).toBe(302);
-    expect(getLessonFileRedirect).toHaveBeenCalledWith(LESSON, BLOCK, true);
+    expect(getLessonBlockRedirect).toHaveBeenCalledWith(LESSON, BLOCK, true);
   });
 
   it("cualquier otro valor de descargar no es descarga", async () => {
-    getLessonFileRedirect.mockResolvedValue(SIGNED);
+    getLessonBlockRedirect.mockResolvedValue(SIGNED);
     for (const q of ["?descargar=0", "?descargar=true", "?descargar=", "?download=1"]) {
       await call(LESSON, BLOCK, q);
-      expect(getLessonFileRedirect).toHaveBeenLastCalledWith(LESSON, BLOCK, false);
+      expect(getLessonBlockRedirect).toHaveBeenLastCalledWith(LESSON, BLOCK, false);
     }
   });
 
   it("sin destino (sin acceso, inexistente, otra leccion, no pdf, sin archivo, descarga no permitida): 403 vacio", async () => {
-    getLessonFileRedirect.mockResolvedValue(null);
+    getLessonBlockRedirect.mockResolvedValue(null);
     expect(await snapshot(await call(LESSON, BLOCK))).toEqual(DENIED);
     expect(await snapshot(await call(LESSON, BLOCK, "?descargar=1"))).toEqual(DENIED);
   });
 
   it("excepcion: el mismo 403 vacio, sin traza", async () => {
-    getLessonFileRedirect.mockRejectedValue(new Error("No se pudo leer el bloque (22P02)"));
+    getLessonBlockRedirect.mockRejectedValue(new Error("No se pudo leer el bloque (22P02)"));
     expect(await snapshot(await call(LESSON, BLOCK))).toEqual(DENIED);
   });
 
@@ -75,20 +76,20 @@ describe("GET /leccion/[id]/archivo/[blockId]", () => {
     for (const [id, bid] of [[LESSON, "no-es-un-uuid"], ["no-es-un-uuid", BLOCK], [LESSON, `${BLOCK}' or 1=1`]]) {
       expect(await snapshot(await call(id, bid))).toEqual(DENIED);
     }
-    expect(getLessonFileRedirect).not.toHaveBeenCalled();
+    expect(getLessonBlockRedirect).not.toHaveBeenCalled();
   });
 
   it("pasado el tope responde 429 con Retry-After, sin consultar el bloque", async () => {
     vi.useFakeTimers({ now: new Date("2026-12-12T12:05:00Z"), toFake: ["Date"] });
-    getLessonFileRedirect.mockResolvedValue(SIGNED);
-    for (let i = 0; i < 60; i++) expect((await call(LESSON, BLOCK)).status).toBe(302);
-    getLessonFileRedirect.mockClear();
+    getLessonBlockRedirect.mockResolvedValue(SIGNED);
+    for (let i = 0; i < RATE_LIMITS.lessonFileGet.max; i++) expect((await call(LESSON, BLOCK)).status).toBe(302);
+    getLessonBlockRedirect.mockClear();
     const res = await call(LESSON, BLOCK);
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("300");
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(res.headers.get("location")).toBeNull();
-    expect(getLessonFileRedirect).not.toHaveBeenCalled();
+    expect(getLessonBlockRedirect).not.toHaveBeenCalled();
     vi.useRealTimers();
   });
 });

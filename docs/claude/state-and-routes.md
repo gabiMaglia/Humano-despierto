@@ -31,13 +31,18 @@
 /panel                              Student dashboard                         [auth]
 /panel/perfil                       Own profile, all three roles: name, bio,  [auth]
                                     phone, birth date, avatar
-/leccion/[id]                       Lesson player: YouTube IFrame API,        [auth or preview]
+/leccion/[id]                       Lesson player (T-122: the teacher's blocks [auth or preview]
+                                    in order: text, image, PDF card, video;
+                                    «Marcar como completada» via
+                                    `confirmLessonRead`; a lesson with no
+                                    video has no scrubber or chapters):
+                                    YouTube IFrame API,
                                     persisted progress, chapters, notes,      [owner teacher and
                                     Q&A tab (T-030). No session and no         admin open it to
                                     preview: 307 to /entrar?next= (G-06);      answer and moderate]
                                     session without access: 404
-/leccion/[id]/archivo/[blockId]     Route Handler (T-120, ADR-019): PDF of a  [can read the block:
-                                    `pdf` block. 302 (`private, no-store`) to  enrolled, preview with
+/leccion/[id]/archivo/[blockId]     Route Handler (T-120, ADR-019): PDF or  [can read the block:
+                                    image of a block (T-122). 302 (`private, no-store`) to  enrolled, preview with
                                     a 60 s signed URL in `lesson-files`;       session, owner, admin]
                                     `?descargar=1` only with
                                     `courses.pdf_download_enabled`. Every

@@ -9,6 +9,8 @@ import { nextLesson, type NextLesson } from "@/lib/player/navigation";
 import { resolvePlayerAccess, type PlayerAccess } from "@/lib/player/access";
 import { getLessonQa } from "@/lib/server/lesson-qa";
 import type { LessonQaData } from "@/lib/lesson-qa/types";
+import { getReaderBlocks } from "@/lib/server/lesson-reading";
+import type { ReaderBlock } from "@/lib/lesson-blocks/reader";
 
 export interface PlayerChapter {
   id: string;
@@ -41,6 +43,7 @@ export interface PlayerModuleLesson {
   position: number;
   title: string;
   durationSeconds: number;
+  hasReading: boolean;
   state: PlayerLessonState;
 }
 
@@ -62,7 +65,17 @@ export interface LessonPlayerData {
   description: string | null;
   durationSeconds: number;
   videoProvider: "youtube";
-  videoId: string;
+  /** null en una lección de solo lectura (T-122). */
+  videoId: string | null;
+  hasVideo: boolean;
+  /** `lessons.has_reading`: la lectura cuenta para completar y hay botón «Marcar como completada». */
+  hasReading: boolean;
+  /** `lesson_progress.read_confirmed_at` no nulo. */
+  readConfirmed: boolean;
+  /** En el orden de la docente; el video, si hay, ya está en su posición. Sin localizadores. */
+  blocks: ReaderBlock[];
+  /** Imágenes y PDF que un visitante sin sesión no ve (la preview pide sesión para ellos). */
+  lockedBlocks: number;
   chapters: PlayerChapter[];
   resources: PlayerResource[];
   notes: PlayerNote[];
@@ -239,11 +252,14 @@ export const getLessonPlayerData = cache(async function getLessonPlayerData(
   if (locatorError) {
     throw new Error(`No se pudo resolver el video de la lección: ${locatorError.message}`);
   }
-  if (!locator?.video_id || locator.video_provider !== "youtube") {
-    throw new Error("La lección no tiene un video cargado.");
+  // Sin video es una lección de lectura (T-122); solo un localizador de otro proveedor es un error.
+  if (locator?.video_id && locator.video_provider !== "youtube") {
+    throw new Error("La lección tiene un video de un proveedor que no se puede reproducir.");
   }
+  const videoId = locator?.video_id ?? null;
+  const hasVideo = videoId !== null && row.duration_seconds > 0;
 
-  const [chaptersRes, resourcesRes, notesRes, progressRes, courseDetail, qa] = await Promise.all([
+  const [chaptersRes, resourcesRes, notesRes, progressRes, courseDetail, qa, readingRes, reader] = await Promise.all([
     supabase
       .from("lesson_chapters")
       .select("id, position, start_seconds, label")
@@ -265,7 +281,7 @@ export const getLessonPlayerData = cache(async function getLessonPlayerData(
     userId
       ? supabase
           .from("lesson_progress")
-          .select("seconds_watched, completed")
+          .select("seconds_watched, completed, read_confirmed_at")
           .eq("lesson_id", lessonId)
           .eq("user_id", userId)
           .maybeSingle()
@@ -278,7 +294,13 @@ export const getLessonPlayerData = cache(async function getLessonPlayerData(
       canAsk: access.canAsk,
       canModerate: access.canModerate,
     }),
+    supabase.from("lessons").select("has_reading").eq("id", lessonId).maybeSingle(),
+    getReaderBlocks(lessonAccess, hasVideo),
   ]);
+
+  if (readingRes.error) {
+    throw new Error(`No se pudo leer el formato de la lección: ${readingRes.error.message}`);
+  }
 
   if (chaptersRes.error) {
     throw new Error(`No se pudieron leer los capítulos: ${chaptersRes.error.message}`);
@@ -312,6 +334,7 @@ export const getLessonPlayerData = cache(async function getLessonPlayerData(
         position: l.position,
         title: l.title,
         durationSeconds: l.durationSeconds,
+        hasReading: l.hasReading,
         state,
       };
     }),
@@ -329,7 +352,12 @@ export const getLessonPlayerData = cache(async function getLessonPlayerData(
     description: row.description,
     durationSeconds: row.duration_seconds,
     videoProvider: "youtube",
-    videoId: locator.video_id,
+    videoId,
+    hasVideo,
+    hasReading: readingRes.data?.has_reading === true,
+    readConfirmed: progressRes.data?.read_confirmed_at != null,
+    blocks: reader.blocks,
+    lockedBlocks: reader.lockedBlocks,
     chapters: (chaptersRes.data ?? []).map((c) => ({
       id: c.id,
       position: c.position,

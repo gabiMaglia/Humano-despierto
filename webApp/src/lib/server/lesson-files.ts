@@ -419,3 +419,50 @@ export async function getLessonFileRedirect(lessonId: string, blockId: string, d
   // por eso el permiso de descarga se decide antes, en el servidor (ADR-019).
   return `${signed.data.signedUrl}&download=${encodeURIComponent(block.file_name ?? GENERIC_PDF_NAME)}`;
 }
+
+/**
+ * T-122 · Destino del 302 de `GET /leccion/[id]/archivo/[blockId]` para la alumna: PDF e imagen.
+ * Mismas reglas que `getLessonFileRedirect` (acceso con la sesión, regla `can_read_lesson_blocks`,
+ * recién después service_role) y una más: `descargar` solo existe para pdf, en una imagen es null.
+ * null = denegar sin distinguir el motivo. Reemplaza a `getLessonFileRedirect` en la ruta; esa
+ * quedó sin uso y se borra al integrar T-121.
+ */
+export async function getLessonBlockRedirect(lessonId: string, blockId: string, download: boolean): Promise<string | null> {
+  const access = await getLessonAccess(lessonId);
+  if (!access?.hasAccess || !access.userId) return null;
+
+  const session = await createClient();
+  const { data: canRead, error: ruleError } = await session.rpc("can_read_lesson_blocks", {
+    p_course_id: access.courseId,
+    p_lesson_id: access.lessonId,
+  });
+  if (ruleError) throw new Error(`No se pudo verificar la lectura del bloque (${ruleError.code ?? "sin código"})`);
+  if (canRead !== true) return null;
+
+  const service = createServiceRoleClient();
+  const { data: block, error } = await service
+    .from("lesson_blocks")
+    .select("lesson_id, type, file_path, file_name")
+    .eq("id", blockId)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo leer el bloque (${error.code ?? "sin código"})`);
+  if (!block || block.lesson_id !== access.lessonId || (block.type !== "pdf" && block.type !== "image")) return null;
+  if (block.type === "image" && download) return null;
+  if (!isLessonFilePath(block.file_path, access.courseId, access.lessonId)) return null;
+
+  if (download) {
+    const { data: course, error: courseError } = await service
+      .from("courses")
+      .select("pdf_download_enabled")
+      .eq("id", access.courseId)
+      .maybeSingle();
+    if (courseError) throw new Error(`No se pudo leer el curso (${courseError.code ?? "sin código"})`);
+    if (course?.pdf_download_enabled !== true) return null;
+  }
+
+  const signed = await service.storage.from(LESSON_FILES_BUCKET).createSignedUrl(block.file_path, READ_URL_TTL_SECONDS);
+  if (signed.error || !signed.data) throw new Error("No se pudo firmar el archivo");
+  if (!download) return signed.data.signedUrl;
+  // Mismo parche que B2 de getLessonFileRedirect: storage-js codifica `download` dos veces.
+  return `${signed.data.signedUrl}&download=${encodeURIComponent(block.file_name ?? GENERIC_PDF_NAME)}`;
+}

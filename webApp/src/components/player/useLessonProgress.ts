@@ -19,6 +19,10 @@ interface Options {
 
 export interface LessonProgress {
   completed: boolean;
+  /** Lo último que el servidor guardó (ya con su tope de reloj): de ahí sale «viste el video». */
+  savedSeconds: number;
+  /** La confirmación de lectura completó la lección (ya lo dijo el servidor). */
+  markCompleted: () => void;
   /** Por qué el último guardado no llegó (G-04); `null` mientras el avance se guarda bien. */
   saveError: string | null;
   onTick: (seconds: number, isPlaying: boolean) => void;
@@ -33,6 +37,7 @@ export function useLessonProgress({
   initialCompleted,
 }: Options): LessonProgress {
   const [completed, setCompleted] = useState(initialCompleted);
+  const [savedSeconds, setSavedSeconds] = useState(initialSecondsWatched);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   // Estado de progreso vive en refs: se lee/actualiza desde el tick del player (cada 1s) sin
@@ -72,6 +77,7 @@ export function useLessonProgress({
           }
           setSaveError(null);
           lastSavedRef.current = result.secondsWatched;
+          setSavedSeconds(result.secondsWatched);
           if (result.completed && !completedRef.current) {
             completedRef.current = true;
             setCompleted(true);
@@ -118,5 +124,10 @@ export function useLessonProgress({
     };
   }, [flush]);
 
-  return { completed, saveError, onTick, settle };
+  const markCompleted = useCallback(() => {
+    completedRef.current = true;
+    setCompleted(true);
+  }, []);
+
+  return { completed, savedSeconds, markCompleted, saveError, onTick, settle };
 }
