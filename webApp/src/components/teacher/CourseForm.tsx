@@ -117,6 +117,16 @@ export default function CourseForm({ course }: Props) {
         defaultChecked={course ? course.modality.issuesCertificate : true}
         className="md:col-span-2"
       />
+      {course && (
+        <div className="md:col-span-2">
+          <PanelCheckbox
+            name="pdfDownloadEnabled"
+            label="Permitir descargar los PDF de este curso"
+            defaultChecked={course.pdfDownloadEnabled}
+          />
+          <p className="text-sm text-suave">Si está apagado, las alumnas pueden abrir los PDF pero no ven «Descargar».</p>
+        </div>
+      )}
 
       <div className="flex flex-col gap-3 md:col-span-2">
         <StatusMessage error={formError(state)} success={state.success} />

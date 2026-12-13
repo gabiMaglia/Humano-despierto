@@ -6,6 +6,7 @@ import LessonFieldsForm from "@/components/teacher/LessonFieldsForm";
 import LessonBlocksEditor from "@/components/teacher/blocks/LessonBlocksEditor";
 import { listTeacherLessonBlocks } from "@/lib/server/lesson-blocks";
 import PublishLessonControl from "@/components/teacher/PublishLessonControl";
+import ViewAsStudentLink from "@/components/teacher/ViewAsStudentLink";
 import ChaptersSection from "@/components/teacher/ChaptersSection";
 import ResourcesSection from "@/components/teacher/ResourcesSection";
 import { getStudentProgressCounts } from "@/lib/server/student-impact";
@@ -54,6 +55,7 @@ export default async function TeacherLessonEditorPage({ params }: Props) {
           isPublished={detail.lesson.isPublished}
           studentsWithProgress={studentsWithProgress}
         />
+        <ViewAsStudentLink lessonId={lessonId} isPublished={detail.lesson.isPublished} />
 
         <PanelSection id="datos-leccion-titulo" title="Datos de la lección">
           <LessonFieldsForm lesson={detail.lesson} />

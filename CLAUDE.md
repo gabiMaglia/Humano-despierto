@@ -7,8 +7,11 @@ Guidance for Claude Code when working in this repository.
 
 ## What this is
 Online school of learning and self-knowledge: astrology, tarot, family constellations, magic, gemotherapy and the universe of symbols (herbalism and reiki are NOT taught: owner's decision, 2026-11-08).
-Teachers publish courses whose lessons are **YouTube** videos with downloadable **Google Drive**
-resources. Students take them through a Udemy-style curriculum and get persisted progress.
+Teachers publish courses whose lessons are built from **blocks** (text with light formatting, image,
+PDF, YouTube video; ADR-018, T-119..T-123) with **Google Drive** resources on the side; a lesson may
+have no video at all. Students take them through a Udemy-style curriculum and get persisted progress;
+a lesson with reading is completed with «Marcar como completada». PDFs open in the browser, and the
+teacher decides per course whether they can also be downloaded.
 Three roles: `student`, `teacher`, `admin`.
 
 ## Current phase

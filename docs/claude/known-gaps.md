@@ -4,8 +4,16 @@
 > the code, change this file — a wrong guide is worse than none, because it is trusted.
 
 ### Known gaps (measured 2026-10-21, see `docs/superpowers/specs/2026-10-21-cierre-funcional-master.md`)
-- **Resources are not downloadable.** `lesson_resources` are listed by name only; no route serves
-  the Drive link after checking enrollment (T-044).
+- **Lesson resources and PDF blocks are served by routes after an access check.** A `lesson_resources`
+  row opens through `GET /leccion/[id]/recurso/[resourceId]` (302 to the Drive link, same empty 403 for
+  every failure, `lessonResourceGet`); a PDF block opens through `GET /leccion/[id]/archivo/[blockId]`
+  and downloads with `?descargar=1` only when the teacher turned on «Permitir descargar los PDF de este
+  curso» (`courses.pdf_download_enabled`, T-123). The Drive link itself is still a link: whoever
+  receives it from the 302 can share it.
+- **«Ver como alumna» needs a published lesson** (T-123): `getLessonAccess` returns `null` (404) for a
+  lesson with `is_published = false`, owner included, so the editor shows the link only once the lesson
+  is published and says so before. Serving the draft to its owner is a change in `lesson-player.ts`
+  (`resolvePlayerAccess` already lets the owner view). Not done in T-123 on purpose: it is debt D-T123-1.
 - **Google OAuth is wired but unproven against Google** (T-041): it needs the PO's OAuth client
   credentials (see "External dependencies"); e2e only intercepts `/auth/v1/authorize`.
 - **Profiles are not editable** and there is no Storage usage (T-042).
@@ -103,6 +111,10 @@
 - **Founder content is on HOLD** (B4): the flag and the card exist, but no founder profile is
   seeded; the owner loads her own photo and bio. `/guias` shows only the grid until the admin
   marks her.
+- **`e2e/lecciones-bloques.spec.ts` (T-123) runs against an isolated stack** (project id and ports
+  moved by hand in `supabase/config.toml`, never committed; `DBC=supabase_db_<id>` and the Supabase
+  variables on the command line, nothing read from `.env.local`). It builds a course of its own and deletes it
+  at the end; it needs the e2e lock `.claude/locks/e2e` like the rest.
 - **Block B e2e specs never ran** (`catalogo-disciplinas`, `modalidad`, `diario-revista`,
   `creadora`): written and listed by Playwright, pending a local stack with 0074-0077 applied.
 - **Tarot output guard is best effort** (T-108): `src/lib/tarot/ai/guard.ts` rejects dates, promises and contacts by
