@@ -72,14 +72,25 @@
   confirmed (tab closed; a confirmation rejected for anything but its content, which on purpose
   deletes nothing; or the 2 h upload token reused after the server deleted the object) stays under `lessons/<course>/<lesson>/` with no row. There
   is no periodic sweep. `removeLessonFilesUnder(courseId, lessonId?)` walks Storage, not the table, so
-  deleting the lesson or the course collects them, once piece 3 wires it into those deletes (today
-  `deleteLessonAction` and `deleteCourseAction` do not call it yet). A failed delete logs
+  deleting the module, the lesson or the course collects them (T-121: `deleteModuleAction`,
+  `deleteLessonAction` and `deleteCourseAction` call `cleanupDeletedLessonFiles` after the row is gone). A failed delete logs
   `lesson_files_orphan` / `lesson_files_cleanup_failed`. `removeLessonFilesUnder` refuses while the
   lesson or course still exists (a confirmation in flight could attach an object the sweep deletes).
   Retired paths whose object was not deleted yet (`lesson_file_retired.object_removed_at is null`)
-  are cleaned by `sweepRetiredLessonFiles(limit)`, which nothing calls yet (piece 3 decides). The
+  are cleaned by `sweepRetiredLessonFiles(50)` after every block, module, lesson or course delete
+  (T-121); there is no cron, so a school with no deletes keeps them until the next one. The
   2 h upload token can recreate the object of a retired path after it was deleted: an orphan only
   the folder sweep collects.
+- **Block editor upload, tried in a real browser** (T-121 round 2, isolated local stack, Chromium): PDF
+  and image confirm in about 1 s. Round 1 hung in «Verificando…»: Next's global `fetch` dedupes every GET
+  without a `signal` by `tee()`-ing the body and keeping the other branch unread, so `await
+  reader.cancel()` never resolved. A server-side `fetch` that reads only part of a body must pass its own
+  `signal` and must not await `cancel()` (`readHead` in `lib/server/lesson-files.ts`). The b1 `lf*` cases
+  against Storage still have not run. Progress is shown by stage, not by bytes (`fetch` gives no upload
+  progress).
+- **Moving a block while its lesson is deleted can deadlock** (T-121, O5, reasoned, not reproduced): the
+  move holds the block rows and asks for the lesson row; the cascade holds the lesson and asks for the
+  blocks. Postgres cancels one and the teacher sees the generic error. Accepted.
 - **«Abrir PDF» uses the browser's viewer** (design §6, accepted for stage 1): a student with access
   can save the PDF from there even when the course does not allow downloads; turning downloads off
   only removes the `?descargar=1` link. `download` is not part of the Storage signature, so the

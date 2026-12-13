@@ -19,6 +19,8 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceRoleClient }));
 vi.mock("@/lib/server/teacher", () => ({ requireTeacher, assertOwnsCourse }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag }));
 vi.mock("next/navigation", () => ({ redirect }));
+const { cleanupDeletedLessonFiles } = vi.hoisted(() => ({ cleanupDeletedLessonFiles: vi.fn() }));
+vi.mock("@/lib/server/lesson-files", () => ({ cleanupDeletedLessonFiles }));
 
 import { createCourseAction, deleteCourseAction, setCoursePublishedAction, updateCourseAction } from "./actions";
 import { __resetRateLimiterForTests } from "@/lib/server/rate-limit";
@@ -73,10 +75,32 @@ describe("deleteCourseAction · portada (T-047)", () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it("sin portada no toca Storage", async () => {
+  it("sin portada no toca el bucket de portadas", async () => {
     setup({ cover: null });
     await deleteCourseAction(INITIAL, form());
     expect(createServiceRoleClient).not.toHaveBeenCalled();
+  });
+
+  it("T-121 · borrado el curso, barre los archivos de sus lecciones (todo el curso)", async () => {
+    setup();
+    cleanupDeletedLessonFiles.mockReset().mockResolvedValue(undefined);
+    await deleteCourseAction(INITIAL, form());
+    expect(cleanupDeletedLessonFiles).toHaveBeenCalledWith(COURSE);
+  });
+
+  it("T-121 · si el curso no se borro, no barre nada", async () => {
+    setup({ deleteError: { message: "rls" } });
+    cleanupDeletedLessonFiles.mockReset();
+    await deleteCourseAction(INITIAL, form());
+    expect(cleanupDeletedLessonFiles).not.toHaveBeenCalled();
+  });
+
+  it("T-121 · un fallo de la limpieza no impide el borrado", async () => {
+    setup();
+    cleanupDeletedLessonFiles.mockReset().mockRejectedValue(new Error("storage down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await deleteCourseAction(INITIAL, form());
+    expect(redirect).toHaveBeenCalledWith("/panel/docente");
   });
 });
 

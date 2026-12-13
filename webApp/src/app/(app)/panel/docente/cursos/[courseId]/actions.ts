@@ -35,6 +35,17 @@ import { log } from "@/lib/server/log";
 import { withRateLimit } from "@/lib/server/rate-limit";
 import { limitedState } from "@/lib/rate-limit/core";
 import { actionError } from "@/lib/server/action-error";
+import { cleanupDeletedLessonFiles } from "@/lib/server/lesson-files";
+import { BLOCK_CAP_MESSAGE, isBlockCapError, LESSON_EMPTY_MESSAGE } from "@/lib/server/lesson-blocks";
+
+/** Storage nunca hace fallar un borrado que la base ya hizo (ADR-019 (10)). */
+async function cleanupFilesAfterDelete(courseId: string, lessonIds: string[]): Promise<void> {
+  try {
+    await cleanupDeletedLessonFiles(courseId, lessonIds);
+  } catch (err) {
+    log.error("lesson_files_cleanup_failed", { course_id: courseId, err });
+  }
+}
 
 const TEMP_POSITION = 999999;
 
@@ -180,16 +191,26 @@ export const deleteModuleAction = withRateLimit(
     const moduleId = String(formData.get("moduleId") ?? "");
     if (!courseId || !moduleId) return { error: "Datos inválidos.", success: null };
 
+    let lessonIds: string[] = [];
     try {
       const teacher = await requireTeacher();
       await assertOwnsCourse(courseId, teacher.id);
       const supabase = await createClient();
-      // Cascada por FK (0001): borra también sus lecciones, capítulos y recursos.
+      // T-121: las carpetas de archivos se barren después, cuando las lecciones ya no existen.
+      const { data: lessons, error: lessonsError } = await supabase
+        .from("lessons")
+        .select("id")
+        .eq("module_id", moduleId)
+        .eq("course_id", courseId);
+      if (lessonsError) log.warn("lesson_files_module_lessons_unread", { module_id: moduleId, code: lessonsError.code ?? null });
+      lessonIds = ((lessons ?? []) as { id: string }[]).map((l) => l.id);
+      // Cascada por FK (0001): borra también sus lecciones, capítulos, recursos y bloques.
       const { error } = await supabase.from("course_modules").delete().eq("id", moduleId).eq("course_id", courseId);
       if (error) return { error: actionError(error, "No se pudo borrar el módulo."), success: null };
     } catch (err) {
       return { error: actionError(err, "No se pudo borrar el módulo."), success: null };
     }
+    await cleanupFilesAfterDelete(courseId, lessonIds);
 
     revalidatePath(`/panel/docente/cursos/${courseId}`);
     return { error: null, success: "Módulo borrado." };
@@ -386,6 +407,7 @@ export const deleteLessonAction = withRateLimit(
     } catch (err) {
       return { error: actionError(err, "No se pudo borrar la lección."), success: null };
     }
+    await cleanupFilesAfterDelete(courseId, [lessonId]);
 
     revalidatePath(`/panel/docente/cursos/${courseId}`);
     redirect(`/panel/docente/cursos/${courseId}`);
@@ -486,7 +508,10 @@ export const attachLessonVideoAction = withRateLimit(
         .update({ video_id: result.videoId, duration_seconds: result.durationSeconds })
         .eq("id", lessonId)
         .eq("course_id", courseId);
+      // El bloque video lo agrega la base al final si no hay uno (0086); si no entra (tope de 40), falla
+      // el adjunto entero y la lección queda como estaba.
       if (updateError) {
+        if (isBlockCapError(updateError)) return { error: BLOCK_CAP_MESSAGE, success: null };
         return { error: traducirLocalizadorYaPublico(updateError, "video", "No se pudo guardar el video."), success: null };
       }
 
@@ -505,12 +530,9 @@ export const attachLessonVideoAction = withRateLimit(
   limitedState,
 );
 
-// Necesario para que el catálogo/player (T-004/T-006) lleguen a mostrar la lección: sin
-// esto, `is_published` se queda en `false` para siempre y ninguna alumna la ve, aunque el
-// curso esté publicado (`getCourseBySlug`/`getLessonPlayerData` filtran por `is_published`).
-// No es un criterio explícito del ticket, pero `guard_lessons`/`lessons_published_needs_video`
-// (0006) dejan la puerta lista para exactamente esto — sin ella el criterio 4b queda a medio
-// camino: la duración se resuelve pero la lección nunca se puede mostrar.
+// Sin esto `is_published` queda en `false` y ninguna alumna ve la lección (`getCourseBySlug` y
+// `getLessonPlayerData` filtran por `is_published`). Publicar es de servidor (`guard_lessons`, 0006).
+// Desde 0083 la regla es `lessons_published_needs_content`: video con duración, o lectura sin video.
 export const setLessonPublishedAction = withRateLimit(
   "setLessonPublishedAction",
   async function setLessonPublishedAction(
@@ -532,12 +554,7 @@ export const setLessonPublishedAction = withRateLimit(
         .eq("id", lessonId)
         .eq("course_id", courseId);
       if (error) {
-        if (error.code === "23514") {
-          return {
-            error: "No se puede publicar: cargá un video con duración válida primero.",
-            success: null,
-          };
-        }
+        if (error.code === "23514") return { error: LESSON_EMPTY_MESSAGE, success: null };
         return { error: actionError(error, "No se pudo actualizar la lección."), success: null };
       }
     } catch (err) {

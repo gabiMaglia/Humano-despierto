@@ -225,6 +225,25 @@ describe('T-120 r3 · lesson_file_retired es solo de service_role', () => {
     }
   });
 
+  // T-121, deuda D-T120-4 (QA T-120 E14): la tabla es la garantia de que una ruta no vuelve. Un
+  // TRUNCATE la vaciaria de un golpe; ningun rol de cliente ni service_role puede hacerlo.
+  test('nadie trunca ni borra filas: TRUNCATE y DELETE negados a service_role, authenticated y anon', async () => {
+    const tr = await srv(db, `truncate public.lesson_file_retired`);
+    assert.equal(tr.code, '42501', `service_role trunco: ${tr.message ?? 'paso'}`);
+    for (const [quien, como] of roles) {
+      const r = await como(() => attempt(db, `truncate public.lesson_file_retired`));
+      assert.equal(r.code, '42501', `${quien} trunco: ${r.message ?? 'paso'}`);
+    }
+    const priv = (
+      await db.query(`
+        select r.rol, p.priv, has_table_privilege(r.rol, 'public.lesson_file_retired', p.priv) as ok
+          from (values ('service_role'), ('authenticated'), ('anon')) r(rol)
+          cross join (values ('TRUNCATE'), ('DELETE')) p(priv)`)
+    ).rows.filter((x) => x.ok);
+    assert.deepEqual(priv, []);
+    assert.equal((await srv(db, `select count(*)::int as n from public.lesson_file_retired`)).rows[0].n, 1);
+  });
+
   test('RLS activada, sin policies', async () => {
     const r = (
       await db.query(`
@@ -260,6 +279,15 @@ describe('T-120 r3 · controles de mutacion', () => {
     assert.deepEqual(await retirada(db, t0), []);
     const r = await mover(db, id, t0);
     assert.equal(r.rows?.length, 1, r.message);
+    await db.close();
+  });
+
+  test('D-T120-4 · con TRUNCATE concedido a service_role, el truncado pasa (el test de arriba lo veria)', async () => {
+    const db = await conMutacion([`grant truncate on public.lesson_file_retired to service_role;`]);
+    const id = await bloquePdf(db, L1, ruta(L1));
+    await mover(db, id, ruta(L1));
+    const r = await srv(db, `truncate public.lesson_file_retired`);
+    assert.equal(r.ok, true, `la mutacion no abrio el truncado: ${r.message}`);
     await db.close();
   });
 

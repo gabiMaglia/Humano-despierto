@@ -34,6 +34,21 @@ export const SECRET = {
  * del intento de auto-inscripcion.
  */
 export async function seed(db) {
+  // T-119/T-121 · con `lesson_blocks`, cada leccion con video tiene su bloque video. Desde 0086 la base lo
+  // crea sola al poner `video_id`; para que el bloque tenga el id fijo de los tests, la leccion nace sin
+  // video y lo recibe despues de su bloque (el mismo orden que usa la app).
+  const { rows } = await db.query(`select to_regclass('public.lesson_blocks') is not null as hay`);
+  const conBloques = rows[0].hay;
+  const videoA = conBloques ? `null, 0, false, false` : `'dQw4w9WgXcQ', 3138, false, true`;
+  const videoB = conBloques ? `null, 0, true, false` : `'aQw4w9WgXcQ', 900, true, true`;
+  const bloquesVideo = conBloques
+    ? `
+    insert into public.lesson_blocks (id, course_id, lesson_id, position, type) values
+      ('${ID.blockVideoA}',       '${ID.courseA}', '${ID.lessonA}',        1, 'video'),
+      ('${ID.blockVideoPreview}', '${ID.courseA}', '${ID.lessonPreviewB}', 1, 'video');
+    update public.lessons set video_id = 'dQw4w9WgXcQ', duration_seconds = 3138, is_published = true where id = '${ID.lessonA}';
+    update public.lessons set video_id = 'aQw4w9WgXcQ', duration_seconds = 900,  is_published = true where id = '${ID.lessonPreviewB}';`
+    : '';
   await db.exec(`
     insert into auth.users (id, email) values
       ('${ID.student}',  'alumna@humano.test'),
@@ -56,8 +71,9 @@ export async function seed(db) {
       ('${ID.moduleA}', '${ID.courseA}', 1, 'Los arcanos mayores');
 
     insert into public.lessons (id, course_id, module_id, position, title, video_id, duration_seconds, is_preview, is_published) values
-      ('${ID.lessonA}',        '${ID.courseA}', '${ID.moduleA}', 1, 'El Loco',   'dQw4w9WgXcQ', 3138, false, true),
-      ('${ID.lessonPreviewB}', '${ID.courseA}', '${ID.moduleA}', 2, 'La Suma Sacerdotisa', 'aQw4w9WgXcQ', 900, true, true);
+      ('${ID.lessonA}',        '${ID.courseA}', '${ID.moduleA}', 1, 'El Loco',   ${videoA}),
+      ('${ID.lessonPreviewB}', '${ID.courseA}', '${ID.moduleA}', 2, 'La Suma Sacerdotisa', ${videoB});
+${bloquesVideo}
 
     insert into public.lesson_resources (id, course_id, lesson_id, position, type, name, drive_file_id, url, size_label) values
       ('${ID.resourceA}', '${ID.courseA}', '${ID.lessonA}', 1, 'pdf', 'Cuaderno de trabajo',
@@ -97,15 +113,4 @@ export async function seed(db) {
        'Porque el Loco invertido habla de una pausa, no de una caida.');
   `);
 
-  // T-119 · el bloque video que la migracion 0083 da a toda leccion con video (backfill), en
-  // posicion 1. Condicional: los tests que siembran una base anterior a 0083 (`until`) y aplican el
-  // resto despues reciben estos mismos bloques del backfill, no de aca.
-  const { rows } = await db.query(`select to_regclass('public.lesson_blocks') is not null as hay`);
-  if (rows[0].hay) {
-    await db.exec(`
-      insert into public.lesson_blocks (id, course_id, lesson_id, position, type) values
-        ('${ID.blockVideoA}',       '${ID.courseA}', '${ID.lessonA}',        1, 'video'),
-        ('${ID.blockVideoPreview}', '${ID.courseA}', '${ID.lessonPreviewB}', 1, 'video');
-    `);
-  }
 }

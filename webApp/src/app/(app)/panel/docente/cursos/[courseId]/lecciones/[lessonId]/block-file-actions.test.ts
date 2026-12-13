@@ -30,6 +30,7 @@ import { __resetRateLimiterForTests } from "@/lib/server/rate-limit";
 import { GENERIC_PDF_NAME, MAX_LESSON_IMAGE_BYTES, MAX_LESSON_PDF_BYTES, buildLessonFilePath, parseFileId } from "@/lib/validation/lesson-files";
 import { objectNameFor } from "@/lib/server/lesson-file-names";
 
+const RETIRED_MESSAGE = "Ese archivo ya no se puede usar en este bloque. Volvé a subirlo.";
 const TEACHER = { id: "20000000-0000-4000-8000-00000000000a", role: "teacher" };
 const COURSE = "40000000-0000-4000-8000-00000000000a";
 const LESSON = "60000000-0000-4000-8000-00000000000a";
@@ -284,10 +285,12 @@ describe("finalizeBlockUploadAction", () => {
   const T0 = pathFor(BLOCK, `${UUID_A}.pdf`);
   const T1 = pathFor(BLOCK, `${UUID_B}.pdf`);
 
-  it("D4 · reintento de F0 con el bloque ya en T1: verifica T0, la base rechaza (ruta retirada) y no borra ni T0 ni T1", async () => {
+  // T-121: la base rechaza con 55000 y attachBlockFile lo devuelve como `retired`; la docente lee que
+  // tiene que volver a subir el archivo (antes leia el generico).
+  it("D4 · reintento de F0 con el bloque ya en T1: verifica T0, la base rechaza (ruta retirada), pide volver a subir y no borra ni T0 ni T1", async () => {
     lib.getFileBlock.mockResolvedValue(pdfBlock({ file_path: T1, file_name: "Nuevo.pdf", size_bytes: 9 }));
-    lib.attachBlockFile.mockRejectedValue(new Error("No se pudo guardar el archivo en el bloque (55000)"));
-    expect(await finalize({ fileId: `${UUID_A}.pdf` })).toEqual({ ok: false, error: "No se pudo guardar el archivo." });
+    lib.attachBlockFile.mockResolvedValue({ ok: false, reason: "retired" });
+    expect(await finalize({ fileId: `${UUID_A}.pdf` })).toEqual({ ok: false, error: RETIRED_MESSAGE });
     expect(lib.attachBlockFile).toHaveBeenCalledWith(expect.objectContaining({ previousPath: T1, path: T0 }));
     expect(lib.removeLessonFiles).not.toHaveBeenCalled();
   });
@@ -295,10 +298,11 @@ describe("finalizeBlockUploadAction", () => {
   it("D4 · continuacion: con el bloque en T1, volver a confirmar F0 no toma el atajo (inspecciona T0) y no queda ok", async () => {
     lib.getFileBlock.mockResolvedValue(pdfBlock({ file_path: T1, file_name: "Nuevo.pdf", size_bytes: 9 }));
     lib.inspectLessonFile.mockResolvedValue({ ok: true, kind: "pdf", size: 10 });
-    lib.attachBlockFile.mockRejectedValue(new Error("No se pudo guardar el archivo en el bloque (55000)"));
+    lib.attachBlockFile.mockResolvedValue({ ok: false, reason: "retired" });
     const r = await finalize({ fileId: `${UUID_A}.pdf` });
     expect(lib.inspectLessonFile).toHaveBeenCalledWith(T0, "pdf");
-    expect(r.ok).toBe(false);
+    expect(r).toEqual({ ok: false, error: RETIRED_MESSAGE });
+    expect(lib.removeLessonFiles).not.toHaveBeenCalled();
   });
 
   it("M1 · un nombre de mas de 1000 caracteres o que no es texto no hace fallar la confirmacion", async () => {

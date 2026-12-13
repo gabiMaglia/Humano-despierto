@@ -4,7 +4,7 @@
 // entra en una Server Action (`bodySizeLimit` de 4 MB): el navegador lo sube directo a Storage con
 // una URL firmada para una ruta que eligio el servidor, y el archivo recien cuenta cuando
 // `finalizeBlockUploadAction` lo verifica y lo escribe en el bloque.
-// Las llama el editor de la pieza 3 con un objeto, no con un <form>: devuelven el error, no lanzan.
+// Las llama el editor (T-121, `useBlockUpload`) con un objeto, no con un <form>: devuelven el error, no lanzan.
 
 import { requireTeacher, assertOwnsCourse } from "@/lib/server/teacher";
 import {
@@ -61,6 +61,8 @@ const ERR = {
   empty: "El archivo está vacío.",
   taken: "Ese archivo ya está en otro bloque.",
   conflict: "El bloque cambió mientras subías el archivo. Probá de nuevo.",
+  // 55000 (0084): la ruta ya se uso y se retiro; un pedido nuevo de subida da otra.
+  retired: "Ese archivo ya no se puede usar en este bloque. Volvé a subirlo.",
 } as const;
 
 const fail = (error: string) => ({ ok: false as const, error });
@@ -173,7 +175,7 @@ export const finalizeBlockUploadAction = withRateLimit(
         fileName: file.kind === "pdf" ? sanitizePdfFileName(fileName) : null,
         sizeBytes: inspection.size,
       });
-      if (!attached.ok) return fail(attached.reason === "conflict" ? ERR.conflict : ERR.taken);
+      if (!attached.ok) return fail(ERR[attached.reason]);
       return { ok: true, fileName: attached.fileName, sizeBytes: attached.sizeBytes };
     } catch (err) {
       return fail(actionError(err, "No se pudo guardar el archivo."));

@@ -17,11 +17,17 @@ import {
   getFileBlock,
   getLessonFileRedirect,
   inspectLessonFile,
+  HEAD_READ_TIMEOUT_MS,
   removeLessonFiles,
   removeLessonFilesUnder,
   sweepRetiredLessonFiles,
+  cleanupDeletedLessonFiles,
+  cleanupDeletedBlockFile,
+  getOwnerLessonFileRedirect,
+  CLEANUP_SWEEP_LIMIT,
 } from "./lesson-files";
 import { buildCsp } from "@/lib/security/csp";
+import { createDedupeFetch } from "next/dist/server/lib/dedupe-fetch";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { GENERIC_PDF_NAME, LESSON_FILES_BUCKET, MAX_LESSON_IMAGE_BYTES, MAX_LESSON_PDF_BYTES } from "@/lib/validation/lesson-files";
 
@@ -173,6 +179,66 @@ describe("inspectLessonFile: tamaño real y firma real, sin bajar el archivo ent
     await expect(inspectLessonFile(PATH, "pdf", fetchImpl)).rejects.toThrow();
   });
 
+  // B1 (QA T-121): dentro de Next el `fetch` global es `createDedupeFetch`, que parte con `tee()` todo GET sin
+  // `signal` y se queda con la otra rama sin leer. Cancelar la rama propia no resuelve hasta cancelar las
+  // dos, asi que esperar ese `cancel` colgaba la confirmacion. Se usa el envoltorio real de Next.
+  const within = <T,>(p: Promise<T>, ms = 1500) =>
+    Promise.race([p, new Promise<"colgada">((r) => setTimeout(() => r("colgada"), ms))]);
+
+  it("B1 · con el fetch de Next (deduplicado con tee) la lectura de la cabecera termina", async () => {
+    const pdf = new TextEncoder().encode("%PDF-1.7\n%");
+    const { fetchImpl } = setup({ data: { size: 1234, contentType: "application/pdf" }, error: null }, pdf);
+    const nextFetch = createDedupeFetch(fetchImpl as unknown as typeof fetch);
+    expect(await within(inspectLessonFile(PATH, "pdf", nextFetch))).toEqual({ ok: true, kind: "pdf", size: 1234 });
+  });
+
+  it("B1 · pide con su propia señal (sale de la deduplicacion) y la aborta al terminar: no queda la conexion abierta", async () => {
+    const { fetchImpl } = setup({ data: { size: 1234, contentType: "application/pdf" }, error: null }, new TextEncoder().encode("%PDF-1.7\n%"));
+    await inspectLessonFile(PATH, "pdf", fetchImpl);
+    const init = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(init.signal!.aborted).toBe(true);
+  });
+
+  it("B1 · un cuerpo cuyo cancel() nunca resuelve no retiene la confirmacion", async () => {
+    const s = fakeStorage({ info: async () => ({ data: { size: 1234, contentType: "application/pdf" }, error: null }) });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage });
+    const body = new ReadableStream<Uint8Array>({
+      pull(c) { c.enqueue(new TextEncoder().encode("%PDF-1.7\n%PDF-1.7\n")); },
+      cancel: () => new Promise<void>(() => {}),
+    });
+    expect(await within(inspectLessonFile(PATH, "pdf", vi.fn(async () => new Response(body, { status: 206 }))))).toEqual({ ok: true, kind: "pdf", size: 1234 });
+  });
+
+  it("B1 · Storage que no manda bytes: lanza al vencer el tope (no es firma invalida, no borra)", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = fakeStorage({ info: async () => ({ data: { size: 1234, contentType: "application/pdf" }, error: null }) });
+      createServiceRoleClient.mockReturnValue({ storage: s.storage });
+      const stalled = new ReadableStream<Uint8Array>({ pull: () => new Promise<void>(() => {}) });
+      const run = inspectLessonFile(PATH, "pdf", vi.fn(async () => new Response(stalled, { status: 206 })));
+      const settled = expect(run).rejects.toThrow(/tiempo/);
+      await vi.advanceTimersByTimeAsync(HEAD_READ_TIMEOUT_MS + 1);
+      await settled;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("B1 · un fetch que no responde tambien vence", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = fakeStorage({ info: async () => ({ data: { size: 1234, contentType: "application/pdf" }, error: null }) });
+      createServiceRoleClient.mockReturnValue({ storage: s.storage });
+      const run = inspectLessonFile(PATH, "pdf", vi.fn(() => new Promise<Response>(() => {})));
+      const settled = expect(run).rejects.toThrow(/tiempo/);
+      await vi.advanceTimersByTimeAsync(HEAD_READ_TIMEOUT_MS + 1);
+      await settled;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("un archivo mas chico que los bytes de firma se juzga con lo que tiene", async () => {
     const s = fakeStorage({ info: async () => ({ data: { size: 3, contentType: "application/pdf" }, error: null }) });
     createServiceRoleClient.mockReturnValue({ storage: s.storage });
@@ -223,7 +289,7 @@ function fakeBlocksUpdate(responses: Result[]) {
  * `object_removed_at`) y `lessons`/`courses` (¿la carpeta es de algo que sigue vivo?). Cada consulta
  * es un builder encadenable que se resuelve al `await`.
  */
-function fakeTables(opts: { pending?: string[]; live?: { lessons?: readonly string[]; courses?: readonly string[] }; failMark?: boolean; failRead?: boolean } = {}) {
+function fakeTables(opts: { pending?: string[]; live?: { lessons?: readonly string[]; courses?: readonly string[] }; failMark?: boolean; failRead?: boolean; failAlive?: boolean } = {}) {
   const marks: { values: Record<string, unknown>; filters: [string, string, unknown][] }[] = [];
   const reads: [string, string, unknown][][] = [];
   const from = vi.fn((table: string) => {
@@ -241,6 +307,7 @@ function fakeTables(opts: { pending?: string[]; live?: { lessons?: readonly stri
         const limit = filters.find((f) => f[0] === "limit")?.[2] as number | undefined;
         return { data: (opts.pending ?? []).slice(0, limit ?? Infinity).map((path) => ({ path })), error: null };
       }
+      if (opts.failAlive) return { data: null, error: { code: "XX000", message: "down" } };
       const id = filters.find((f) => f[0] === "eq" && f[1] === "id")?.[2] as string;
       const alive = (table === "lessons" ? opts.live?.lessons : opts.live?.courses) ?? [];
       return { data: alive.includes(id) ? { id } : null, error: null };
@@ -342,13 +409,22 @@ describe("attachBlockFile: escribe la ruta nueva SOLO si el bloque sigue como se
     expect(t.marks[0].values).toHaveProperty("object_removed_at");
   });
 
-  it("r3 · D4: la base rechaza readjuntar una ruta retirada (55000): lanza generico, sin reintento ni borrado", async () => {
+  // T-121: antes lanzaba y la docente leia el generico; ahora la accion le pide volver a subir.
+  it("r3 · D4: la base rechaza readjuntar una ruta retirada (55000): retired, sin reintento ni borrado", async () => {
     const db = fakeBlocksUpdate([{ data: null, error: { code: "55000", message: "lesson_file_retired: esa ruta ya se retiro" } }]);
     createServiceRoleClient.mockReturnValue({ from: db.from, storage: s.storage });
-    const err = await attachBlockFile(args({ previousPath: OLD })).catch((e: Error) => e);
-    expect(err).toBeInstanceOf(Error);
-    expect((err as Error).message).not.toMatch(/lesson_file_retired/);
+    expect(await attachBlockFile(args({ previousPath: OLD }))).toEqual({ ok: false, reason: "retired" });
     expect(db.calls).toHaveLength(1);
+    expect(s.bucket.remove).not.toHaveBeenCalled();
+  });
+
+  it("55000 en el reintento con el nombre generico tambien es retired", async () => {
+    const db = fakeBlocksUpdate([
+      { data: null, error: { code: "23514", message: "file_name_no_locator" } },
+      { data: null, error: { code: "55000", message: "lesson_file_retired" } },
+    ]);
+    createServiceRoleClient.mockReturnValue({ from: db.from, storage: s.storage });
+    expect(await attachBlockFile(args())).toEqual({ ok: false, reason: "retired" });
     expect(s.bucket.remove).not.toHaveBeenCalled();
   });
 
@@ -448,6 +524,119 @@ describe("limpieza de objetos", () => {
       expect(s.bucket.list).not.toHaveBeenCalled();
       expect(s.bucket.remove).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe("limpieza tras borrar filas (T-121)", () => {
+  beforeEach(() => {
+    createServiceRoleClient.mockReset();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("D-T120-5 · si falla la consulta de «sigue viva», no barre: 0 y sin listar ni borrar", async () => {
+    for (const call of [() => removeLessonFilesUnder(COURSE, LESSON), () => removeLessonFilesUnder(COURSE)]) {
+      const s = fakeStorage({ list: async () => ({ data: [{ id: "x", name: `${UUID_A}.pdf` }], error: null }) });
+      createServiceRoleClient.mockReturnValue({ storage: s.storage, from: fakeTables({ failAlive: true }).from });
+      expect(await call()).toBe(0);
+      expect(s.bucket.list).not.toHaveBeenCalled();
+      expect(s.bucket.remove).not.toHaveBeenCalled();
+    }
+  });
+
+  it("cleanupDeletedLessonFiles(curso, lecciones): barre cada carpeta y despues las retiradas pendientes, acotado", async () => {
+    const order: string[] = [];
+    const s = fakeStorage({
+      list: async (p: unknown) => (order.push(`list ${p}`), { data: [{ id: "x", name: `${UUID_A}.pdf` }], error: null }),
+    });
+    const t = fakeTables({ pending: [OLD] });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: t.from });
+    await cleanupDeletedLessonFiles(COURSE, [LESSON, OTHER_LESSON]);
+    expect(order).toEqual([`list lessons/${COURSE}/${LESSON}`, `list lessons/${COURSE}/${OTHER_LESSON}`]);
+    const removed = s.bucket.remove.mock.calls.flatMap((c) => c[0] as string[]);
+    expect(removed).toEqual([`lessons/${COURSE}/${LESSON}/${UUID_A}.pdf`, `lessons/${COURSE}/${OTHER_LESSON}/${UUID_A}.pdf`, OLD]);
+    expect(t.reads[0]).toContainEqual(["limit", "", CLEANUP_SWEEP_LIMIT]);
+  });
+
+  it("cleanupDeletedLessonFiles(curso): barre la carpeta del curso", async () => {
+    const s = fakeStorage({ list: async () => ({ data: [], error: null }) });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: fakeTables().from });
+    await cleanupDeletedLessonFiles(COURSE);
+    expect(s.bucket.list).toHaveBeenCalledWith(`lessons/${COURSE}`, expect.anything());
+  });
+
+  // S14 (QA T-121): el objeto del bloque borrado se borra en el momento, no queda esperando al barrido.
+  it("cleanupDeletedBlockFile(ruta): borra ese objeto primero, aunque no haya retiradas pendientes", async () => {
+    const s = fakeStorage();
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: fakeTables({ pending: [] }).from });
+    await cleanupDeletedBlockFile(PATH);
+    expect(s.bucket.remove.mock.calls[0]?.[0]).toEqual([PATH]);
+  });
+
+  it("cleanupDeletedBlockFile(null) (texto o video): no borra objetos, solo barre", async () => {
+    const s = fakeStorage();
+    const t = fakeTables({ pending: [OLD] });
+    createServiceRoleClient.mockReturnValue({ storage: s.storage, from: t.from });
+    await cleanupDeletedBlockFile(null);
+    expect(s.bucket.remove.mock.calls.flatMap((c) => c[0] as string[])).toEqual([OLD]);
+  });
+
+  it("nunca lanza, aunque el cliente de servicio no se pueda crear", async () => {
+    createServiceRoleClient.mockImplementation(() => {
+      throw new Error("sin clave");
+    });
+    await expect(cleanupDeletedLessonFiles(COURSE, [LESSON])).resolves.toBeUndefined();
+  });
+});
+
+describe("getOwnerLessonFileRedirect (ruta de la duena, T-121)", () => {
+  beforeEach(() => createServiceRoleClient.mockReset());
+
+  const IMG = PATH.replace(".pdf", ".png");
+  function service(block: unknown, error: unknown = null) {
+    const s = fakeStorage();
+    const filters: [string, unknown][] = [];
+    let cols = "";
+    const b = {
+      select: (c: string) => ((cols = c), b),
+      eq: (c: string, v: unknown) => (filters.push([c, v]), b),
+      maybeSingle: async () => ({ data: block, error }),
+    };
+    createServiceRoleClient.mockReturnValue({ from: vi.fn(() => b), storage: s.storage });
+    return { s, filters, cols: () => cols };
+  }
+
+  it("pdf o imagen de la leccion y del curso: URL firmada de 60 s para ver en linea", async () => {
+    for (const [type, path] of [["pdf", PATH], ["image", IMG]] as const) {
+      const { s, filters, cols } = service({ id: BLOCK, course_id: COURSE, lesson_id: LESSON, type, file_path: path });
+      expect(await getOwnerLessonFileRedirect(COURSE, LESSON, BLOCK)).toBe(SIGNED_READ);
+      expect(s.bucket.createSignedUrl).toHaveBeenCalledWith(path, READ_URL_TTL_SECONDS);
+      expect(filters).toEqual([["id", BLOCK], ["course_id", COURSE]]);
+      expect(cols()).not.toMatch(/\*/);
+    }
+  });
+
+  it.each([
+    ["inexistente u otro curso", null],
+    ["de otra leccion", { lesson_id: OTHER_LESSON, type: "pdf", file_path: PATH }],
+    ["texto", { lesson_id: LESSON, type: "text", file_path: null }],
+    ["video", { lesson_id: LESSON, type: "video", file_path: null }],
+    ["sin archivo", { lesson_id: LESSON, type: "pdf", file_path: null }],
+    ["ruta de otra leccion", { lesson_id: LESSON, type: "pdf", file_path: PATH.replace(LESSON, OTHER_LESSON) }],
+  ])("%s: null sin firmar", async (_n, block) => {
+    const { s } = service(block ? { id: BLOCK, course_id: COURSE, ...block } : null);
+    expect(await getOwnerLessonFileRedirect(COURSE, LESSON, BLOCK)).toBeNull();
+    expect(s.bucket.createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("ids que no son uuid: null sin tocar la base", async () => {
+    expect(await getOwnerLessonFileRedirect(COURSE, LESSON, "x")).toBeNull();
+    expect(createServiceRoleClient).not.toHaveBeenCalled();
+  });
+
+  it("error de la base: lanza sin el mensaje del motor", async () => {
+    service(null, { code: "XX000", message: "relation secreta" });
+    await expect(getOwnerLessonFileRedirect(COURSE, LESSON, BLOCK)).rejects.toThrow(/XX000/);
+    await expect(getOwnerLessonFileRedirect(COURSE, LESSON, BLOCK)).rejects.not.toThrow(/secreta/);
   });
 });
 

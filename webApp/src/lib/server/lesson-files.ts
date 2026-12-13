@@ -75,26 +75,48 @@ export async function inspectLessonFile(
   return { ok: true, kind: expected, size };
 }
 
-// `needed` = bytes que el objeto TIENE que dar (16, o su tamaño si es menor). Una lectura que trae menos
-// es un problema de red, no un archivo invalido: lanza, y el objeto no se borra (B1, ronda 2).
+/** Tope de la lectura de la cabecera: un Storage lento no retiene la confirmacion (ni las demas acciones de la pagina). */
+export const HEAD_READ_TIMEOUT_MS = 10_000;
+
+// `needed` = bytes que el objeto TIENE que dar (16, o su tamaño si es menor). Una lectura que trae menos,
+// o que no llega a tiempo, es un problema de red y no un archivo invalido: lanza, y el objeto no se borra
+// (B1, ronda 2 de T-120).
+//
+// B1 (QA T-121): en Next el `fetch` global deduplica todo GET sin `signal` partiendo el cuerpo con `tee()` y
+// guardando la otra rama sin leer; `cancel()` de una rama no resuelve hasta cancelar las dos, y esperarlo
+// colgaba la accion. Con su propia señal el pedido sale de la deduplicacion; al terminar se aborta, lo que
+// cierra la conexion del rango, y el `cancel` no se espera.
 async function readHead(path: string, needed: number, fetchImpl: typeof fetch): Promise<Uint8Array> {
   const { data, error } = await bucket().createSignedUrl(path, READ_URL_TTL_SECONDS);
   if (error || !data) throw new Error(`No se pudo firmar la lectura (${error?.message ?? "sin datos"})`);
-  const res = await fetchImpl(data.signedUrl, { headers: { Range: `bytes=0-${HEAD_BYTES - 1}` }, cache: "no-store" });
-  if (!res.ok || !res.body) throw new Error(`No se pudo leer el archivo subido (HTTP ${res.status})`);
-  const reader = res.body.getReader();
+
+  const controller = new AbortController();
+  const timedOut = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () => reject(new Error("Se agoto el tiempo para leer el archivo subido")), { once: true });
+  });
+  timedOut.catch(() => {});
+  const timer = setTimeout(() => controller.abort(), HEAD_READ_TIMEOUT_MS);
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   const head = new Uint8Array(HEAD_BYTES);
   let filled = 0;
   try {
+    const res = await Promise.race([
+      fetchImpl(data.signedUrl, { headers: { Range: `bytes=0-${HEAD_BYTES - 1}` }, cache: "no-store", signal: controller.signal }),
+      timedOut,
+    ]);
+    if (!res.ok || !res.body) throw new Error(`No se pudo leer el archivo subido (HTTP ${res.status})`);
+    reader = res.body.getReader();
     while (filled < HEAD_BYTES) {
-      const { done, value } = await reader.read();
+      const { done, value } = await Promise.race([reader.read(), timedOut]);
       if (done || !value) break;
       const take = Math.min(value.length, HEAD_BYTES - filled);
       head.set(value.subarray(0, take), filled);
       filled += take;
     }
   } finally {
-    await reader.cancel().catch(() => {});
+    clearTimeout(timer);
+    controller.abort();
+    void reader?.cancel().catch(() => {});
   }
   if (filled < needed) throw new Error(`Lectura incompleta del archivo subido (${filled} de ${needed} bytes)`);
   return head.subarray(0, filled);
@@ -128,7 +150,7 @@ export async function getFileBlock(courseId: string, blockId: string): Promise<F
 
 export type AttachResult =
   | { ok: true; fileName: string | null; sizeBytes: number }
-  | { ok: false; reason: "conflict" | "taken" };
+  | { ok: false; reason: "conflict" | "taken" | "retired" };
 
 interface AttachArgs {
   blockId: string;
@@ -146,8 +168,8 @@ interface AttachArgs {
  * instante sin contenido: 23514) y recien despues borra el objeto anterior. El UPDATE esta
  * condicionado a la ruta que se leyo: si otra confirmacion gano, no se pisa nada (`conflict`).
  * Ese CAS mira el valor, no la historia (ABA, D4): lo completa la base, que retira la ruta vieja y
- * no deja volver a escribirla (55000, lanza: la accion responde el error generico). Por eso borrar
- * el objeto anterior despues del UPDATE es siempre seguro.
+ * no deja volver a escribirla (55000 → `retired`: la accion le pide a la docente volver a subir).
+ * Por eso borrar el objeto anterior despues del UPDATE es siempre seguro.
  */
 export async function attachBlockFile(args: AttachArgs): Promise<AttachResult> {
   const service = createServiceRoleClient();
@@ -170,6 +192,7 @@ export async function attachBlockFile(args: AttachArgs): Promise<AttachResult> {
   }
   if (error) {
     if (error.code === "23505") return { ok: false, reason: "taken" };
+    if (error.code === "55000") return { ok: false, reason: "retired" };
     throw new Error(`No se pudo guardar el archivo en el bloque (${error.code ?? "sin código"})`);
   }
   if (!data || data.length === 0) return { ok: false, reason: "conflict" };
@@ -229,7 +252,7 @@ const SWEEP_MAX = 1000;
  * Ronda 3: borra los objetos de rutas retiradas que todavia no se borraron (un borrado que fallo, o
  * una ruta que retiro la cascada de una leccion o un curso) y las marca. Siempre seguro: la base no
  * deja volver a adjuntar una ruta retirada. Las filas no se borran: son la garantia. Devuelve
- * cuantas rutas quedaron resueltas. No lanza. Sin llamador todavia: lo decide la pieza 3.
+ * cuantas rutas quedaron resueltas. No lanza. Lo llaman, acotado, los borrados del panel (T-121).
  */
 export async function sweepRetiredLessonFiles(limit: number): Promise<number> {
   const n = Math.min(SWEEP_MAX, Math.max(1, Math.floor(Number.isFinite(limit) ? limit : 1)));
@@ -298,6 +321,52 @@ export async function removeLessonFilesUnder(courseId: string, lessonId?: string
     log.error("lesson_files_cleanup_failed", { course_id: courseId, lesson_id: lessonId ?? null, err });
     return 0;
   }
+}
+
+/** Tope del barrido de retiradas que sigue a cada borrado del panel: acota lo que cuesta un clic. */
+export const CLEANUP_SWEEP_LIMIT = 50;
+
+/**
+ * Despues de borrar la FILA de una o varias lecciones (o del curso entero, sin `lessonIds`): barre
+ * sus carpetas y despues las rutas retiradas pendientes. Orden de ADR-019 (10): primero la fila,
+ * despues los objetos. Nunca lanza: un fallo de Storage deja huerfanos registrados, no rompe el borrado.
+ */
+export async function cleanupDeletedLessonFiles(courseId: string, lessonIds?: string[]): Promise<void> {
+  try {
+    if (lessonIds === undefined) await removeLessonFilesUnder(courseId);
+    else for (const lessonId of lessonIds) await removeLessonFilesUnder(courseId, lessonId);
+    await sweepRetiredLessonFiles(CLEANUP_SWEEP_LIMIT);
+  } catch (err) {
+    log.error("lesson_files_cleanup_failed", { course_id: courseId, err });
+  }
+}
+
+/**
+ * Despues de borrar la FILA de un bloque: su objeto (si tenia) y las retiradas pendientes, acotado.
+ * Nunca lanza. La ruta salio del bloque recien borrado, asi que ya esta retirada: borrarla es seguro.
+ */
+export async function cleanupDeletedBlockFile(path: string | null): Promise<void> {
+  try {
+    if (path) await removeLessonFiles([path]);
+    await sweepRetiredLessonFiles(CLEANUP_SWEEP_LIMIT);
+  } catch (err) {
+    log.error("lesson_files_cleanup_failed", { err });
+  }
+}
+
+/**
+ * Destino del 302 de la ruta del panel `.../lecciones/[lessonId]/archivo/[blockId]` (T-121): la dueña
+ * ve su imagen o abre su PDF aunque la leccion este en borrador. El llamador ya paso `requireTeacher`
+ * y `assertOwnsCourse(courseId)`. null = denegar, sin distinguir el motivo.
+ */
+export async function getOwnerLessonFileRedirect(courseId: string, lessonId: string, blockId: string): Promise<string | null> {
+  if (!isUuid(courseId) || !isUuid(lessonId) || !isUuid(blockId)) return null;
+  const block = await getFileBlock(courseId, blockId);
+  if (!block || block.lesson_id !== lessonId || (block.type !== "pdf" && block.type !== "image")) return null;
+  if (!isLessonFilePath(block.file_path, courseId, lessonId)) return null;
+  const signed = await bucket().createSignedUrl(block.file_path!, READ_URL_TTL_SECONDS);
+  if (signed.error || !signed.data) throw new Error("No se pudo firmar el archivo");
+  return signed.data.signedUrl;
 }
 
 /**
