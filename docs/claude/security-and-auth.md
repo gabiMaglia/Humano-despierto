@@ -112,13 +112,20 @@ covered by mutation tests that fail loudly if you regress them.
    end (or fails whole at 40 blocks), clearing it deletes the block. `lesson_blocks.position` is
    1..100000 (`lesson_blocks_position_range`). `lesson_blocks.file_path` is tied to its own course and lesson and to the
    block type's extension by the CHECK `lesson_blocks_file_path_shape`, also for `service_role`, and
-   one object belongs to one block (`lesson_blocks_file_path_key`). The PDF is served only by
-   `GET /leccion/[id]/archivo/[blockId]`: `getLessonAccess`, then `can_read_lesson_blocks` with the
+   one object belongs to one block (`lesson_blocks_file_path_key`). The PDF and the image of a
+   block are served only by `GET /leccion/[id]/archivo/[blockId]` (`getLessonBlockRedirect`, T-122;
+   `?descargar=1` is for `pdf` only, on an image it is the same empty 403): `getLessonAccess`, then `can_read_lesson_blocks` with the
    session (so a preview without session gets no PDF), then `service_role`; a 60 s signed URL, with
    `download` only if `courses.pdf_download_enabled`. `download` is appended to the signed URL
    (`&download=<encodeURIComponent(name)>`), not passed to `createSignedUrl`, which double-encodes it
    in storage-js 2.112.2; it is not part of the signature (known limit, ADR-019 (7)). The CSP did not change: the upload goes to the
    Supabase origin already in `connect-src`.
+   The student's lesson page reads the blocks with the session client (RLS, never `file_path`) and
+   hands the HTML only `/leccion/<id>/archivo/<block>` routes. A visitor without session in a
+   preview lesson has no policy on `lesson_blocks` (0083): the server reads, after `getLessonAccess`,
+   only the `text` and `video` blocks with `service_role` (`getReaderBlocks`); images and PDF ask
+   for a session, and the notice that says so comes from a head-only `count` of their rows (no ids,
+   names or paths leave the server). The route's limit (`lessonFileGet`) is 600 per 10 min because each image is a request.
    Every `uploads` URL is signed server-side for 1 h; public pages sign through
    `signPublicUploadUrls`, which calls `connection()`: a page that shows a signed URL must never
    be prerendered.
@@ -131,7 +138,9 @@ covered by mutation tests that fail loudly if you regress them.
    role. A lesson publishes only if it can be completed (`lessons_published_needs_content`): video
    with duration, or no video and reading. Emptying a published lesson without video fails with
    23514; deleting the whole lesson still works. **With `duration_seconds = 0` a video never counts**
-   — load the duration first.
+   — load the duration first. The student's «Marcar como completada» is the Server Action
+   `confirmLessonRead` (T-122): it sends `read_confirmed_at`, the guard stamps it, and it never
+   writes `completed`; no access, no lesson, unpublished or no reading means no write.
 6. **Money and time are integers in their smallest unit.** `price_cents`, `duration_seconds`.
    Never float, never string. Formatting belongs to the view.
 7. **Q&A text is read by the whole cohort, so it carries both R-3 halves.** `lesson_questions`

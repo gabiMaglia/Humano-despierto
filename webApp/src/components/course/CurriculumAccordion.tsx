@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils/cn";
 import Icon from "@/components/atoms/Icon";
 import LessonStateIcon from "@/components/atoms/LessonStateIcon";
-import { formatDurationSeconds, formatTotalDuration } from "@/lib/utils/format";
+import LessonMeta from "@/components/atoms/LessonMeta";
+import { formatTotalDuration } from "@/lib/utils/format";
 import type { CourseDetailModule } from "@/lib/server/courses";
 
 type LessonState = "done" | "current" | "pending" | "preview" | "locked";
@@ -130,7 +131,7 @@ export default function CurriculumAccordion({ modules, hasAccess, completedLesso
                               </span>
                             )}
                           </span>
-                          <time className="text-sm tabular-nums text-suave">{formatDurationSeconds(lesson.durationSeconds)}</time>
+                          <LessonMeta durationSeconds={lesson.durationSeconds} hasReading={lesson.hasReading} className="text-sm" />
                         </>
                       );
                       return (

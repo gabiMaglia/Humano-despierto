@@ -5,6 +5,7 @@ import { signPublicUploadUrls } from "@/lib/server/uploads";
 import { log } from "@/lib/server/log";
 import { MODALITY_COLUMNS, toModality, type CourseModality, type ModalityRow } from "@/lib/catalog/modality";
 import { disciplineLabel } from "@/lib/taxonomy/disciplines";
+import { courseFormat, type LessonFormat } from "@/lib/lesson-blocks/format";
 
 export interface PublishedCourseSummary {
   id: string;
@@ -25,6 +26,8 @@ export interface PublishedCourseSummary {
   // Reemplazo de `courses.duration_weeks` (eliminada, ADR-004/T-001): agregado real de
   // `lessons.duration_seconds` publicadas del curso. Usado por T-019 para el filtro de duración.
   totalDurationSeconds: number;
+  /** T-122: «Para leer», «En video» o «Video y lectura», agregado de sus lecciones publicadas. */
+  format: LessonFormat | null;
   publishedAt: string | null;
   /** `courses.updated_at`: el `lastmod` del sitemap. */
   updatedAt: string;
@@ -44,6 +47,7 @@ export interface CourseDetailLesson {
   position: number;
   title: string;
   durationSeconds: number;
+  hasReading: boolean;
   isPreview: boolean;
 }
 
@@ -88,6 +92,7 @@ export interface CourseDetail {
   modules: CourseDetailModule[];
   lessonCount: number;
   totalDurationSeconds: number;
+  format: LessonFormat | null;
 }
 
 interface TeacherRow {
@@ -99,6 +104,7 @@ interface TeacherRow {
 
 interface PublishedCourseLessonRow {
   duration_seconds: number;
+  has_reading: boolean;
   is_published: boolean;
   is_preview: boolean;
 }
@@ -132,6 +138,7 @@ interface CourseDetailLessonRow {
   position: number;
   title: string;
   duration_seconds: number;
+  has_reading: boolean;
   is_preview: boolean;
   is_published: boolean;
 }
@@ -180,7 +187,7 @@ export async function getPublishedCourses(): Promise<PublishedCourseSummary[]> {
        currency, moon_glyph, featured, cover_path,
        ${MODALITY_COLUMNS},
        teacher:profiles!courses_teacher_id_fkey(full_name, bio),
-       course_modules(lessons(duration_seconds, is_published, is_preview))`
+       course_modules(lessons(duration_seconds, has_reading, is_published, is_preview))`
     )
     .eq("status", "published")
     .order("published_at", { ascending: true });
@@ -226,6 +233,7 @@ export async function getPublishedCourses(): Promise<PublishedCourseSummary[]> {
       featured: row.featured,
       teacherName: teacher?.full_name ?? "—",
       totalDurationSeconds,
+      format: courseFormat(published.map((l) => ({ durationSeconds: l.duration_seconds, hasReading: l.has_reading }))),
       publishedAt: row.published_at,
       updatedAt: row.updated_at,
       coverPath: row.cover_path ?? null,
@@ -245,7 +253,7 @@ export async function getCourseBySlug(slug: string): Promise<CourseDetail | null
        cover_path, ${MODALITY_COLUMNS},
        teacher:profiles!courses_teacher_id_fkey(full_name, bio, slug, avatar_path),
        course_modules(position, title, description,
-         lessons(id, position, title, duration_seconds, is_preview, is_published))`
+         lessons(id, position, title, duration_seconds, has_reading, is_preview, is_published))`
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -270,6 +278,7 @@ export async function getCourseBySlug(slug: string): Promise<CourseDetail | null
           position: l.position,
           title: l.title,
           durationSeconds: l.duration_seconds,
+          hasReading: l.has_reading,
           isPreview: l.is_preview,
         }))
         .sort((a, b) => a.position - b.position);
@@ -327,6 +336,7 @@ export async function getCourseBySlug(slug: string): Promise<CourseDetail | null
     modules,
     lessonCount: allLessons.length,
     totalDurationSeconds: allLessons.reduce((sum, l) => sum + l.durationSeconds, 0),
+    format: courseFormat(allLessons),
   };
 }
 

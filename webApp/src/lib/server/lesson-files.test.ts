@@ -15,7 +15,7 @@ import {
   attachBlockFile,
   createLessonUploadUrl,
   getFileBlock,
-  getLessonFileRedirect,
+  getLessonBlockRedirect,
   inspectLessonFile,
   HEAD_READ_TIMEOUT_MS,
   removeLessonFiles,
@@ -701,7 +701,7 @@ function fakeRouteService(block: Result, course: Result = { data: { pdf_download
 const ACCESS = { lessonId: LESSON, courseId: COURSE, hasAccess: true, userId: USER };
 const PDF_BLOCK = { lesson_id: LESSON, type: "pdf", file_path: PATH, file_name: "Apunte de casas.pdf" };
 
-describe("getLessonFileRedirect", () => {
+describe("getLessonBlockRedirect", () => {
   let rpc: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     getLessonAccess.mockReset();
@@ -714,7 +714,7 @@ describe("getLessonFileRedirect", () => {
     getLessonAccess.mockResolvedValue(ACCESS);
     const svc = fakeRouteService({ data: PDF_BLOCK, error: null });
     createServiceRoleClient.mockReturnValue(svc.client);
-    expect(await getLessonFileRedirect(LESSON, BLOCK, false)).toBe(SIGNED_READ);
+    expect(await getLessonBlockRedirect(LESSON, BLOCK, false)).toBe(SIGNED_READ);
     expect(rpc).toHaveBeenCalledWith("can_read_lesson_blocks", { p_course_id: COURSE, p_lesson_id: LESSON });
     expect(svc.bucket.createSignedUrl).toHaveBeenCalledWith(PATH, 60);
     expect(svc.from).not.toHaveBeenCalledWith("courses");
@@ -724,7 +724,7 @@ describe("getLessonFileRedirect", () => {
     getLessonAccess.mockResolvedValue(ACCESS);
     const svc = fakeRouteService({ data: PDF_BLOCK, error: null }, { data: { pdf_download_enabled: true }, error: null });
     createServiceRoleClient.mockReturnValue(svc.client);
-    expect(new URL((await getLessonFileRedirect(LESSON, BLOCK, true))!).searchParams.get("download")).toBe("Apunte de casas.pdf");
+    expect(new URL((await getLessonBlockRedirect(LESSON, BLOCK, true))!).searchParams.get("download")).toBe("Apunte de casas.pdf");
     expect(svc.bucket.createSignedUrl).toHaveBeenCalledWith(PATH, 60);
     expect(svc.selects.courses).toBe("pdf_download_enabled");
   });
@@ -734,7 +734,7 @@ describe("getLessonFileRedirect", () => {
     const tables = fakeRouteService({ data: { ...PDF_BLOCK, file_name: "Pere Puiggros - PLUTÓN.pdf" }, error: null }, { data: { pdf_download_enabled: true }, error: null });
     const fakeFetch = vi.fn(async () => Response.json({ signedURL: `/object/sign/${LESSON_FILES_BUCKET}/${PATH}?token=t.firma` }));
     createServiceRoleClient.mockReturnValue(realStorageClient(fakeFetch, tables.from));
-    const location = new URL((await getLessonFileRedirect(LESSON, BLOCK, true))!);
+    const location = new URL((await getLessonBlockRedirect(LESSON, BLOCK, true))!);
     expect(location.searchParams.get("download")).toBe("Pere Puiggros - PLUTÓN.pdf");
     expect(location.searchParams.get("token")).toBe("t.firma");
     expect(location.origin).toBe(SUPABASE);
@@ -749,7 +749,7 @@ describe("getLessonFileRedirect", () => {
     const tables = fakeRouteService({ data: { ...PDF_BLOCK, file_name: name }, error: null }, { data: { pdf_download_enabled: true }, error: null });
     const fakeFetch = vi.fn(async () => Response.json({ signedURL: `/object/sign/${LESSON_FILES_BUCKET}/${PATH}?token=t.firma` }));
     createServiceRoleClient.mockReturnValue(realStorageClient(fakeFetch, tables.from));
-    const location = new URL((await getLessonFileRedirect(LESSON, BLOCK, true))!);
+    const location = new URL((await getLessonBlockRedirect(LESSON, BLOCK, true))!);
     expect(location.searchParams.getAll("token")).toEqual(["t.firma"]);
     expect(location.searchParams.getAll("download")).toEqual([name]);
     expect(location.hash).toBe("");
@@ -760,7 +760,7 @@ describe("getLessonFileRedirect", () => {
     const tables = fakeRouteService({ data: PDF_BLOCK, error: null });
     const fakeFetch = vi.fn(async () => Response.json({ signedURL: `/object/sign/${LESSON_FILES_BUCKET}/${PATH}?token=t` }));
     createServiceRoleClient.mockReturnValue(realStorageClient(fakeFetch, tables.from));
-    const location = new URL((await getLessonFileRedirect(LESSON, BLOCK, false))!);
+    const location = new URL((await getLessonBlockRedirect(LESSON, BLOCK, false))!);
     expect(location.searchParams.has("download")).toBe(false);
   });
 
@@ -769,7 +769,7 @@ describe("getLessonFileRedirect", () => {
       getLessonAccess.mockResolvedValue(ACCESS);
       const svc = fakeRouteService({ data: PDF_BLOCK, error: null }, course);
       createServiceRoleClient.mockReturnValue(svc.client);
-      expect(await getLessonFileRedirect(LESSON, BLOCK, true)).toBeNull();
+      expect(await getLessonBlockRedirect(LESSON, BLOCK, true)).toBeNull();
       expect(svc.bucket.createSignedUrl).not.toHaveBeenCalled();
     }
   });
@@ -777,7 +777,7 @@ describe("getLessonFileRedirect", () => {
   it("sin acceso o leccion invisible: null sin crear service_role ni preguntar la regla", async () => {
     for (const access of [null, { ...ACCESS, hasAccess: false }]) {
       getLessonAccess.mockResolvedValue(access);
-      expect(await getLessonFileRedirect(LESSON, BLOCK, false)).toBeNull();
+      expect(await getLessonBlockRedirect(LESSON, BLOCK, false)).toBeNull();
     }
     expect(createServiceRoleClient).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
@@ -785,21 +785,21 @@ describe("getLessonFileRedirect", () => {
 
   it("preview sin sesion: null (can_read_lesson_blocks no existe para anon)", async () => {
     getLessonAccess.mockResolvedValue({ ...ACCESS, userId: null });
-    expect(await getLessonFileRedirect(LESSON, BLOCK, false)).toBeNull();
+    expect(await getLessonBlockRedirect(LESSON, BLOCK, false)).toBeNull();
     expect(createServiceRoleClient).not.toHaveBeenCalled();
   });
 
   it("la regla de lectura de bloques dice que no (preview de curso no legible): null sin service_role", async () => {
     getLessonAccess.mockResolvedValue(ACCESS);
     rpc.mockResolvedValue({ data: false, error: null });
-    expect(await getLessonFileRedirect(LESSON, BLOCK, false)).toBeNull();
+    expect(await getLessonBlockRedirect(LESSON, BLOCK, false)).toBeNull();
     expect(createServiceRoleClient).not.toHaveBeenCalled();
   });
 
   it("error de la regla: lanza sin el mensaje del motor", async () => {
     getLessonAccess.mockResolvedValue(ACCESS);
     rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "permission denied for function" } });
-    const err = (await getLessonFileRedirect(LESSON, BLOCK, false).catch((e: unknown) => e)) as Error;
+    const err = (await getLessonBlockRedirect(LESSON, BLOCK, false).catch((e: unknown) => e)) as Error;
     expect(err.message).toContain("42501");
     expect(err.message).not.toContain("permission denied");
   });
@@ -807,15 +807,19 @@ describe("getLessonFileRedirect", () => {
   it.each([
     ["inexistente", null],
     ["de otra leccion", { ...PDF_BLOCK, lesson_id: OTHER_LESSON }],
-    ["que no es pdf", { ...PDF_BLOCK, type: "image", file_path: PATH.replace(".pdf", ".png") }],
+    ["de tipo texto", { ...PDF_BLOCK, type: "text", file_path: null, file_name: null }],
+    ["de tipo video", { ...PDF_BLOCK, type: "video", file_path: null, file_name: null }],
+    // D3 (QA T-122): con ruta valida, lo unico que los frena es el tipo del bloque.
+    ["de tipo texto con una ruta de archivo valida", { ...PDF_BLOCK, type: "text" }],
+    ["de tipo video con una ruta de archivo valida", { ...PDF_BLOCK, type: "video" }],
     ["sin archivo", { ...PDF_BLOCK, file_path: null, file_name: null }],
     ["con una ruta de otra leccion (defensa en profundidad del CHECK)", { ...PDF_BLOCK, file_path: `lessons/${COURSE}/${OTHER_LESSON}/${UUID_A}.pdf` }],
   ])("bloque %s: null sin firmar", async (_n, data) => {
     getLessonAccess.mockResolvedValue(ACCESS);
     const svc = fakeRouteService({ data, error: null }, { data: { pdf_download_enabled: true }, error: null });
     createServiceRoleClient.mockReturnValue(svc.client);
-    expect(await getLessonFileRedirect(LESSON, BLOCK, false)).toBeNull();
-    expect(await getLessonFileRedirect(LESSON, BLOCK, true)).toBeNull();
+    expect(await getLessonBlockRedirect(LESSON, BLOCK, false)).toBeNull();
+    expect(await getLessonBlockRedirect(LESSON, BLOCK, true)).toBeNull();
     expect(svc.bucket.createSignedUrl).not.toHaveBeenCalled();
   });
 
@@ -823,7 +827,7 @@ describe("getLessonFileRedirect", () => {
     getLessonAccess.mockResolvedValue(ACCESS);
     const svc = fakeRouteService({ data: PDF_BLOCK, error: null });
     createServiceRoleClient.mockReturnValue(svc.client);
-    await getLessonFileRedirect(LESSON, BLOCK, false);
+    await getLessonBlockRedirect(LESSON, BLOCK, false);
     expect(svc.selects.lesson_blocks).toBe("lesson_id, type, file_path, file_name");
   });
 
@@ -831,14 +835,14 @@ describe("getLessonFileRedirect", () => {
     getLessonAccess.mockResolvedValue(ACCESS);
     const svc = fakeRouteService({ data: null, error: { code: "22P02", message: "invalid input syntax" } });
     createServiceRoleClient.mockReturnValue(svc.client);
-    const err = (await getLessonFileRedirect(LESSON, BLOCK, false).catch((e: unknown) => e)) as Error;
+    const err = (await getLessonBlockRedirect(LESSON, BLOCK, false).catch((e: unknown) => e)) as Error;
     expect(err.message).toContain("22P02");
     expect(err.message).not.toContain("invalid input");
 
     const svc2 = fakeRouteService({ data: PDF_BLOCK, error: null });
     svc2.bucket.createSignedUrl.mockResolvedValue({ data: null, error: { message: "Object not found" } });
     createServiceRoleClient.mockReturnValue(svc2.client);
-    await expect(getLessonFileRedirect(LESSON, BLOCK, false)).rejects.toThrow();
+    await expect(getLessonBlockRedirect(LESSON, BLOCK, false)).rejects.toThrow();
   });
 });
 

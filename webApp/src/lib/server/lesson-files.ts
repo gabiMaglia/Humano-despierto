@@ -370,15 +370,12 @@ export async function getOwnerLessonFileRedirect(courseId: string, lessonId: str
 }
 
 /**
- * Destino del 302 de `GET /leccion/[id]/archivo/[blockId]`, o null = denegar (el handler no
- * distingue el motivo). Mismo orden que `getLessonResourceRedirect`: el acceso se resuelve con la
- * sesion y recien despues se lee `file_path` con service_role.
- *
- * Ademas de `getLessonAccess`, la regla de lectura de bloques (`can_read_lesson_blocks`, ADR-018,
- * con la sesion): el archivo se entrega exactamente a quien puede leer la fila del bloque. Esa
- * regla no existe para `anon`, asi que una preview sin sesion no abre PDF.
+ * T-122 · Destino del 302 de `GET /leccion/[id]/archivo/[blockId]` para la alumna: PDF e imagen.
+ * Reglas (acceso con la sesión, regla `can_read_lesson_blocks`,
+ * recién después service_role) y una más: `descargar` solo existe para pdf, en una imagen es null.
+ * null = denegar sin distinguir el motivo.
  */
-export async function getLessonFileRedirect(lessonId: string, blockId: string, download: boolean): Promise<string | null> {
+export async function getLessonBlockRedirect(lessonId: string, blockId: string, download: boolean): Promise<string | null> {
   const access = await getLessonAccess(lessonId);
   if (!access?.hasAccess || !access.userId) return null;
 
@@ -397,7 +394,8 @@ export async function getLessonFileRedirect(lessonId: string, blockId: string, d
     .eq("id", blockId)
     .maybeSingle();
   if (error) throw new Error(`No se pudo leer el bloque (${error.code ?? "sin código"})`);
-  if (!block || block.lesson_id !== access.lessonId || block.type !== "pdf") return null;
+  if (!block || block.lesson_id !== access.lessonId || (block.type !== "pdf" && block.type !== "image")) return null;
+  if (block.type === "image" && download) return null;
   if (!isLessonFilePath(block.file_path, access.courseId, access.lessonId)) return null;
 
   if (download) {
@@ -413,9 +411,6 @@ export async function getLessonFileRedirect(lessonId: string, blockId: string, d
   const signed = await service.storage.from(LESSON_FILES_BUCKET).createSignedUrl(block.file_path, READ_URL_TTL_SECONDS);
   if (signed.error || !signed.data) throw new Error("No se pudo firmar el archivo");
   if (!download) return signed.data.signedUrl;
-  // B2 (ronda 2): storage-js 2.112.2 codifica `download` dos veces (URLSearchParams y despues
-  // encodeURI sobre toda la URL), y un nombre con acentos se guardaba con `%C3%93`. Se agrega aca,
-  // codificado una vez. No forma parte de la firma (el pedido de firma solo lleva `expiresIn`):
-  // por eso el permiso de descarga se decide antes, en el servidor (ADR-019).
+  // B2 (ronda 2 de T-120): storage-js codifica `download` dos veces.
   return `${signed.data.signedUrl}&download=${encodeURIComponent(block.file_name ?? GENERIC_PDF_NAME)}`;
 }

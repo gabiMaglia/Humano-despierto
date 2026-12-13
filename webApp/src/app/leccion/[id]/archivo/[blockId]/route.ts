@@ -1,10 +1,10 @@
 import type { NextRequest } from "next/server";
-import { getLessonFileRedirect } from "@/lib/server/lesson-files";
+import { getLessonBlockRedirect } from "@/lib/server/lesson-files";
 import { log } from "@/lib/server/log";
 import { withRateLimit } from "@/lib/server/rate-limit";
 import type { RateLimitDenied } from "@/lib/rate-limit/core";
 
-// PDF de un bloque (T-120, ADR-019). Calcado de /leccion/[id]/recurso/[resourceId]: el HTML de la
+// PDF o imagen de un bloque (T-120/T-122, ADR-019). Calcado de /leccion/[id]/recurso/[resourceId]: el HTML de la
 // leccion solo lleva esta ruta; la URL de Storage existe 60 s y solo en el 302.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEADERS = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" };
 
 // Una sola forma de decir que no: malformado, sin acceso, inexistente, de otra leccion, que no es
-// pdf, sin archivo o descarga no permitida responden identico.
+// pdf, sin archivo o descarga no permitida (o descarga de una imagen) responden identico.
 function denied(): Response {
   return new Response(null, { status: 403, headers: HEADERS });
 }
@@ -34,7 +34,7 @@ export const GET = withRateLimit(
 
     let target: string | null;
     try {
-      target = await getLessonFileRedirect(id, blockId, download);
+      target = await getLessonBlockRedirect(id, blockId, download);
     } catch (err) {
       log.error("lesson_file_unresolved", { block_id: blockId, err });
       return denied();

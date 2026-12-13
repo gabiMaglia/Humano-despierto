@@ -116,8 +116,11 @@ export const RATE_LIMITS = {
   // confirmación lee Storage: 30 en 10 min alcanzan para cargar una lección de 40 bloques en dos tandas.
   requestBlockUploadAction: { max: 30, windowSeconds: 600 },
   finalizeBlockUploadAction: { max: 30, windowSeconds: 600 },
-  // Route Handler GET /leccion/[id]/archivo/[blockId] (T-120): mismo tope que los recursos.
-  lessonFileGet: { max: 60, windowSeconds: 600 },
+  // Route Handler GET /leccion/[id]/archivo/[blockId] (T-120, T-122): cada imagen de una lección es
+  // un pedido, y una lección llega a 40 bloques: 600 en 10 min son ~15 lecturas completas.
+  lessonFileGet: { max: 600, windowSeconds: 600 },
+  // Server Action de la alumna (T-122): un clic por lección; el tope frena un bucle, no a una persona.
+  confirmLessonRead: { max: 30, windowSeconds: 600 },
   // Editor de bloques (T-121): mismo anti-bucle que el resto del currículum. Quitar un bloque además
   // barre Storage (acotado a 50 rutas por clic).
   createBlockAction: STAFF,

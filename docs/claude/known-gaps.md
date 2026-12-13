@@ -118,3 +118,5 @@
   on 2026-12-12: other scripts, digits for letters in the question («sa1ud») and paraphrase are discarded, not
   pending. Health questions in plain words that the list misses («¿Me duele el pecho, es grave?», «¿Me sirven las
   pastillas?») depend on the model's verdict, as in `main`.
+
+- **Student lesson view (T-122):** the signal rule above holds: nothing in T-122 does a server `fetch` that reads a partial body. Images carry no known width/height (`lesson_blocks` stores no dimensions), so a lesson may shift layout while they load. `lessonFileGet` is 600 per 10 min because each image is a request.
