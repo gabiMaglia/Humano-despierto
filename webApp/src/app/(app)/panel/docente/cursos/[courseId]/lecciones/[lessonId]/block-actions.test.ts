@@ -150,6 +150,25 @@ describe("updateBlockAction", () => {
     expect(session.calls[1].ops[0]).toEqual(["update", [{ alt: "Rueda zodiacal", caption: null }]]);
   });
 
+  // O6: el formulario manda los saltos como CRLF; la vista previa y la base cuentan LF. Se normaliza antes
+  // de validar y de guardar, así el tope es el mismo en los tres lugares.
+  it("texto con CRLF: se guarda con LF y el tope cuenta un carácter por salto", async () => {
+    setClients([{ data: { id: BLOCK, type: "text", lesson_id: LESSON } }, { data: [{ id: BLOCK }] }]);
+    const lineas = "a".repeat(9) + "\r\n";
+    const body = lineas.repeat(BLOCK_BODY_MAX / 10).slice(0, -2) + "\r\n"; // 2000 saltos: 22000 con CRLF, 20000 con LF
+    expect(body.length).toBeGreaterThan(BLOCK_BODY_MAX);
+    expect(await update({ body })).toEqual({ error: null, success: "Bloque guardado." });
+    const guardado = (session.calls[1].ops[0][1][0] as { body: string }).body;
+    expect(guardado).not.toContain("\r");
+    expect(guardado.length).toBe(BLOCK_BODY_MAX);
+  });
+
+  it("un CR suelto también se vuelve LF", async () => {
+    setClients([{ data: { id: BLOCK, type: "text", lesson_id: LESSON } }, { data: [{ id: BLOCK }] }]);
+    await update({ body: "uno\rdos" });
+    expect(session.calls[1].ops[0]).toEqual(["update", [{ body: "uno\ndos" }]]);
+  });
+
   it("topes de la base: body de 20000 + 1, alt de 301, caption de 501 no llegan a la base", async () => {
     setClients([]);
     expect((await update({ body: "a".repeat(BLOCK_BODY_MAX + 1) })).error).toMatch(/20000/);
@@ -301,24 +320,33 @@ describe("deleteBlockAction", () => {
     expect(h.cleanupDeletedBlockFile).not.toHaveBeenCalled();
   });
 
-  it("video: primero quita el video de la lección (service_role) y después el bloque (sesión)", async () => {
+  // M1 (verificador): el video se va con el bloque en la misma sentencia (trigger de 0086); la app no
+  // escribe la lección, así que un DELETE que falla no deja nada a medias.
+  it("video: solo el DELETE de la sesión, sin tocar la lección desde la app", async () => {
     h.getFileBlock.mockResolvedValue(fileBlock({ type: "video", file_path: null }));
-    setClients([{ data: [{ id: BLOCK }] }], [{}]);
+    setClients([{ data: [{ id: BLOCK }] }]);
     expect(await del()).toEqual({ error: null, success: "Bloque quitado." });
-    expect(service.calls[0].table).toBe("lessons");
-    expect(service.calls[0].ops).toEqual([
-      ["update", [{ video_id: null, duration_seconds: 0 }]],
-      ["eq", ["id", LESSON]],
-      ["eq", ["course_id", COURSE]],
-    ]);
+    expect(session.calls).toHaveLength(1);
     expect(session.calls[0].ops[0]).toEqual(["delete", []]);
+    expect(service.calls).toHaveLength(0);
   });
 
-  it("video de una publicada sin lectura: el mensaje, y el bloque queda", async () => {
+  it("video de una publicada sin lectura: el 23514 de la base da el mensaje y nada se escribió", async () => {
     h.getFileBlock.mockResolvedValue(fileBlock({ type: "video", file_path: null }));
-    setClients([], [{ error: { code: "23514", message: 'violates check constraint "lessons_published_needs_content"' } }]);
+    setClients([{ error: { code: "23514", message: 'new row for relation "lessons" violates check constraint "lessons_published_needs_content"' } }]);
     expect((await del()).error).toBe(EMPTY);
-    expect(session.calls).toHaveLength(0);
+    expect(service.calls).toHaveLength(0);
+    expect(h.cleanupDeletedBlockFile).not.toHaveBeenCalled();
+  });
+
+  it("video: si el DELETE falla (error o 0 filas), no hay ningún otro efecto", async () => {
+    for (const r of [{ error: { code: "XX000", message: "se cortó" } }, { data: [] }]) {
+      h.getFileBlock.mockResolvedValue(fileBlock({ type: "video", file_path: null }));
+      setClients([r]);
+      expect((await del()).error).toBe("No se pudo quitar el bloque.");
+      expect(service.calls).toHaveLength(0);
+      expect(h.cleanupDeletedBlockFile).not.toHaveBeenCalled();
+    }
   });
 });
 

@@ -36,7 +36,7 @@ import { withRateLimit } from "@/lib/server/rate-limit";
 import { limitedState } from "@/lib/rate-limit/core";
 import { actionError } from "@/lib/server/action-error";
 import { cleanupDeletedLessonFiles } from "@/lib/server/lesson-files";
-import { ensureVideoBlock, LESSON_EMPTY_MESSAGE } from "@/lib/server/lesson-blocks";
+import { BLOCK_CAP_MESSAGE, isBlockCapError, LESSON_EMPTY_MESSAGE } from "@/lib/server/lesson-blocks";
 
 /** Storage nunca hace fallar un borrado que la base ya hizo (ADR-019 (10)). */
 async function cleanupFilesAfterDelete(courseId: string, lessonIds: string[]): Promise<void> {
@@ -508,13 +508,12 @@ export const attachLessonVideoAction = withRateLimit(
         .update({ video_id: result.videoId, duration_seconds: result.durationSeconds })
         .eq("id", lessonId)
         .eq("course_id", courseId);
+      // El bloque video lo agrega la base al final si no hay uno (0086); si no entra (tope de 40), falla
+      // el adjunto entero y la lección queda como estaba.
       if (updateError) {
+        if (isBlockCapError(updateError)) return { error: BLOCK_CAP_MESSAGE, success: null };
         return { error: traducirLocalizadorYaPublico(updateError, "video", "No se pudo guardar el video."), success: null };
       }
-      // T-121: el video ocupa un lugar en la pila de bloques. Si no entra (tope de 40), el video queda
-      // cargado igual y el editor lo muestra primero, como a las lecciones anteriores a los bloques.
-      const blockError = await ensureVideoBlock(supabase, courseId, lessonId);
-      if (blockError) log.warn("lesson_video_block_missing", { lesson_id: lessonId, code: blockError.code ?? null });
 
       revalidatePath(`/panel/docente/cursos/${courseId}/lecciones/${lessonId}`);
       revalidatePath(`/panel/docente/cursos/${courseId}`);

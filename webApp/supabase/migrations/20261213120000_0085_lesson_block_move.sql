@@ -11,8 +11,8 @@
 --   ·  1  movido
 --   ·  0  ya estaba en el borde
 --   · -1  el bloque no existe, es de otro curso o la sesion no lo ve
--- Si la sesion lo ve pero no puede escribirlo (admin), el UPDATE alcanza 0 filas y se rechaza con
--- 42501: un intercambio a medias no puede quedar.
+-- Si la sesion lo ve pero no puede escribirlo (admin, alumna), el UPDATE alcanza menos de 2 filas y
+-- se rechaza con 42501: un intercambio a medias no puede quedar.
 --
 -- CARRERA. Antes de elegir el vecino se bloquean las filas de la leccion en orden de posicion: dos
 -- movimientos simultaneos de la misma pila se serializan y el segundo relee la posicion.
@@ -45,10 +45,8 @@ begin
 
   select b.position into v_pos from public.lesson_blocks b where b.id = p_block_id and b.course_id = p_course_id;
   if not found then
-    -- La fila no paso el USING de UPDATE (lee pero no escribe) o la borraron mientras esperaba.
-    if exists (select 1 from public.lesson_blocks b where b.id = p_block_id) then
-      raise exception 'move_lesson_block: sin permiso para mover este bloque' using errcode = '42501';
-    end if;
+    -- La borraron mientras esperaba el candado. Una lectora sin permiso de escribir (admin, alumna)
+    -- no llega a este punto con otra respuesta: la frena el chequeo de filas del UPDATE, con 42501.
     return -1;
   end if;
 

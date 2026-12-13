@@ -1,6 +1,5 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { createServiceRoleClient } from "@/lib/supabase/service";
 import { actionError } from "@/lib/server/action-error";
 import type { BlockType } from "@/lib/validation/lesson-blocks";
 
@@ -94,37 +93,14 @@ export async function insertBlockAtEnd(
   return { error: last };
 }
 
-/** El video de una lección tiene su bloque en la pila (uno como máximo). Null si quedó o ya estaba. */
-export async function ensureVideoBlock(supabase: SessionClient, courseId: string, lessonId: string): Promise<DbError | null> {
-  const { data, error } = await supabase
-    .from("lesson_blocks")
-    .select("id")
-    .eq("lesson_id", lessonId)
-    .eq("type", "video")
-    .limit(1);
-  if (error) return error;
-  if ((data ?? []).length > 0) return null;
-  const { error: insertError } = await insertBlockAtEnd(supabase, { courseId, lessonId, type: "video" });
-  if (insertError?.message.includes(ONE_VIDEO)) return null;
-  return insertError;
-}
-
-/**
- * Quita el video de la lección: `video_id` y `duration_seconds` son de servidor (`lessons_guard`).
- * El llamador ya verificó la titularidad. En una lección publicada sin lectura la base lo rechaza
- * (23514, `lessons_published_needs_content`) y no cambia nada.
- */
-export async function detachLessonVideo(courseId: string, lessonId: string): Promise<DbError | null> {
-  const { error } = await createServiceRoleClient()
-    .from("lessons")
-    .update({ video_id: null, duration_seconds: 0 })
-    .eq("id", lessonId)
-    .eq("course_id", courseId);
-  return error ?? null;
-}
-
 export const LESSON_EMPTY_MESSAGE = "Una lección publicada no puede quedar vacía";
+export const BLOCK_CAP_MESSAGE = "Una lección admite hasta 40 bloques.";
 const ONE_VIDEO = "lesson_blocks_one_video";
+
+/** El tope de 40 de `lesson_blocks_max` (0083): también lo dispara adjuntar un video sin lugar (0086). */
+export function isBlockCapError(error: DbError): boolean {
+  return error.code === "23514" && (error.message ?? "").includes("como maximo 40 bloques");
+}
 
 /**
  * Traduce lo que la docente puede arreglar. El texto del motor no sale nunca (D-120): se reconoce
@@ -133,7 +109,7 @@ const ONE_VIDEO = "lesson_blocks_one_video";
 export function blockWriteError(error: DbError, fallback: string): string {
   const msg = error.message ?? "";
   if (msg.includes("lessons_published_needs_content")) return LESSON_EMPTY_MESSAGE;
-  if (msg.includes("como maximo 40 bloques")) return "Una lección admite hasta 40 bloques.";
+  if (isBlockCapError(error)) return BLOCK_CAP_MESSAGE;
   if (msg.includes(ONE_VIDEO)) return "La lección ya tiene un video.";
   if (msg.includes("lesson_blocks_image_shape")) return "Una imagen cargada necesita su descripción.";
   if (error.code === "23514" && msg.includes("_no_locator")) return "El texto no puede contener links.";

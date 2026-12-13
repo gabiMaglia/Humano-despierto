@@ -17,8 +17,6 @@ interface Props {
 
 export default function LessonBlocksEditor({ courseId, lessonId, blocks, video }: Props) {
   const hasVideoBlock = blocks.some((b) => b.type === "video");
-  // Lecciones anteriores a los bloques: el video vive en la lección sin bloque que lo ubique.
-  const legacyVideo = !hasVideoBlock && video.durationSeconds > 0;
 
   return (
     <section aria-labelledby="bloques-titulo" className="space-y-4">
@@ -27,15 +25,7 @@ export default function LessonBlocksEditor({ courseId, lessonId, blocks, video }
         <p className="text-sm text-suave">Las alumnas ven los bloques en este orden.</p>
       </div>
 
-      {legacyVideo && (
-        <article aria-labelledby="bloque-video-previo" className="tarjeta space-y-3 p-6">
-          <h3 id="bloque-video-previo" className="text-lg font-semibold text-bosque">Video de la lección</h3>
-          <p className="text-sm text-suave">Se muestra antes de los bloques. Para ubicarlo en otro lugar, agregá un bloque de video.</p>
-          <VideoAttachForm courseId={courseId} lessonId={lessonId} durationSeconds={video.durationSeconds} preview={video.preview} embedded />
-        </article>
-      )}
-
-      {blocks.length === 0 && !legacyVideo && (
+      {blocks.length === 0 && (
         <p className="rounded-md border border-linea bg-fondo p-4 text-tinta">Esta lección todavía no tiene bloques.</p>
       )}
 

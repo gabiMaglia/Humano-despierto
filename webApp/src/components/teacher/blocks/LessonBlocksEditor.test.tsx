@@ -87,11 +87,18 @@ describe("editor de bloques (T-121)", () => {
     expect(render([TEXT, VIDEO])).toMatch(/value="video"[^>]*disabled=""/);
   });
 
-  it("una lección vieja con video y sin bloque de video lo muestra primero, sin mover ni quitar", () => {
+  // 0086: la base no deja una lección con video sin su bloque, así que el video solo vive en su bloque.
+  it("el video se muestra dentro de su bloque, en su lugar de la pila, sin un ítem aparte", () => {
+    const html = render([TEXT, VIDEO], { durationSeconds: 90, preview: { videoId: "dQw4w9WgXcQ", durationSeconds: 90 } });
+    expect(html).not.toContain("Video de la lección");
+    expect(html.indexOf("Bloque 1 · Texto")).toBeLessThan(html.indexOf("youtube-nocookie.com/embed/dQw4w9WgXcQ"));
+    expect(html.indexOf("Bloque 2 · Video")).toBeLessThan(html.indexOf("youtube-nocookie.com/embed/dQw4w9WgXcQ"));
+  });
+
+  it("sin bloque video no hay rama de video aparte (la de lecciones previas se quitó)", () => {
     const html = render([TEXT], { durationSeconds: 90, preview: { videoId: "dQw4w9WgXcQ", durationSeconds: 90 } });
-    expect(html.indexOf("Video de la lección")).toBeLessThan(html.indexOf("Bloque 1 · Texto"));
-    expect(html).toContain("youtube-nocookie.com/embed/dQw4w9WgXcQ");
-    expect(html).not.toContain('aria-label="Quitar video"');
+    expect(html).not.toContain("Video de la lección");
+    expect(html).not.toContain("youtube-nocookie.com");
   });
 
   it("sin bloques invita a agregar el primero", () => {

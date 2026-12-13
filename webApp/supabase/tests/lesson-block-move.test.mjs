@@ -131,6 +131,36 @@ describe('T-121 · move_lesson_block', () => {
     assert.equal((await orden(db, LB))[0].id, otro);
   });
 
+  // O3 (QA T-121): la RLS no la frena (es la duena de los dos cursos); solo el filtro por course_id.
+  test('la misma duena: un bloque de su SEGUNDO curso con el courseId del primero: -1, nada cambia', async () => {
+    await reset(db);
+    const C2 = '41211000-0000-4000-8000-000000000003';
+    const M2 = '51211000-0000-4000-8000-000000000003';
+    const L2 = '61211000-0000-4000-8000-000000000003';
+    await owner(db, `delete from public.courses where id = $1`, [C2]);
+    await owner(
+      db,
+      `insert into public.courses (id, slug, title, discipline, level, price_cents, teacher_id, status) values ($1, 'segundo-curso-t121', 'Segundo', 'tarot', 'iniciacion', 1000, $2, 'draft')`,
+      [C2, ID.teacherA],
+    );
+    await owner(db, `insert into public.course_modules (id, course_id, position, title) values ($1, $2, 1, 'M2')`, [M2, C2]);
+    await owner(db, `insert into public.lessons (id, course_id, module_id, position, title) values ($1, $2, $3, 1, 'L2')`, [L2, C2, M2]);
+    const ids = (
+      await owner(
+        db,
+        `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 1, 'text', 'x'), ($1, $2, 2, 'text', 'y') returning id`,
+        [C2, L2],
+      )
+    ).rows.map((r) => r.id);
+    for (const [bloque, dir] of [[ids[0], 'down'], [ids[1], 'up']]) {
+      const r = await mover(db, DUENA, ID.courseA, bloque, dir);
+      assert.equal(r.rows?.[0]?.r, -1, r.message);
+    }
+    assert.deepEqual((await orden(db, L2)).map((x) => x.id), ids);
+    // Con el curso correcto si se mueve: la prueba no pasa por un permiso que falte.
+    assert.equal((await mover(db, DUENA, C2, ids[0], 'down')).rows?.[0]?.r, 1);
+  });
+
   test('otra docente, con el curso real: -1 (no ve el bloque), nada cambia', async () => {
     await reset(db);
     const antes = await orden(db);
