@@ -58,7 +58,6 @@ export default function CourseForm({ course }: Props) {
         className="[&_input]:tabular-nums"
       />
       <PanelInput label="Moneda" name="currency" error={fieldError(state, "currency")} defaultValue={course?.currency ?? "ARS"} maxLength={3} required />
-      <PanelInput label="Glifo lunar (opcional)" name="moonGlyph" error={fieldError(state, "moonGlyph")} defaultValue={course?.moonGlyph ?? ""} />
       <PanelInput label="Idioma (2 letras)" name="language" error={fieldError(state, "language")} defaultValue={course?.language ?? "es"} />
       <PanelTextarea
         label="Lo que va a aprender"
