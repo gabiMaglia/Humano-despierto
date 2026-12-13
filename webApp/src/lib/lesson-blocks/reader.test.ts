@@ -20,7 +20,7 @@ describe("toReaderBlocks", () => {
     expect(out.blocks).toEqual([
       { id: "b1", type: "text", body: "## Hola" },
       { id: "b2", type: "image", src: `/leccion/${LESSON}/archivo/b2?v=2026-12-13T10%3A00%3A00Z`, alt: "Una carta", caption: "Pie" },
-      { id: "b3", type: "pdf", name: "Apunte.pdf", sizeLabel: "2 KB", openHref: `/leccion/${LESSON}/archivo/b3`, downloadHref: null },
+      { id: "b3", type: "pdf", name: "Apunte.pdf", openHref: `/leccion/${LESSON}/archivo/b3`, downloadHref: null },
     ]);
   });
 

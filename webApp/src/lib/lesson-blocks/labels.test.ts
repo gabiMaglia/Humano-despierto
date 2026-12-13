@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BLOCK_TYPE_LABEL, formatFileSize } from "./labels";
+import { BLOCK_TYPE_LABEL } from "./labels";
 
 describe("labels", () => {
-  it("tamaños en es-AR", () => {
-    expect(formatFileSize(820 * 1024)).toBe("820 KB");
-    expect(formatFileSize(1.3 * 1024 * 1024)).toBe("1,3 MB");
-    expect(formatFileSize(25 * 1024 * 1024)).toBe("25 MB");
-    expect(formatFileSize(300)).toBe("1 KB");
-  });
-
   it("nombres de tipo", () => {
     expect(BLOCK_TYPE_LABEL).toEqual({ text: "Texto", image: "Imagen", pdf: "PDF", video: "Video" });
   });

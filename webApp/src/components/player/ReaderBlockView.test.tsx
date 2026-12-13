@@ -22,10 +22,10 @@ describe("ReaderBlockView", () => {
 
   it("pdf sin permiso de descarga: solo «Abrir PDF», en otra pestaña", () => {
     const html = renderToStaticMarkup(
-      <ReaderBlockView block={{ id: "p", type: "pdf", name: "Apunte.pdf", sizeLabel: "2 KB", openHref: "/leccion/l/archivo/p", downloadHref: null }} />,
+      <ReaderBlockView block={{ id: "p", type: "pdf", name: "Apunte.pdf", openHref: "/leccion/l/archivo/p", downloadHref: null }} />,
     );
     expect(html).toContain("Apunte.pdf");
-    expect(html).toContain("2 KB");
+    expect(html).not.toContain("2 KB");
     expect(html).toContain("Abrir PDF");
     expect(html).toContain('target="_blank"');
     expect(html).not.toContain("Descargar");
@@ -33,7 +33,7 @@ describe("ReaderBlockView", () => {
 
   it("pdf con permiso: suma «Descargar»", () => {
     const html = renderToStaticMarkup(
-      <ReaderBlockView block={{ id: "p", type: "pdf", name: "A.pdf", sizeLabel: null, openHref: "/a", downloadHref: "/a?descargar=1" }} />,
+      <ReaderBlockView block={{ id: "p", type: "pdf", name: "A.pdf", openHref: "/a", downloadHref: "/a?descargar=1" }} />,
     );
     expect(html).toContain("Descargar");
     expect(html).toContain('href="/a?descargar=1"');

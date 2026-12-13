@@ -39,7 +39,6 @@ function ResourceRow({ courseId, lessonId, resource }: { courseId: string; lesso
             <TypeOptions />
           </PanelSelect>
           <PanelInput className="min-w-48 flex-1" label="Nombre" name="name" defaultValue={resource.name} error={updateState.error} />
-          <PanelInput className="w-32" label="Tamaño" name="sizeLabel" defaultValue={resource.sizeLabel ?? ""} placeholder="2.4 MB" />
           <div className="flex items-center gap-2 sm:mt-[1.625rem]">
             <Button type="submit" size="sm" disabled={updatePending}>
               Guardar
@@ -57,7 +56,6 @@ function ResourceRow({ courseId, lessonId, resource }: { courseId: string; lesso
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-linea bg-papel px-3 py-2">
       <StatusChip tone="muted">{resource.type}</StatusChip>
       <span className="min-w-0 flex-1 basis-40 text-tinta [overflow-wrap:anywhere]">{resource.name}</span>
-      {resource.sizeLabel && <span className="text-sm tabular-nums text-suave">{resource.sizeLabel}</span>}
       <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
         Editar
       </Button>
@@ -103,7 +101,6 @@ export default function ResourcesSection({ courseId, lessonId, resources }: { co
         </PanelSelect>
         <PanelInput label="Nombre" name="name" required placeholder="Manual de tirada" />
         <PanelInput label="Link de Drive" name="link" required className="sm:col-span-2" error={state.error} />
-        <PanelInput label="Tamaño (opcional)" name="sizeLabel" placeholder="2.4 MB" />
         <div className="sm:mt-[1.625rem]">
           <Button type="submit" variant="outline" disabled={isPending} aria-busy={isPending}>
             {isPending ? "Agregando…" : "+ Recurso"}
