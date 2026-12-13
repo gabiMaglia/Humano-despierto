@@ -150,8 +150,69 @@ describe("cita con párrafos (T-124)", () => {
     ]);
   });
 
-  it("un > solo al comienzo o al final no crea párrafos vacíos", () => {
-    expect(parseLessonText(">\n> a\n>")).toEqual([{ kind: "quote", paragraphs: [[[t("a")]]] }]);
-    expect(parseLessonText(">")).toEqual([]);
+  it("un > solo al comienzo o al final no crea párrafos de cita vacíos (queda como texto)", () => {
+    expect(parseLessonText(">\n> a\n>")).toEqual([
+      { kind: "paragraph", lines: [[t(">")]] },
+      { kind: "quote", paragraphs: [[[t("a")]]] },
+      { kind: "paragraph", lines: [[t(">")]] },
+    ]);
+  });
+});
+
+// T-124 ronda 2
+describe("línea > sola: separador solo dentro de una cita (D2)", () => {
+  it("sin cita abierta se dibuja el > literal, como antes", () => {
+    expect(parseLessonText("a\n>\nb")).toEqual([{ kind: "paragraph", lines: [[t("a")], [t(">")], [t("b")]] }]);
+    expect(parseLessonText(">")).toEqual([{ kind: "paragraph", lines: [[t(">")]] }]);
+    expect(parseLessonText("> ")).toEqual([{ kind: "paragraph", lines: [[t(">")]] }]);
+    expect(parseLessonText(">\n> a")).toEqual([
+      { kind: "paragraph", lines: [[t(">")]] },
+      { kind: "quote", paragraphs: [[[t("a")]]] },
+    ]);
+  });
+
+  it("al final de una cita el > no desaparece", () => {
+    expect(parseLessonText("> a\n>")).toEqual([
+      { kind: "quote", paragraphs: [[[t("a")]]] },
+      { kind: "paragraph", lines: [[t(">")]] },
+    ]);
+    expect(parseLessonText("> a\n>\nb")).toEqual([
+      { kind: "quote", paragraphs: [[[t("a")]]] },
+      { kind: "paragraph", lines: [[t(">")], [t("b")]] },
+    ]);
+  });
+
+  it("entre dos líneas de cita sigue separando párrafos", () => {
+    expect(parseLessonText("> a\n>\n> b")).toEqual([{ kind: "quote", paragraphs: [[[t("a")]], [[t("b")]]] }]);
+  });
+});
+
+describe("separador invisible U+200B (D5): el intérprete lo consume y no lo dibuja", () => {
+  const Z = String.fromCharCode(0x200b);
+  it("corta corridas de asteriscos y no deja rastro en el texto", () => {
+    expect(parseInline(`**a**${Z}*b*`)).toEqual([
+      { kind: "strong", children: [t("a")] },
+      { kind: "em", children: [t("b")] },
+    ]);
+    expect(JSON.stringify(parseInline(`hola ${Z}**x**${Z}*y*${Z} fin`))).not.toContain(Z);
+  });
+});
+
+describe("cierres de negrita con cursivas adentro (D4)", () => {
+  const strong = (...children: unknown[]) => ({ kind: "strong", children });
+  const em = (...children: unknown[]) => ({ kind: "em", children });
+  it("dos cursivas dentro de una negrita y corrida de 3 al final", () => {
+    expect(parseInline("**a *b* c *d***")).toEqual([strong(t("a "), em(t("b")), t(" c "), em(t("d")))]);
+    expect(parseInline("**a *b* c***d*")).toEqual([strong(t("a "), em(t("b")), t(" c")), em(t("d"))]);
+    expect(parseInline("**a *b* *c* *d***")).toEqual([strong(t("a "), em(t("b")), t(" "), em(t("c")), t(" "), em(t("d")))]);
+  });
+});
+
+describe("listas numeradas de varios dígitos (D4)", () => {
+  it("100. y 123456789. son listas; 1234567890. no", () => {
+    expect(parseLessonText("100. a\n101. b")).toEqual([{ kind: "ol", start: 100, items: [[t("a")], [t("b")]] }]);
+    expect(parseLessonText("123456789. a")).toEqual([{ kind: "ol", start: 123456789, items: [[t("a")]] }]);
+    expect(parseLessonText("1234567890. a")).toEqual([{ kind: "paragraph", lines: [[t("1234567890. a")]] }]);
+    expect(parseLessonText("100\\. a")).toEqual([{ kind: "paragraph", lines: [[t("100. a")]] }]);
   });
 });

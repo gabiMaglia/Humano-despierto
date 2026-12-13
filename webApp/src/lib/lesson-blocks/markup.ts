@@ -21,6 +21,8 @@ interface Tok {
 }
 
 const ESCAPABLE = "\\*#>-.";
+// Separador que el editor pone entre marcas pegadas: corta una corrida de `*` y no se dibuja.
+const ZWSP = String.fromCharCode(0x200b);
 
 function tokenize(s: string): Tok[] {
   const toks: Tok[] = [];
@@ -28,7 +30,7 @@ function tokenize(s: string): Tok[] {
     if (s[i] === "\\" && i + 1 < s.length && ESCAPABLE.includes(s[i + 1])) {
       toks.push({ c: s[i + 1], lit: true });
       i += 1;
-    } else toks.push({ c: s[i], lit: false });
+    } else toks.push({ c: s[i] === ZWSP ? "" : s[i], lit: false });
   }
   return toks;
 }
@@ -127,7 +129,7 @@ export function parseInline(s: string): Inline[] {
   return parseToks(tokenize(s));
 }
 
-type LineKind = { kind: "heading" | "ul" | "quote" | "paragraph"; text: string; sep?: boolean } | { kind: "ol"; text: string; n: number };
+type LineKind = { kind: "heading" | "ul" | "quote" | "paragraph"; text: string; sep?: boolean } | { kind: "ol"; text: string; n: number; sep?: undefined };
 
 const OL_RE = /^(\d{1,9})\. (.*)$/;
 
@@ -150,12 +152,17 @@ export function parseLessonText(src: string): TextNode[] {
     current = null;
   };
 
-  for (const raw of src.replace(/\r\n?/g, "\n").split("\n")) {
+  const rows = src.replace(/\r\n?/g, "\n").split("\n");
+  for (const [idx, raw] of rows.entries()) {
     if (raw.trim() === "") {
       close();
       continue;
     }
-    const line = classify(raw.trimEnd());
+    let line = classify(raw.trimEnd());
+    // Un `>` solo separa párrafos únicamente entre dos líneas de una misma cita; en cualquier otro lugar es texto.
+    if (line.sep && !((current as TextNode | null)?.kind === "quote" && (rows[idx + 1] ?? "").trimEnd().startsWith("> "))) {
+      line = { kind: "paragraph", text: ">" };
+    }
     const inline = parseInline(line.text);
     const open = current as TextNode | null;
     if (line.kind === "heading") {
@@ -174,11 +181,8 @@ export function parseLessonText(src: string): TextNode[] {
         current = { kind: "ol", start: line.n, items: [inline] };
       }
     } else if (line.kind === "quote") {
-      // Un `>` solo separa párrafos dentro de la cita; sin cita abierta corta el bloque y nada más.
-      if (line.sep) {
-        if (open?.kind === "quote") newQuotePara = true;
-        else close();
-      } else if (open?.kind === "quote") {
+      if (line.sep) newQuotePara = true;
+      else if (open?.kind === "quote") {
         if (newQuotePara) open.paragraphs.push([inline]);
         else open.paragraphs[open.paragraphs.length - 1].push(inline);
         newQuotePara = false;

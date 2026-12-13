@@ -141,8 +141,8 @@ natal-chart sheets), titles <= 60 counting the template suffix; `meta.test.ts` w
   `lesson_blocks.body` is still the §9 subset (`## `, `**`, `*`, `- `, `1. `, `> `); no migration.
 - **`src/lib/lesson-blocks/editor-doc.ts` is the bridge**, pure and tested without a browser: `markupToDoc` (read, through the interpreter) and `docToMarkup`
   (write). Every serialized line is parsed again and compared; if the interpreter would read something else it retries with an invisible separator (U+200B)
-  between glued mark groups and, as a last resort, writes plain escaped text. The interpreter understands `\\ \* \# \> \- \.` (literal), `***x***` and runs of
-  `*` (bold and italic touching), and a line with only `>` separates paragraphs inside one quote. A literal `*`, `#`, `>`, `-` or `1.` typed by the teacher is
+  between glued mark groups (the interpreter consumes it and never draws it; a test proves it reads every mark sequence of up to 7 runs, so there is no third fallback). The interpreter understands `\\ \* \# \> \- \.` (literal), `***x***` and runs of
+  `*` (bold and italic touching), and a line with only `>` separates paragraphs inside one quote. The backslash escape changes how stored text that already had a backslash before `\ * # > - .` is drawn (see known-gaps). A literal `*`, `#`, `>`, `-` or `1.` typed by the teacher is
   escaped at the start of the line so the student sees it literal. `_` needs no escape (the interpreter has no underscore marks).
 - **Normalization on save** (what the student already saw): runs of spaces, tabs and nbsp become one space; empty paragraphs, items, titles and lines are dropped;
   line breaks inside a title or a list item become a space; lists do not nest (flattened); ordered lists count one by one from their first number.
@@ -151,7 +151,9 @@ natal-chart sheets), titles <= 60 counting the template suffix; `meta.test.ts` w
   the line only in paragraphs and quotes and never twice; an empty paragraph without the cursor is removed so the editor shows what the student sees.
 - **Paste** (`paste.ts`): plain text, or HTML with no formatting of its own (a code editor copies `<div><span>`), goes through the interpreter (Markdown pasted
   gets formatted, whatever is not in the subset stays as literal text); HTML with formatting (Word, a web page) goes through the editor schema, which drops
-  what is not allowed (colours, links, images, underline), and `h1`..`h6` become the title.
+  what is not allowed (colours, links, images, underline), and `h1`..`h6` become the title. The HTML is first rebuilt from an allow-list
+  (`sanitizePastedHtml`, before the browser makes any DOM from it), and the paste itself is a transaction built from ready nodes (`editor-paste.ts`, testable
+  without a DOM): it never inherits the marks of the selection it replaces.
 - **No inline styles, no injected CSS:** `injectCSS: false`; the box and the text hierarchy are Tailwind classes with the same tokens as `LessonText`
   (`RichTextEditor.tsx` `CONTENT_CLASS`), `white-space: break-spaces` (ProseMirror needs it for the caret next to a trailing space), the gap cursor rules live
   in `globals.css`. The pressed state of a toolbar button is `.btn-ghost[aria-pressed="true"]` in `globals.css` (fill and border, not only colour).
