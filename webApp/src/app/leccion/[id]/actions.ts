@@ -20,6 +20,7 @@ import {
   votar,
 } from "@/lib/lesson-qa/write.mjs";
 import { log } from "@/lib/server/log";
+import { getLessonAccess } from "@/lib/server/lesson-player";
 import { withRateLimit } from "@/lib/server/rate-limit";
 import { limitedState } from "@/lib/rate-limit/core";
 import { actionError } from "@/lib/server/action-error";
@@ -189,6 +190,80 @@ export const saveLessonProgress = withRateLimit(
       return progressOk(inserted);
     } catch (err) {
       return playerFail(actionError(err, PROGRESS_FAILED));
+    }
+  },
+  playerLimited,
+);
+
+export type ReadConfirmResult = PlayerResult<{ readConfirmed: true; completed: boolean; completedAt: string | null }>;
+
+const READ_CONFIRM_FAILED = "No se pudo confirmar la lectura.";
+
+/**
+ * «Marcar como completada» de una lección con lectura (T-122, ADR-018). Manda `read_confirmed_at`
+ * y es el guard de la base quien lo sella con `now()` y deriva `completed`: ni la hora ni
+ * `completed` salen del cliente (ADR-007). Mismo patrón que `saveLessonProgress`: UPDATE, INSERT si
+ * no había fila y UPDATE de nuevo si otra pestaña ganó el INSERT (23505).
+ *
+ * El acceso se resuelve con `getLessonAccess` (la misma función que decide la página): lección
+ * inexistente, no publicada o sin inscripción responden igual y no escriben.
+ */
+export const confirmLessonRead = withRateLimit(
+  "confirmLessonRead",
+  async function confirmLessonRead(lessonId: string): Promise<ReadConfirmResult> {
+    const id = idSchema.safeParse(lessonId);
+    if (!id.success) return playerFail(PLAYER_ERRORS.lessonNotFound);
+
+    try {
+      const supabase = await createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return playerFail(PLAYER_ERRORS.noSession);
+
+      const access = await getLessonAccess(id.data);
+      if (!access || !access.hasAccess || access.userId !== user.id || !access.player.canTrackProgress) {
+        return playerFail(PLAYER_ERRORS.lessonNotFound);
+      }
+
+      const { data: lesson, error: lessonError } = await supabase
+        .from("lessons")
+        .select("course_id, has_reading")
+        .eq("id", id.data)
+        .maybeSingle();
+      if (lessonError) return playerFail(actionError(lessonError, READ_CONFIRM_FAILED));
+      if (!lesson || lesson.has_reading !== true) return playerFail(PLAYER_ERRORS.lessonNotFound);
+
+      const nowIso = new Date().toISOString();
+      const columns = "completed, completed_at, read_confirmed_at";
+      const stamp = { read_confirmed_at: nowIso, last_seen_at: nowIso };
+      const update = () =>
+        supabase.from("lesson_progress").update(stamp).eq("user_id", user.id).eq("lesson_id", id.data).select(columns).maybeSingle();
+
+      let { data: row, error } = await update();
+      if (error) return playerFail(actionError(error, READ_CONFIRM_FAILED));
+
+      if (!row) {
+        const inserted = await supabase
+          .from("lesson_progress")
+          .insert({ user_id: user.id, course_id: lesson.course_id, lesson_id: id.data, seconds_watched: 0, ...stamp })
+          .select(columns)
+          .single();
+        if (inserted.error && inserted.error.code !== "23505") return playerFail(actionError(inserted.error, READ_CONFIRM_FAILED));
+        if (inserted.error) {
+          ({ data: row, error } = await update());
+          if (error) return playerFail(actionError(error, READ_CONFIRM_FAILED));
+        } else {
+          row = inserted.data;
+        }
+      }
+
+      // El guard descarta la confirmación si la lección ya no tiene lectura: no se da por hecha.
+      if (!row || !row.read_confirmed_at) return playerFail(READ_CONFIRM_FAILED);
+      if (row.completed) await maybeNotifyCourseCompleted(user.id, lesson.course_id);
+      return { ok: true, readConfirmed: true, completed: row.completed, completedAt: row.completed_at };
+    } catch (err) {
+      return playerFail(actionError(err, READ_CONFIRM_FAILED));
     }
   },
   playerLimited,

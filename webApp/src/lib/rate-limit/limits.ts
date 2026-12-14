@@ -112,6 +112,23 @@ export const RATE_LIMITS = {
   interpretTarotReadingPost: { max: 10, windowSeconds: 3600 },
   // Route Handler GET /leccion/[id]/recurso/[resourceId] (T-044)
   lessonResourceGet: { max: 60, windowSeconds: 600 },
+  // Lecciones por bloques, archivos (T-120). Cada pedido firma una subida de hasta 25 MiB y cada
+  // confirmación lee Storage: 30 en 10 min alcanzan para cargar una lección de 40 bloques en dos tandas.
+  requestBlockUploadAction: { max: 30, windowSeconds: 600 },
+  finalizeBlockUploadAction: { max: 30, windowSeconds: 600 },
+  // Route Handler GET /leccion/[id]/archivo/[blockId] (T-120, T-122): cada imagen de una lección es
+  // un pedido, y una lección llega a 40 bloques: 600 en 10 min son ~15 lecturas completas.
+  lessonFileGet: { max: 600, windowSeconds: 600 },
+  // Server Action de la alumna (T-122): un clic por lección; el tope frena un bucle, no a una persona.
+  confirmLessonRead: { max: 30, windowSeconds: 600 },
+  // Editor de bloques (T-121): mismo anti-bucle que el resto del currículum. Quitar un bloque además
+  // barre Storage (acotado a 50 rutas por clic).
+  createBlockAction: STAFF,
+  updateBlockAction: STAFF,
+  moveBlockAction: STAFF,
+  deleteBlockAction: STAFF,
+  // Route Handler GET de la dueña (T-121): el editor pide una imagen por bloque en cada render.
+  teacherLessonFileGet: { max: 120, windowSeconds: 600 },
   // Route Handler GET /invitacion/[token] (T-049): suele llegar sin sesión, cuenta por IP.
   invitationGet: { max: 30, windowSeconds: 600 },
   // Route Handler POST /api/csp-report (T-052, D-46): 20/min por IP (spec SP-6).

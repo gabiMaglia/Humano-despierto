@@ -15,6 +15,12 @@ Several things block work and require the repo owner's accounts:
   function execute + body hash, triggers, constraints, migrations, POSIX classes of 0012) with
   the local stack. Same surface, same b1 result. Run it before any release; a `<` line is a
   migration not applied in the cloud yet.
+- **Supabase Storage limits for `lesson-files`** (T-120, ADR-019): migration 0084 creates the bucket
+  (25 MiB, PDF and three image types) on `db push`. The project's *Global file size limit* (Storage
+  settings) must stay at or above 25 MiB; on the Free plan it can be at most 50 MB, and the plan
+  includes 1 GB of storage and a small egress quota (5 GB in the billing table; the bandwidth page says
+  5 GB cached + 5 GB uncached). Each PDF opened or downloaded counts as egress. Checked in the
+  Supabase docs on 2026-12-12, not on the cloud dashboard.
 - **YouTube Data API v3 key** (`YOUTUBE_API_KEY`, server-side, no `NEXT_PUBLIC_` prefix) —
   lesson duration is resolved by the server from the video, not typed by the teacher.
 - **Google OAuth client** (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` / `_SECRET`, in

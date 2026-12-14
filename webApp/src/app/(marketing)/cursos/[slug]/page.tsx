@@ -31,6 +31,7 @@ import { getStudentCourseAccess, getStudentEnrollmentState } from "@/lib/server/
 import { getCourseReviews } from "@/lib/server/reviews";
 import { getWishlistIds } from "@/lib/server/wishlist";
 import { formatCertificateDate, formatPriceCents, formatTotalDuration } from "@/lib/utils/format";
+import { lessonCountText } from "@/lib/lesson-blocks/format";
 
 // `courses.language` es ISO 639-1 (dos letras, CHECK en 0023). El catalogo es en español hoy;
 // el mapa existe para que agregar un idioma sea una linea y no un `if`.
@@ -82,8 +83,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
   const incluye: { icon: IconName; text: string }[] = [
     ...(course.lessonCount > 0
       ? [{
-          icon: "play-circle" as const,
-          text: `${course.lessonCount} ${course.lessonCount === 1 ? "clase" : "clases"} en video${course.totalDurationSeconds > 0 ? `, ${formatTotalDuration(course.totalDurationSeconds)}` : ""}`,
+          icon: course.format === "reading" ? ("file" as const) : ("play-circle" as const),
+          text: `${lessonCountText(course.lessonCount, course.format)}${course.totalDurationSeconds > 0 ? `, ${formatTotalDuration(course.totalDurationSeconds)}` : ""}`,
         }]
       : []),
     ...course.includes.map((text) => ({ icon: "file" as const, text })),

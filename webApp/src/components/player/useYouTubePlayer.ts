@@ -115,7 +115,8 @@ export interface UseYouTubePlayerResult {
  */
 export function useYouTubePlayer(
   containerId: string,
-  videoId: string,
+  /** null en una lección de solo lectura (T-122): el hook no carga la API ni crea nada. */
+  videoId: string | null,
   initialStartSeconds: number,
   initialDurationSeconds: number,
   onProgressTick: (seconds: number, isPlaying: boolean) => void,
@@ -142,6 +143,7 @@ export function useYouTubePlayer(
   });
 
   useEffect(() => {
+    if (videoId === null) return;
     let cancelled = false;
     let intervalId: number | undefined;
 

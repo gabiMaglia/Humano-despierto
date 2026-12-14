@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils/cn";
 import LessonStateIcon from "@/components/atoms/LessonStateIcon";
-import { formatDurationSeconds } from "@/lib/utils/format";
+import LessonMeta from "@/components/atoms/LessonMeta";
 import type { PlayerLessonState, PlayerModule } from "@/lib/server/lesson-player";
 
 const STATE_LABEL: Record<PlayerLessonState, string> = {
@@ -62,9 +62,7 @@ export default function CurriculumTab({ modules, currentCompleted }: Props) {
                         >
                           {l.position}. {l.title}
                         </span>
-                        <span className="flex-none text-xs tabular-nums text-suave">
-                          {formatDurationSeconds(l.durationSeconds)}
-                        </span>
+                        <LessonMeta durationSeconds={l.durationSeconds} hasReading={l.hasReading} className="text-xs" />
                       </a>
                     </li>
                   );

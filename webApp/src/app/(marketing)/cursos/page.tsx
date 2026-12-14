@@ -287,7 +287,7 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
                       rating={course.rating}
                       reviewCount={course.reviewCount}
                       hasPreview={course.hasPreview}
-                      meta={modalitySummary(course.modality, course.totalDurationSeconds)}
+                      meta={modalitySummary(course.modality, course.totalDurationSeconds, course.format)}
                       coverUrl={course.coverPath ? covers.get(course.coverPath) : undefined}
                       wishlist={{ courseId: course.id, saved: savedIds?.has(course.id) ?? false, loginHref }}
                     />

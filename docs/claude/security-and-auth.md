@@ -51,7 +51,14 @@ covered by mutation tests that fail loudly if you regress them.
    or diario post (`diario_posts_read`) is visible to its author only while
    `profiles.role = 'teacher'` (migration 0081, D-121); a downgraded teacher loses her drafts.
 4. **Paid-content locators are `service_role` only** — `lessons.video_id`,
-   `lesson_resources.drive_file_id`, `lesson_resources.url`. RLS filters *rows*, not *columns*,
+   `lesson_resources.drive_file_id`, `lesson_resources.url`, `lesson_blocks.file_path` (migration
+   0083, ADR-018; `file_name` and `size_bytes` are readable but written only by the server).
+   `lesson_blocks` is a paid row (ADR-003 rule B, like `lesson_chapters`): no `anon` grant, and
+   `authenticated` reads it through `can_read_lesson_blocks` (owner teacher or admin; otherwise a
+   published lesson plus active enrollment, or a preview of a course the reader can see: a preview
+   in a draft or archived course is not readable without enrollment). A text block counts as
+   reading only if it has visible content (`lesson_block_text_has_content`: no whitespace,
+   invisible characters or empty markup; locale-independent). RLS filters *rows*, not *columns*,
    and every authenticated user sees the rows of any published course. Serve them from a Server
    Action after checking enrollment. A `select *` on `lessons` from the client fails with 42501.
    Same for personal data: `profiles.phone` and `profiles.birth_date` have no SELECT for any
@@ -70,13 +77,70 @@ covered by mutation tests that fail loudly if you regress them.
    `diario_posts.cover_path` is tied to `diario/<post_id>/` by `diario_posts_cover_path_no_locator`
    (B3); there is no Storage policy for `diario/`: upload, sign (panel) and delete go through
    `service_role` after `assertOwnsPost`.
+   **Lesson files live in their own private bucket `lesson-files`** (migration 0084, ADR-019): no
+   Storage policy at all, so no session reads, lists, signs, uploads or deletes there. A PDF of up to
+   25 MiB does not fit a Server Action, so the upload has three steps: `requestBlockUploadAction`
+   (teacher + `assertOwnsCourse`) checks the declared type and size and returns a signed upload URL
+   (2 h, no upsert) for `lessons/<course_id>/<lesson_id>/<uuid>.<ext>`, a path the server chose (the
+   name is `objectNameFor(blockId, nonce, ext)`, a SHA-256 of the block id and the returned `fileId`'s
+   nonce, so a `fileId` confirmed on another block names another object); the
+   browser uploads straight to Storage; `finalizeBlockUploadAction` reads the stored size and MIME
+   (`info`) and the first bytes (`Range`, body cut after 16 bytes) and only then writes `file_path`,
+   `file_name` (sanitized; a locator-looking name becomes «documento.pdf») and `size_bytes`, with an
+   UPDATE conditioned on the previous path (race), deleting the old object afterwards. Only a
+   rejection on content (signature, stored MIME, size, empty) deletes the object: those bytes cannot
+   change and no block could have attached them. Every other rejection (type, `alt`, race, unique
+   index, missing, network or DB error) deletes nothing and leaves orphans to the folder sweep; a
+   short header read throws instead of reading as a bad signature. **A retired path never comes
+   back** (T-120 round 3): when `file_path` stops holding a path (another value, null, the row
+   deleted, also by cascade) the trigger `lesson_blocks_retire_file_path` stores it in
+   `lesson_file_retired`, and `lesson_blocks_file_path_not_retired` rejects writing a retired path
+   again (`55000`, also for `service_role`), taking an advisory lock per path so two rows serialize.
+   That makes deleting a replaced object always safe (the compare-and-set alone missed an A→B→A
+   retry). `lesson_file_retired` is `service_role` only (select, and update of
+   `object_removed_at`); its rows are never deleted. `removeLessonFilesUnder` refuses while the
+   lesson or course row still exists; the deletes call it after the row is gone, then
+   `sweepRetiredLessonFiles(50)` (T-121). The owner teacher sees her block files only through
+   `GET /panel/docente/cursos/[courseId]/lecciones/[lessonId]/archivo/[blockId]` (`requireTeacher` +
+   `assertOwnsCourse` in the `try`, same lesson, `pdf`/`image`, path shape; 302 to a 60 s signed URL,
+   the same empty 403 for a teacher who is not the owner or was demoted; anon, students and admins
+   never reach the handler, the panel proxy answers them with a 307); the editor's props carry no
+   `file_path`. Block writes go through the session (RLS); moving is the RPC `move_lesson_block`
+   (0085, INVOKER, `authenticated` only), one statement. **A lesson with a video always has its
+   `video` block** (0086, DEFINER triggers, no client EXECUTE): deleting the block clears
+   `lessons.video_id`/`duration_seconds` in the same statement, setting a video adds the block at the
+   end (or fails whole at 40 blocks), clearing it deletes the block. `lesson_blocks.position` is
+   1..100000 (`lesson_blocks_position_range`). `lesson_blocks.file_path` is tied to its own course and lesson and to the
+   block type's extension by the CHECK `lesson_blocks_file_path_shape`, also for `service_role`, and
+   one object belongs to one block (`lesson_blocks_file_path_key`). The PDF and the image of a
+   block are served only by `GET /leccion/[id]/archivo/[blockId]` (`getLessonBlockRedirect`, T-122;
+   `?descargar=1` is for `pdf` only, on an image it is the same empty 403): `getLessonAccess`, then `can_read_lesson_blocks` with the
+   session (so a preview without session gets no PDF), then `service_role`; a 60 s signed URL, with
+   `download` only if `courses.pdf_download_enabled`. `download` is appended to the signed URL
+   (`&download=<encodeURIComponent(name)>`), not passed to `createSignedUrl`, which double-encodes it
+   in storage-js 2.112.2; it is not part of the signature (known limit, ADR-019 (7)). The CSP did not change: the upload goes to the
+   Supabase origin already in `connect-src`.
+   The student's lesson page reads the blocks with the session client (RLS, never `file_path`) and
+   hands the HTML only `/leccion/<id>/archivo/<block>` routes. A visitor without session in a
+   preview lesson has no policy on `lesson_blocks` (0083): the server reads, after `getLessonAccess`,
+   only the `text` and `video` blocks with `service_role` (`getReaderBlocks`); images and PDF ask
+   for a session, and the notice that says so comes from a head-only `count` of their rows (no ids,
+   names or paths leave the server). The route's limit (`lessonFileGet`) is 600 per 10 min because each image is a request.
    Every `uploads` URL is signed server-side for 1 h; public pages sign through
    `signPublicUploadUrls`, which calls `connection()`: a page that shows a signed URL must never
    be prerendered.
-5. **`lesson_progress.completed` is derived, never declared.** It is computed from
-   `seconds_watched` against `lessons.duration_seconds` at 90%, in INSERT and UPDATE, with no
-   `service_role` bypass. **With `duration_seconds = 0` nobody can ever complete a lesson** —
-   load the duration first.
+5. **`lesson_progress.completed` is derived, never declared.** It is computed in INSERT and UPDATE,
+   with no `service_role` bypass, by `lesson_progress_completes(lesson, seconds, read_confirmed)`
+   (migration 0083, ADR-018): a lesson with video (`video_id` and `duration_seconds > 0`) needs 90%
+   watched; a lesson with reading (`lessons.has_reading`) needs `read_confirmed_at`; a mixed one
+   needs both. `read_confirmed_at` is stamped `now()` by the guard (the client value is ignored,
+   once written it never changes). `lessons.has_reading` is derived from `lesson_blocks` for every
+   role. A lesson publishes only if it can be completed (`lessons_published_needs_content`): video
+   with duration, or no video and reading. Emptying a published lesson without video fails with
+   23514; deleting the whole lesson still works. **With `duration_seconds = 0` a video never counts**
+   — load the duration first. The student's «Marcar como completada» is the Server Action
+   `confirmLessonRead` (T-122): it sends `read_confirmed_at`, the guard stamps it, and it never
+   writes `completed`; no access, no lesson, unpublished or no reading means no write.
 6. **Money and time are integers in their smallest unit.** `price_cents`, `duration_seconds`.
    Never float, never string. Formatting belongs to the view.
 7. **Q&A text is read by the whole cohort, so it carries both R-3 halves.** `lesson_questions`

@@ -18,7 +18,6 @@ export default function ResourcesTab({ resources }: { resources: PlayerResource[
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold leading-snug text-bosque">{r.name}</span>
-              {r.sizeLabel && <span className="block text-xs text-suave">{r.sizeLabel}</span>}
             </span>
             <Icon name="download" className="h-5 w-5 text-musgo" />
           </a>

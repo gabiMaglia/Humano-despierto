@@ -427,6 +427,99 @@ borrar_avatar "$PORTADA_D" "$SRV" >/dev/null
 x "delete from public.diario_posts where slug='b1-diario-portada';"
 
 echo ""
+echo "── T-120 · bucket lesson-files: ninguna sesion lee, lista, firma, sube ni borra (ADR-019)"
+# 0084 crea el bucket SIN policies. Todo pasa por service_role: la subida del navegador usa una URL
+# firmada de un solo uso que crea el servidor, y el PDF se entrega por /leccion/[id]/archivo/[blockId].
+LECCION_LF=$(q "select id from public.lessons where course_id='$CURSO' order by position limit 1;")
+PDF_LF="lessons/$CURSO/$LECCION_LF/$AVATAR_F.pdf"
+PDF_LF2="lessons/$CURSO/$LECCION_LF/$(q "select gen_random_uuid();").pdf"
+subir_lf() {  # $1 rotulo · $2 clase esperada · $3 path · $4 jwt · $5 content-type (default application/pdf)
+  local code
+  code=$(printf '%%PDF-1.4\n%%b1\n' | curl -s -o /dev/null -w '%{http_code}' -X POST \
+         "$API/storage/v1/object/lesson-files/$3" -H "apikey: $ANON" -H "Authorization: Bearer $4" \
+         -H "Content-Type: ${5:-application/pdf}" --data-binary @-)
+  if [ "${code:0:1}xx" = "$2" ]; then printf '  ok    %-52s HTTP %s\n' "$1" "$code"
+  else printf '  FALLA %-52s HTTP %s (esperaba %s)\n' "$1" "$code" "$2"; fallos=$((fallos+1)); fi
+}
+borrar_lf() {  # $1 path · $2 jwt -> imprime el HTTP code
+  curl -s -o /dev/null -w '%{http_code}' -X DELETE "$API/storage/v1/object/lesson-files/$1" \
+       -H "apikey: $ANON" -H "Authorization: Bearer $2"
+}
+borrar_lf "$PDF_LF" "$SRV" >/dev/null; borrar_lf "$PDF_LF2" "$SRV" >/dev/null   # corrida cortada
+BUCKET_LF=$(q "select public::text || ' ' || file_size_limit || ' ' || array_to_string(allowed_mime_types, ',') from storage.buckets where id='lesson-files';")
+if [ "$BUCKET_LF" = "false 26214400 application/pdf,image/jpeg,image/png,image/webp" ]; then
+  printf '  ok    %-52s %s\n' "(lf0) bucket privado, 25 MiB, 4 MIME" "$BUCKET_LF"
+else printf '  FALLA %-52s %s\n' "(lf0) bucket lesson-files" "${BUCKET_LF:-no existe}"; fallos=$((fallos+1)); fi
+POL_LF=$(q "select count(*) from pg_policies where schemaname='storage' and (qual ilike '%lesson-files%' or with_check ilike '%lesson-files%');")
+if [ "$POL_LF" = "0" ]; then printf '  ok    %-52s %s\n' "(lf0b) ninguna policy nombra lesson-files" "$POL_LF"
+else printf '  FALLA %-52s %s policies\n' "(lf0b) policies sobre lesson-files" "$POL_LF"; fallos=$((fallos+1)); fi
+subir_lf "(lf1) la duena sube directo"               4xx "$PDF_LF" "$DOCENTE_JWT"
+subir_lf "(lf2) alumna sube"                          4xx "$PDF_LF" "$ALUMNA_JWT"
+subir_lf "(lf3) anon sube"                            4xx "$PDF_LF" "$ANON"
+subir_lf "(lf4) service_role sube text/html (MIME)"   4xx "$PDF_LF" "$SRV" "text/html"
+subir_lf "(lf+) service_role sube un PDF"             2xx "$PDF_LF" "$SRV"
+GRANDE=$(head -c 26214401 /dev/zero | curl -s -o /dev/null -w '%{http_code}' -X POST \
+  "$API/storage/v1/object/lesson-files/$PDF_LF2" -H "apikey: $ANON" -H "Authorization: Bearer $SRV" \
+  -H "Content-Type: application/pdf" --data-binary @-)
+if [ "${GRANDE:0:1}" = "4" ]; then printf '  ok    %-52s HTTP %s\n' "(lf5) 25 MiB + 1 byte rechazado por el bucket" "$GRANDE"
+else printf '  FALLA %-52s HTTP %s (esperaba 4xx)\n' "(lf5) 25 MiB + 1 byte" "$GRANDE"; fallos=$((fallos+1)); borrar_lf "$PDF_LF2" "$SRV" >/dev/null; fi
+listar_lf() {  # $1 rotulo · $2 jwt
+  local out; out=$(curl -s -X POST "$API/storage/v1/object/list/lesson-files" -H "apikey: $ANON" \
+    -H "Authorization: Bearer $2" -H "Content-Type: application/json" -d "{\"prefix\":\"lessons/$CURSO/$LECCION_LF\"}")
+  if grep -q "$AVATAR_F" <<<"$out"; then printf '  FALLA %-52s %s\n' "$1" "$(head -c 120 <<<"$out")"; fallos=$((fallos+1))
+  else printf '  ok    %-52s %s\n' "$1" "sin nombres"; fi
+}
+listar_lf "(lf6) la duena lista su leccion"           "$DOCENTE_JWT"
+listar_lf "(lf6b) alumna lista"                       "$ALUMNA_JWT"
+listar_lf "(lf6c) anon lista"                         "$ANON"
+firmar_lf() {  # $1 rotulo · $2 clase esperada · $3 jwt
+  local code; code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/storage/v1/object/sign/lesson-files/$PDF_LF" \
+    -H "apikey: $ANON" -H "Authorization: Bearer $3" -H "Content-Type: application/json" -d '{"expiresIn":60}')
+  if [ "${code:0:1}xx" = "$2" ]; then printf '  ok    %-52s HTTP %s\n' "$1" "$code"
+  else printf '  FALLA %-52s HTTP %s (esperaba %s)\n' "$1" "$code" "$2"; fallos=$((fallos+1)); fi
+}
+firmar_lf "(lf7) la duena firma su PDF"               4xx "$DOCENTE_JWT"
+firmar_lf "(lf7b) alumna firma"                       4xx "$ALUMNA_JWT"
+firmar_lf "(lf7c) anon firma"                         4xx "$ANON"
+firmar_lf "(lf7+) service_role firma (la ruta)"       2xx "$SRV"
+LEE=$(curl -s -o /dev/null -w '%{http_code}' "$API/storage/v1/object/authenticated/lesson-files/$PDF_LF" \
+  -H "apikey: $ANON" -H "Authorization: Bearer $ALUMNA_JWT")
+if [ "${LEE:0:1}" = "4" ]; then printf '  ok    %-52s HTTP %s\n' "(lf8) alumna lee directo por /authenticated" "$LEE"
+else printf '  FALLA %-52s HTTP %s (esperaba 4xx)\n' "(lf8) alumna lee directo" "$LEE"; fallos=$((fallos+1)); fi
+COD=$(borrar_lf "$PDF_LF" "$DOCENTE_JWT")
+EXISTE=$(q "select count(*) from storage.objects where bucket_id='lesson-files' and name='$PDF_LF';")
+if [ "$EXISTE" = "1" ]; then printf '  ok    %-52s HTTP %s, objeto intacto\n' "(lf9) la duena borra directo" "$COD"
+else printf '  FALLA %-52s objeto borrado\n' "(lf9) la duena borra directo"; fallos=$((fallos+1)); fi
+# (lf10) La URL de subida firmada: la crea service_role para UNA ruta; sube una vez y no pisa.
+FIRMA=$(curl -s -X POST "$API/storage/v1/object/upload/sign/lesson-files/$PDF_LF2" \
+  -H "apikey: $ANON" -H "Authorization: Bearer $SRV")
+URL_SUB=$(sed -n 's/.*"url":"\([^"]*\)".*/\1/p' <<<"$FIRMA")
+sube_firmado() {  # $1 rotulo · $2 clase esperada
+  local code; code=$(printf '%%PDF-1.4\n%%firmado\n' | curl -s -o /dev/null -w '%{http_code}' -X PUT \
+    "$API/storage/v1$URL_SUB" -H "apikey: $ANON" -H "Content-Type: application/pdf" -H "x-upsert: false" --data-binary @-)
+  if [ "${code:0:1}xx" = "$2" ]; then printf '  ok    %-52s HTTP %s\n' "$1" "$code"
+  else printf '  FALLA %-52s HTTP %s (esperaba %s)\n' "$1" "$code" "$2"; fallos=$((fallos+1)); fi
+}
+if [ -z "$URL_SUB" ]; then printf '  FALLA %-52s %s\n' "(lf10) service_role firma una subida" "$(head -c 120 <<<"$FIRMA")"; fallos=$((fallos+1))
+else
+  sube_firmado "(lf10) la URL firmada sube (sin sesion)"   2xx
+  sube_firmado "(lf10b) el mismo token no pisa el objeto" 4xx
+  LEE=$(curl -s -o /dev/null -w '%{http_code}' "$API/storage/v1$URL_SUB" -H "apikey: $ANON")
+  if [ "${LEE:0:1}" != "2" ]; then printf '  ok    %-52s HTTP %s\n' "(lf10c) el token de subida no lee" "$LEE"
+  else printf '  FALLA %-52s HTTP %s\n' "(lf10c) el token de subida lee el objeto" "$LEE"; fallos=$((fallos+1)); fi
+  # (lf10d) El token se firmo sin upsert: pedirlo en la subida no lo habilita. Si lo hiciera, quien
+  # tiene la URL (2 h) podria cambiar los bytes de un archivo ya verificado y adjuntado (ADR-019).
+  ANTES=$(q "select metadata->>'size' from storage.objects where bucket_id='lesson-files' and name='$PDF_LF2';")
+  PISA=$(printf '%%PDF-1.4\n%%otro contenido mas largo\n' | curl -s -o /dev/null -w '%{http_code}' -X PUT \
+    "$API/storage/v1$URL_SUB" -H "apikey: $ANON" -H "Content-Type: application/pdf" -H "x-upsert: true" --data-binary @-)
+  DESPUES=$(q "select metadata->>'size' from storage.objects where bucket_id='lesson-files' and name='$PDF_LF2';")
+  if [ "${PISA:0:1}" = "4" ] && [ -n "$ANTES" ] && [ "$ANTES" = "$DESPUES" ]; then
+    printf '  ok    %-52s HTTP %s, %s bytes intactos\n' "(lf10d) el token con x-upsert: true no pisa" "$PISA" "$DESPUES"
+  else printf '  FALLA %-52s HTTP %s, tamaño %s -> %s\n' "(lf10d) el token con x-upsert: true" "$PISA" "${ANTES:-?}" "${DESPUES:-?}"; fallos=$((fallos+1)); fi
+fi
+borrar_lf "$PDF_LF" "$SRV" >/dev/null; borrar_lf "$PDF_LF2" "$SRV" >/dev/null
+
+echo ""
 echo "── el camino legitimo de service_role POR HTTP (punto ciego que tenia esta suite)"
 # Esta seccion existe porque la suite solo afirmaba que los ataques fallan. Un esquema
 # que le niega todo a todos pasa los 13 ataques igual de bien que uno correcto. Y de

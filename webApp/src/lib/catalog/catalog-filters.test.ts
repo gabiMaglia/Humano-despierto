@@ -4,6 +4,7 @@ import {
   buildDisciplineFacets,
   emptyDisciplineLabel,
   filterCourses,
+  buildDurationFacets,
   parseCatalogFilterState,
 } from "@/app/(marketing)/cursos/catalog-filters";
 import type { PublishedCourseSummary } from "@/lib/server/courses";
@@ -12,7 +13,7 @@ import { toModality } from "@/lib/catalog/modality";
 const curso = (slug: string, disciplineKey: string, discipline: string): PublishedCourseSummary => ({
   id: slug, slug, title: `Curso ${slug}`, titleEm: null, subtitle: null, desc: null,
   discipline, disciplineKey, level: "Inicial", priceCents: 100, currency: "ARS", moonGlyph: null,
-  featured: false, teacherName: "Sol", totalDurationSeconds: 0, publishedAt: null, updatedAt: "2026-01-01T00:00:00Z", coverPath: null, hasPreview: false,
+  featured: false, teacherName: "Sol", totalDurationSeconds: 0, format: null, publishedAt: null, updatedAt: "2026-01-01T00:00:00Z", coverPath: null, hasPreview: false,
   modality: toModality({}),
 });
 
@@ -48,5 +49,22 @@ describe("catálogo · disciplinas cerradas (B1)", () => {
     expect(filterCourses(cursos, parseCatalogFilterState({ q: "astrolog" })).map((c) => c.slug)).toEqual(["c"]);
     expect(filterCourses(cursos, parseCatalogFilterState({ q: "astrologia" })).map((c) => c.slug)).toEqual(["c"]);
     expect(filterCourses(cursos, parseCatalogFilterState({ q: "ASTROLOGÍA" })).map((c) => c.slug)).toEqual(["c"]);
+  });
+});
+
+describe("catálogo · cursos para leer (T-122)", () => {
+  const lectura = { ...curso("l", "tarot", "Tarot"), format: "reading" as const };
+  const video = { ...curso("v", "tarot", "Tarot"), format: "video" as const, totalDurationSeconds: 10 * 3600 };
+  const todos = annotateCourses([lectura, video]);
+
+  it("un curso sin video no queda oculto por el filtro de duración", () => {
+    const slugs = filterCourses(todos, parseCatalogFilterState({ duracion: "largo" })).map((c) => c.slug);
+    expect(slugs).toEqual(["l", "v"]);
+    expect(filterCourses(todos, parseCatalogFilterState({ duracion: "corto" })).map((c) => c.slug)).toEqual(["l"]);
+  });
+
+  it("los conteos de duración incluyen los cursos para leer (los verías al elegir cualquiera)", () => {
+    const facets = buildDurationFacets(todos, parseCatalogFilterState({}));
+    expect(facets.map((f) => [f.key, f.count])).toEqual([["corto", 1], ["medio", 1], ["largo", 2]]);
   });
 });

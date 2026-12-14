@@ -126,6 +126,14 @@ file_size_limit = "50MiB"
 # allowed_mime_types = ["image/png", "image/jpeg"]
 # objects_path = "./images"
 
+# T-120 · ADR-019. Mismo bucket que crea la migracion 0084 (que es la que rige en la nube). Privado,
+# sin policies: solo service_role lee, firma, sube y borra. 25 MiB es el techo del bucket; el tope
+# por tipo (PDF 25 MiB, imagen 5 MiB) y la firma real del archivo los verifica el servidor.
+[storage.buckets.lesson-files]
+public = false
+file_size_limit = "25MiB"
+allowed_mime_types = ["application/pdf", "image/jpeg", "image/png", "image/webp"]
+
 # Allow connections via S3 compatible clients
 [storage.s3_protocol]
 enabled = true

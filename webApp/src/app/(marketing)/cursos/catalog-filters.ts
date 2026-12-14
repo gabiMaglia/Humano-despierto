@@ -28,7 +28,8 @@ export interface CatalogFilterState {
 
 export interface AnnotatedCourse extends PublishedCourseSummary {
   levelKey: string;
-  durationKey: DurationBucketKey;
+  /** null = curso solo de lectura: no tiene duración que medir y ningún filtro de duración lo oculta. */
+  durationKey: DurationBucketKey | null;
 }
 
 export interface FacetOption {
@@ -81,7 +82,7 @@ export function annotateCourses(courses: PublishedCourseSummary[]): AnnotatedCou
   return courses.map((c) => ({
     ...c,
     levelKey: normalizeTaxonomyKey(c.level),
-    durationKey: bucketForDurationSeconds(c.totalDurationSeconds),
+    durationKey: c.format === "reading" ? null : bucketForDurationSeconds(c.totalDurationSeconds),
   }));
 }
 
@@ -112,7 +113,7 @@ function matchesFilters(
   if (skip !== "level" && state.levels.length && !state.levels.includes(course.levelKey)) {
     return false;
   }
-  if (skip !== "duration" && state.durations.length && !state.durations.includes(course.durationKey)) {
+  if (skip !== "duration" && state.durations.length && course.durationKey !== null && !state.durations.includes(course.durationKey)) {
     return false;
   }
   return true;
@@ -168,7 +169,7 @@ export function buildDurationFacets(courses: AnnotatedCourse[], state: CatalogFi
   return DURATION_BUCKETS.map((bucket) => ({
     key: bucket.key,
     label: bucket.label,
-    count: courses.filter((c) => c.durationKey === bucket.key && matchesFilters(c, state, "duration")).length,
+    count: courses.filter((c) => (c.durationKey === null || c.durationKey === bucket.key) && matchesFilters(c, state, "duration")).length,
     active: state.durations.includes(bucket.key),
   }));
 }

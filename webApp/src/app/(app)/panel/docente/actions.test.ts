@@ -19,6 +19,8 @@ vi.mock("@/lib/supabase/service", () => ({ createServiceRoleClient }));
 vi.mock("@/lib/server/teacher", () => ({ requireTeacher, assertOwnsCourse }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag }));
 vi.mock("next/navigation", () => ({ redirect }));
+const { cleanupDeletedLessonFiles } = vi.hoisted(() => ({ cleanupDeletedLessonFiles: vi.fn() }));
+vi.mock("@/lib/server/lesson-files", () => ({ cleanupDeletedLessonFiles }));
 
 import { createCourseAction, deleteCourseAction, setCoursePublishedAction, updateCourseAction } from "./actions";
 import { __resetRateLimiterForTests } from "@/lib/server/rate-limit";
@@ -73,10 +75,32 @@ describe("deleteCourseAction · portada (T-047)", () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
-  it("sin portada no toca Storage", async () => {
+  it("sin portada no toca el bucket de portadas", async () => {
     setup({ cover: null });
     await deleteCourseAction(INITIAL, form());
     expect(createServiceRoleClient).not.toHaveBeenCalled();
+  });
+
+  it("T-121 · borrado el curso, barre los archivos de sus lecciones (todo el curso)", async () => {
+    setup();
+    cleanupDeletedLessonFiles.mockReset().mockResolvedValue(undefined);
+    await deleteCourseAction(INITIAL, form());
+    expect(cleanupDeletedLessonFiles).toHaveBeenCalledWith(COURSE);
+  });
+
+  it("T-121 · si el curso no se borro, no barre nada", async () => {
+    setup({ deleteError: { message: "rls" } });
+    cleanupDeletedLessonFiles.mockReset();
+    await deleteCourseAction(INITIAL, form());
+    expect(cleanupDeletedLessonFiles).not.toHaveBeenCalled();
+  });
+
+  it("T-121 · un fallo de la limpieza no impide el borrado", async () => {
+    setup();
+    cleanupDeletedLessonFiles.mockReset().mockRejectedValue(new Error("storage down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await deleteCourseAction(INITIAL, form());
+    expect(redirect).toHaveBeenCalledWith("/panel/docente");
   });
 });
 
@@ -175,6 +199,87 @@ describe("course actions · error por campo (D-100)", () => {
   it("B2 · condiciones de acceso de más de 500 caracteres marcan el campo", async () => {
     const r = await updateCourseAction(INITIAL, courseForm({ accessTerms: "a".repeat(501) }));
     expect(r).toMatchObject({ field: "accessTerms", error: "Las condiciones de acceso tienen hasta 500 caracteres." });
+  });
+});
+
+describe("updateCourseAction · interruptor de descarga (T-123)", () => {
+  function courseForm(extra: Record<string, string> = {}) {
+    const fd = new FormData();
+    const base: Record<string, string> = {
+      courseId: COURSE, title: "Tarot", discipline: "tarot", level: "Inicial", price: "240", currency: "ARS", language: "es",
+    };
+    for (const [k, v] of Object.entries({ ...base, ...extra })) fd.set(k, v);
+    return fd;
+  }
+
+  beforeEach(() => {
+    createClient.mockReset();
+    requireTeacher.mockReset().mockResolvedValue({ id: "t", role: "teacher" });
+    assertOwnsCourse.mockReset().mockResolvedValue(undefined);
+  });
+
+  it("la dueña lo prende: viaja pdf_download_enabled=true en el mismo update, con cliente de sesion", async () => {
+    const update = vi.fn((_row: Record<string, unknown>) => ({ eq: async () => ({ error: null }) }));
+    createClient.mockResolvedValue({ from: () => ({ update }) });
+    const r = await updateCourseAction(INITIAL, courseForm({ pdfDownloadEnabled: "on" }));
+    expect(r.error).toBeNull();
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ pdf_download_enabled: true }));
+    expect(createServiceRoleClient).not.toHaveBeenCalled();
+  });
+
+  it("checkbox ausente = false: apagarlo tambien se guarda", async () => {
+    const update = vi.fn((_row: Record<string, unknown>) => ({ eq: async () => ({ error: null }) }));
+    createClient.mockResolvedValue({ from: () => ({ update }) });
+    await updateCourseAction(INITIAL, courseForm());
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ pdf_download_enabled: false }));
+  });
+
+  it("quien no es dueña no lo cambia: no hay update", async () => {
+    const update = vi.fn();
+    createClient.mockResolvedValue({ from: () => ({ update }) });
+    assertOwnsCourse.mockRejectedValue(new Error("No autorizado: ese curso no te pertenece."));
+    const r = await updateCourseAction(INITIAL, courseForm({ pdfDownloadEnabled: "on" }));
+    expect(r.error).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("crear un curso no escribe la columna (nace apagada: el INSERT no la concede)", async () => {
+    const insert = vi.fn((_row: Record<string, unknown>) => ({ select: () => ({ single: async () => ({ data: { id: "nuevo" }, error: null }) }) }));
+    createClient.mockResolvedValue({ from: () => ({ insert }) });
+    await createCourseAction(INITIAL, courseForm({ pdfDownloadEnabled: "on" }));
+    expect(insert.mock.calls[0][0]).not.toHaveProperty("pdf_download_enabled");
+  });
+});
+
+describe("glifo lunar fuera del formulario del curso", () => {
+  function courseForm() {
+    const fd = new FormData();
+    const base: Record<string, string> = {
+      courseId: COURSE, title: "Tarot", discipline: "tarot", level: "Inicial", price: "240", currency: "ARS", language: "es", moonGlyph: "☾",
+    };
+    for (const [k, v] of Object.entries(base)) fd.set(k, v);
+    return fd;
+  }
+
+  beforeEach(() => {
+    createClient.mockReset();
+    requireTeacher.mockReset().mockResolvedValue({ id: "t", role: "teacher" });
+    assertOwnsCourse.mockReset().mockResolvedValue(undefined);
+  });
+
+  it("editar no manda moon_glyph: el glifo guardado no se pisa ni se borra", async () => {
+    const update = vi.fn((_row: Record<string, unknown>) => ({ eq: async () => ({ error: null }) }));
+    createClient.mockResolvedValue({ from: () => ({ update }) });
+    await updateCourseAction(INITIAL, courseForm());
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0][0]).not.toHaveProperty("moon_glyph");
+  });
+
+  it("crear no manda moon_glyph", async () => {
+    const insert = vi.fn((_row: Record<string, unknown>) => ({ select: () => ({ single: async () => ({ data: { id: "nuevo" }, error: null }) }) }));
+    createClient.mockResolvedValue({ from: () => ({ insert }) });
+    await createCourseAction(INITIAL, courseForm());
+    expect(insert.mock.calls[0][0]).not.toHaveProperty("moon_glyph");
   });
 });
 

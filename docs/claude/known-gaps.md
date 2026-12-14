@@ -4,8 +4,16 @@
 > the code, change this file — a wrong guide is worse than none, because it is trusted.
 
 ### Known gaps (measured 2026-10-21, see `docs/superpowers/specs/2026-10-21-cierre-funcional-master.md`)
-- **Resources are not downloadable.** `lesson_resources` are listed by name only; no route serves
-  the Drive link after checking enrollment (T-044).
+- **Lesson resources and PDF blocks are served by routes after an access check.** A `lesson_resources`
+  row opens through `GET /leccion/[id]/recurso/[resourceId]` (302 to the Drive link, same empty 403 for
+  every failure, `lessonResourceGet`); a PDF block opens through `GET /leccion/[id]/archivo/[blockId]`
+  and downloads with `?descargar=1` only when the teacher turned on «Permitir descargar los PDF de este
+  curso» (`courses.pdf_download_enabled`, T-123). The Drive link itself is still a link: whoever
+  receives it from the 302 can share it.
+- **«Ver como alumna» needs a published lesson** (T-123): `getLessonAccess` returns `null` (404) for a
+  lesson with `is_published = false`, owner included, so the editor shows the link only once the lesson
+  is published and says so before. Serving the draft to its owner is a change in `lesson-player.ts`
+  (`resolvePlayerAccess` already lets the owner view). Not done in T-123 on purpose: it is debt D-T123-1.
 - **Google OAuth is wired but unproven against Google** (T-041): it needs the PO's OAuth client
   credentials (see "External dependencies"); e2e only intercepts `/auth/v1/authorize`.
 - **Profiles are not editable** and there is no Storage usage (T-042).
@@ -68,9 +76,45 @@
   `components/teacher/DeleteConfirm.tsx`), with the number of students with progress counted on the
   server (`getStudentProgressCounts`, service_role after `assertOwnsCourse`). There is no DB guard:
   the cascade still deletes their progress, notes and questions.
+- **Lesson files can be orphaned** (T-120, ADR-019): an object uploaded to `lesson-files` and never
+  confirmed (tab closed; a confirmation rejected for anything but its content, which on purpose
+  deletes nothing; or the 2 h upload token reused after the server deleted the object) stays under `lessons/<course>/<lesson>/` with no row. There
+  is no periodic sweep. `removeLessonFilesUnder(courseId, lessonId?)` walks Storage, not the table, so
+  deleting the module, the lesson or the course collects them (T-121: `deleteModuleAction`,
+  `deleteLessonAction` and `deleteCourseAction` call `cleanupDeletedLessonFiles` after the row is gone). A failed delete logs
+  `lesson_files_orphan` / `lesson_files_cleanup_failed`. `removeLessonFilesUnder` refuses while the
+  lesson or course still exists (a confirmation in flight could attach an object the sweep deletes).
+  Retired paths whose object was not deleted yet (`lesson_file_retired.object_removed_at is null`)
+  are cleaned by `sweepRetiredLessonFiles(50)` after every block, module, lesson or course delete
+  (T-121); there is no cron, so a school with no deletes keeps them until the next one. The
+  2 h upload token can recreate the object of a retired path after it was deleted: an orphan only
+  the folder sweep collects.
+- **Block editor upload, tried in a real browser** (T-121 round 2, isolated local stack, Chromium): PDF
+  and image confirm in about 1 s. Round 1 hung in «Verificando…»: Next's global `fetch` dedupes every GET
+  without a `signal` by `tee()`-ing the body and keeping the other branch unread, so `await
+  reader.cancel()` never resolved. A server-side `fetch` that reads only part of a body must pass its own
+  `signal` and must not await `cancel()` (`readHead` in `lib/server/lesson-files.ts`). The b1 `lf*` cases
+  against Storage still have not run. Progress is shown by stage, not by bytes (`fetch` gives no upload
+  progress).
+- **Moving a block while its lesson is deleted can deadlock** (T-121, O5, reasoned, not reproduced): the
+  move holds the block rows and asks for the lesson row; the cascade holds the lesson and asks for the
+  blocks. Postgres cancels one and the teacher sees the generic error. Accepted.
+- **«Abrir PDF» uses the browser's viewer** (design §6, accepted for stage 1): a student with access
+  can save the PDF from there even when the course does not allow downloads; turning downloads off
+  only removes the `?descargar=1` link. `download` is not part of the Storage signature, so the
+  open URL (60 s) also accepts it appended by hand (ADR-019 (7)).
+- **The PDF check is the `%PDF-` signature at byte 0 only** (T-120, ADR-019): a polyglot that starts
+  with `%PDF-` and carries HTML passes. Storage serves it as `application/pdf` from the Supabase
+  domain, not the site's. The signed URL lives 60 s: enough to start reading a
+  large PDF, not to resume a cut download later (the route signs a new one on each request).
+  A preview lesson opened without a session shows no PDF (the block-reading rule has no `anon`).
 - **Founder content is on HOLD** (B4): the flag and the card exist, but no founder profile is
   seeded; the owner loads her own photo and bio. `/guias` shows only the grid until the admin
   marks her.
+- **`e2e/lecciones-bloques.spec.ts` (T-123) runs against an isolated stack** (project id and ports
+  moved by hand in `supabase/config.toml`, never committed; `DBC=supabase_db_<id>` and the Supabase
+  variables on the command line, nothing read from `.env.local`). It builds a course of its own and deletes it
+  at the end; it needs the e2e lock `.claude/locks/e2e` like the rest.
 - **Block B e2e specs never ran** (`catalogo-disciplinas`, `modalidad`, `diario-revista`,
   `creadora`): written and listed by Playwright, pending a local stack with 0074-0077 applied.
 - **Tarot output guard is best effort** (T-108): `src/lib/tarot/ai/guard.ts` rejects dates, promises and contacts by
@@ -86,3 +130,19 @@
   on 2026-12-12: other scripts, digits for letters in the question («sa1ud») and paraphrase are discarded, not
   pending. Health questions in plain words that the list misses («¿Me duele el pecho, es grave?», «¿Me sirven las
   pastillas?») depend on the model's verdict, as in `main`.
+
+- **Student lesson view (T-122):** the signal rule above holds: nothing in T-122 does a server `fetch` that reads a partial body. Images carry no known width/height (`lesson_blocks` stores no dimensions), so a lesson may shift layout while they load. `lessonFileGet` is 600 per 10 min because each image is a request.
+- **Lesson text editor (T-124), what is not done or checked:** (a) the weight of the editor chunk was measured with a standalone minified bundle
+  (about 110 KB gzip, 350 KB minified, without React), not with `next build` (the ticket forbade it); (b) the toolbar has no undo/redo buttons, only the
+  keyboard shortcuts; (c) there is no placeholder in the empty editor; (d) when bold, bold+italic, italic and plain text follow each other with nothing
+  in between (an ordinary sequence, not a rare one) the editor stores an invisible separator U+200B so the interpreter can tell the marks apart. The
+  interpreter consumes it and never draws it (the student's DOM has no U+200B, so copying the text does not carry it); it does not pile up (opening
+  the block drops it and saving decides again), the database treats it as invisible (`lesson_block_text_has_content`), but it **counts toward the 20 000
+  characters** and stays in the stored text; (e) pasting Word lists gives plain paragraphs (Word sends them as styled paragraphs, not `<ul>`); (f) e2e/Playwright
+  on macOS: `Control+B` moves the caret, the shortcut is `ControlOrMeta+B`; (g) **the backslash is now an escape**, so text already stored can look
+  different to students: `a\*b` shows `a*b`, `C:\\server` shows `C:\server`, `x\.y` shows `x.y`, `\#`, `\>` and `\-` lose the backslash. A `\` before any
+  other character is untouched (`C:\Users\ana` is as before). Worth telling teachers whose texts carry paths or formulas; (h) a line with only `>` between
+  two quote lines now separates paragraphs of that quote; anywhere else it is drawn as `>` like before; (i) pasted HTML is rebuilt from an allow-list
+  before the browser parses it (`sanitizePastedHtml`: only text tags, only bold/italic from `style`, no `on*`, no `img`/`svg`/`script`/...), so a
+  hostile paste never creates a live DOM node, whatever the CSP does; table cells come out separated by a space and rows as paragraphs; (j) a `<blockquote>`
+  with a heading inside pastes as an empty quote plus the heading (the text is kept).

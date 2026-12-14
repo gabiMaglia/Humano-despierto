@@ -19,6 +19,7 @@ import { log } from "@/lib/server/log";
 import { withRateLimit } from "@/lib/server/rate-limit";
 import { limitedState } from "@/lib/rate-limit/core";
 import { actionError } from "@/lib/server/action-error";
+import { cleanupDeletedLessonFiles } from "@/lib/server/lesson-files";
 
 function invalid(error: Parameters<typeof firstIssue>[0]): TeacherActionState {
   const { field, message } = firstIssue(error);
@@ -35,7 +36,6 @@ function readCourseForm(formData: FormData) {
     level: String(formData.get("level") ?? ""),
     price: String(formData.get("price") ?? ""),
     currency: String(formData.get("currency") ?? "ARS"),
-    moonGlyph: String(formData.get("moonGlyph") ?? ""),
     includes: String(formData.get("includes") ?? ""),
     description: String(formData.get("description") ?? ""),
     learningObjectives: String(formData.get("learningObjectives") ?? ""),
@@ -48,6 +48,7 @@ function readCourseForm(formData: FormData) {
     includesLive: formData.get("includesLive") === "on",
     accessTerms: String(formData.get("accessTerms") ?? ""),
     issuesCertificate: formData.get("issuesCertificate") === "on",
+    pdfDownloadEnabled: formData.get("pdfDownloadEnabled") === "on",
   });
 }
 
@@ -95,7 +96,6 @@ export const createCourseAction = withRateLimit(
             level: v.level,
             price_cents: priceToCents(v.price),
             currency: v.currency,
-            moon_glyph: v.moonGlyph || null,
             includes: includesToArray(v.includes),
             description: v.description || null,
             learning_objectives: includesToArray(v.learningObjectives),
@@ -158,13 +158,13 @@ export const updateCourseAction = withRateLimit(
           level: v.level,
           price_cents: priceToCents(v.price),
           currency: v.currency,
-          moon_glyph: v.moonGlyph || null,
           includes: includesToArray(v.includes),
           description: v.description || null,
           learning_objectives: includesToArray(v.learningObjectives),
           prerequisites: includesToArray(v.prerequisites),
           language: v.language,
           promo_video_id: v.promoVideoId || null,
+          pdf_download_enabled: v.pdfDownloadEnabled,
           ...modalityColumns(v),
         })
         .eq("id", courseId);
@@ -226,6 +226,12 @@ export const deleteCourseAction = withRateLimit(
       }
     } catch (err) {
       return { error: actionError(err, "No se pudo borrar el curso."), success: null };
+    }
+    // T-121: archivos de los bloques, con el curso ya borrado (ADR-019 (10)). Nunca rompe el borrado.
+    try {
+      await cleanupDeletedLessonFiles(courseId);
+    } catch (err) {
+      log.error("lesson_files_cleanup_failed", { course_id: courseId, err });
     }
 
     revalidatePath("/panel/docente");

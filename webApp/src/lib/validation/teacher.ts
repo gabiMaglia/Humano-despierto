@@ -58,7 +58,6 @@ export const courseFormSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z]{3}$/, "La moneda son 3 letras (ej: ARS).")
     .default("ARS"),
-  moonGlyph: noLocator(z.string().trim().max(8).optional().or(z.literal("")), "glifo"),
   // `includes` es el gemelo semántico de `lesson_resources.name`: el "qué incluye el curso"
   // del catálogo. Se valida línea por línea porque en la DB es text[] y el CHECK va por elemento.
   includes: noLocator(z.string().trim().max(4000).optional().or(z.literal("")), "qué incluye"),
@@ -92,6 +91,8 @@ export const courseFormSchema = z.object({
     "condiciones de acceso",
   ),
   issuesCertificate: z.boolean().default(false),
+  // T-123 · 0083: solo se escribe al editar (el INSERT de courses no concede la columna).
+  pdfDownloadEnabled: z.boolean().default(false),
 });
 
 export type CourseFormInput = z.input<typeof courseFormSchema>;

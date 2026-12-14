@@ -9,7 +9,7 @@ import type { PlayerNote } from "@/lib/server/lesson-player";
 import { cn } from "@/lib/utils/cn";
 import { NOTE_BODY_MAX } from "@/lib/player/action-result";
 
-function NoteItem({ note, api }: { note: PlayerNote; api: LessonNotes }) {
+function NoteItem({ note, api, hasVideo }: { note: PlayerNote; api: LessonNotes; hasVideo: boolean }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(note.body);
   const id = useId();
@@ -22,9 +22,11 @@ function NoteItem({ note, api }: { note: PlayerNote; api: LessonNotes }) {
   return (
     <li className="rounded-md border border-linea p-4">
       {/* El reloj es el primer span del ítem: e2e lo compara antes y después de editar. */}
-      <span className="mb-2 inline-flex rounded-pill bg-miel-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-miel-800">
-        {formatClock(note.atSeconds)}
-      </span>
+      {hasVideo && (
+        <span className="mb-2 inline-flex rounded-pill bg-miel-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-miel-800">
+          {formatClock(note.atSeconds)}
+        </span>
+      )}
       {editing ? (
         <div>
           <FormField id={`${id}-editar`} label="Editar nota" hideLabel error={noteError}>
@@ -72,9 +74,11 @@ interface Props {
   canTakeNotes: boolean;
   currentTime: number;
   api: LessonNotes;
+  /** Sin video no hay minuto que marcar: las notas se guardan con 0 y no lo muestran (T-122). */
+  hasVideo?: boolean;
 }
 
-export default function NotesTab({ isAuthenticated, canTakeNotes, currentTime, api }: Props) {
+export default function NotesTab({ isAuthenticated, canTakeNotes, currentTime, api, hasVideo = true }: Props) {
   const [draft, setDraft] = useState("");
 
   if (!isAuthenticated) {
@@ -107,9 +111,13 @@ export default function NotesTab({ isAuthenticated, canTakeNotes, currentTime, a
           )}
         </FormField>
         <div className="mt-3 flex items-center justify-between gap-3">
-          <span className="text-sm text-suave">
-            Se guarda en el minuto <span className="font-semibold tabular-nums text-bosque">{formatClock(currentTime)}</span>
-          </span>
+          {hasVideo ? (
+            <span className="text-sm text-suave">
+              Se guarda en el minuto <span className="font-semibold tabular-nums text-bosque">{formatClock(currentTime)}</span>
+            </span>
+          ) : (
+            <span />
+          )}
           <Button size="sm" onClick={add} disabled={api.busy || !draft.trim()} aria-busy={api.busy}>
             {api.busy ? "Guardando…" : "Guardar"}
           </Button>
@@ -117,7 +125,7 @@ export default function NotesTab({ isAuthenticated, canTakeNotes, currentTime, a
       </div>
       <ul className="space-y-3">
         {api.notes.map((n) => (
-          <NoteItem key={n.id} note={n} api={api} />
+          <NoteItem key={n.id} note={n} api={api} hasVideo={hasVideo} />
         ))}
       </ul>
       {api.notes.length === 0 && <p className="text-sm text-suave">Todavía no tenés notas en esta lección.</p>}

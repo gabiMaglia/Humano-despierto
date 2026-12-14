@@ -18,7 +18,9 @@ vi.mock("@/lib/server/teacher", () => ({ requireTeacher, assertOwnsCourse }));
 const { resolveYoutubeVideo } = vi.hoisted(() => ({ resolveYoutubeVideo: vi.fn() }));
 vi.mock("@/lib/server/youtube", () => ({ resolveYoutubeVideo }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+const { redirect, cleanupDeletedLessonFiles } = vi.hoisted(() => ({ redirect: vi.fn(), cleanupDeletedLessonFiles: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("@/lib/server/lesson-files", () => ({ cleanupDeletedLessonFiles }));
 
 import { attachLessonVideoAction, createLessonAction, removeCourseCoverAction, updateLessonAction, uploadCourseCoverAction } from "./actions";
 import * as actions from "./actions";
@@ -328,5 +330,156 @@ describe("sin rol docente, toda acción devuelve el aviso en el estado", () => {
   it("el texto del rechazo llega tal cual (createModuleAction)", async () => {
     const r = await actions.createModuleAction(INITIAL, fullForm());
     expect(r.error).toBe("No autorizado: se requiere rol docente.");
+  });
+});
+
+// ==================================================================== T-121
+type Q = { data?: unknown; error?: unknown };
+type Call = { table: string; ops: [string, unknown[]][] };
+/** Cliente falso: registra cada consulta y resuelve con la próxima respuesta de la cola. */
+function queueClient(queue: Q[]) {
+  const calls: Call[] = [];
+  const next = () => {
+    const r = queue.shift() ?? {};
+    return { data: r.data ?? null, error: r.error ?? null };
+  };
+  const from = vi.fn((table: string) => {
+    const entry: Call = { table, ops: [] };
+    calls.push(entry);
+    const b: Record<string, unknown> = {};
+    for (const op of ["select", "insert", "update", "delete", "eq", "is", "order", "limit", "in"]) {
+      b[op] = (...args: unknown[]) => (entry.ops.push([op, args]), b);
+    }
+    b.maybeSingle = async () => next();
+    b.single = async () => next();
+    b.then = (ok: (r: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(next()).then(ok, ko);
+    return b;
+  });
+  return { client: { from }, calls };
+}
+
+const T121_LESSON = "60000000-0000-4000-8000-00000000000a";
+const T121_MODULE = "50000000-0000-4000-8000-00000000000a";
+const EMPTY = "Una lección publicada no puede quedar vacía";
+const formOf = (fields: Record<string, string>) => {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+  return fd;
+};
+
+describe("T-121 · attachLessonVideoAction: el bloque video lo crea la base (0086)", () => {
+  beforeEach(() => {
+    requireTeacher.mockReset().mockResolvedValue(TEACHER);
+    assertOwnsCourse.mockReset().mockResolvedValue(undefined);
+    resolveYoutubeVideo.mockReset().mockResolvedValue({ ok: true, videoId: "dQw4w9WgXcQ", durationSeconds: 212 });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  const attach = () =>
+    attachLessonVideoAction(INITIAL, formOf({ courseId: COURSE, lessonId: T121_LESSON, url: "https://youtu.be/dQw4w9WgXcQ" }));
+
+  it("guarda el video (service_role) y no escribe bloques desde la app", async () => {
+    const session = queueClient([{ data: { id: T121_LESSON } }]);
+    const service = queueClient([{}]);
+    createClient.mockReset().mockResolvedValue(session.client);
+    createServiceRoleClient.mockReset().mockReturnValue(service.client);
+    expect((await attach()).success).toMatch(/Video cargado/);
+    expect(service.calls[0].ops[0]).toEqual(["update", [{ video_id: "dQw4w9WgXcQ", duration_seconds: 212 }]]);
+    expect([...session.calls, ...service.calls].some((c) => c.table === "lesson_blocks")).toBe(false);
+  });
+
+  it("si el bloque no entra (tope de 40), falla el adjunto entero con el mensaje del tope", async () => {
+    const session = queueClient([{ data: { id: T121_LESSON } }]);
+    createClient.mockReset().mockResolvedValue(session.client);
+    createServiceRoleClient
+      .mockReset()
+      .mockReturnValue(queueClient([{ error: { code: "23514", message: "una leccion admite como maximo 40 bloques" } }]).client);
+    expect(await attach()).toEqual({ error: "Una lección admite hasta 40 bloques.", success: null });
+  });
+
+  it("cualquier otro error del motor sigue siendo el genérico", async () => {
+    const session = queueClient([{ data: { id: T121_LESSON } }]);
+    createClient.mockReset().mockResolvedValue(session.client);
+    createServiceRoleClient.mockReset().mockReturnValue(queueClient([{ error: { code: "XX000", message: "x" } }]).client);
+    expect((await attach()).error).toBe("No se pudo guardar el video.");
+  });
+});
+
+describe("T-121 · setLessonPublishedAction: publicar exige contenido, no video", () => {
+  beforeEach(() => {
+    requireTeacher.mockReset().mockResolvedValue(TEACHER);
+    assertOwnsCourse.mockReset().mockResolvedValue(undefined);
+  });
+
+  it("23514 lessons_published_needs_content: «Una lección publicada no puede quedar vacía»", async () => {
+    createServiceRoleClient.mockReset().mockReturnValue(
+      queueClient([{ error: { code: "23514", message: 'new row for relation "lessons" violates check constraint "lessons_published_needs_content"' } }]).client,
+    );
+    const r = await actions.setLessonPublishedAction(INITIAL, formOf({ courseId: COURSE, lessonId: T121_LESSON, nextPublished: "true" }));
+    expect(r.error).toBe(EMPTY);
+  });
+
+  it("una lección solo de lectura se publica", async () => {
+    createServiceRoleClient.mockReset().mockReturnValue(queueClient([{}]).client);
+    const r = await actions.setLessonPublishedAction(INITIAL, formOf({ courseId: COURSE, lessonId: T121_LESSON, nextPublished: "true" }));
+    expect(r).toEqual({ error: null, success: "Lección publicada." });
+  });
+});
+
+describe("T-121 · borrar lección o módulo: primero la fila, después los archivos", () => {
+  beforeEach(() => {
+    requireTeacher.mockReset().mockResolvedValue(TEACHER);
+    assertOwnsCourse.mockReset().mockResolvedValue(undefined);
+    redirect.mockReset();
+    cleanupDeletedLessonFiles.mockReset().mockResolvedValue(undefined);
+    createServiceRoleClient.mockReset().mockImplementation(() => {
+      throw new Error("el borrado de la fila va con la sesión");
+    });
+  });
+
+  it("lección: DELETE con la sesión y después la limpieza de su carpeta", async () => {
+    const order: string[] = [];
+    const session = queueClient([{}]);
+    session.client.from.mockImplementation(((t: string) => {
+      order.push(`delete ${t}`);
+      return queueClient([{}]).client.from(t);
+    }) as never);
+    cleanupDeletedLessonFiles.mockImplementation(async () => void order.push("cleanup"));
+    createClient.mockReset().mockResolvedValue(session.client);
+    await actions.deleteLessonAction(INITIAL, formOf({ courseId: COURSE, lessonId: T121_LESSON }));
+    expect(order).toEqual(["delete lessons", "cleanup"]);
+    expect(cleanupDeletedLessonFiles).toHaveBeenCalledWith(COURSE, [T121_LESSON]);
+    expect(redirect).toHaveBeenCalledWith(`/panel/docente/cursos/${COURSE}`);
+  });
+
+  it("si el borrado de la fila falla, no se toca Storage", async () => {
+    createClient.mockReset().mockResolvedValue(queueClient([{ error: { code: "XX000", message: "x" } }]).client);
+    const r = await actions.deleteLessonAction(INITIAL, formOf({ courseId: COURSE, lessonId: T121_LESSON }));
+    expect(r.error).toBe("No se pudo borrar la lección.");
+    expect(cleanupDeletedLessonFiles).not.toHaveBeenCalled();
+  });
+
+  it("un fallo de la limpieza no impide el borrado ni se muestra", async () => {
+    createClient.mockReset().mockResolvedValue(queueClient([{}]).client);
+    cleanupDeletedLessonFiles.mockRejectedValue(new Error("storage down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await actions.deleteLessonAction(INITIAL, formOf({ courseId: COURSE, lessonId: T121_LESSON }));
+    expect(redirect).toHaveBeenCalled();
+  });
+
+  it("módulo: lee sus lecciones, borra la fila y limpia la carpeta de cada una", async () => {
+    const session = queueClient([{ data: [{ id: "l1" }, { id: "l2" }] }, {}]);
+    createClient.mockReset().mockResolvedValue(session.client);
+    const r = await actions.deleteModuleAction(INITIAL, formOf({ courseId: COURSE, moduleId: T121_MODULE }));
+    expect(r).toEqual({ error: null, success: "Módulo borrado." });
+    expect(session.calls[0].table).toBe("lessons");
+    expect(session.calls[0].ops).toContainEqual(["eq", ["module_id", T121_MODULE]]);
+    expect(session.calls[1].ops[0]).toEqual(["delete", []]);
+    expect(cleanupDeletedLessonFiles).toHaveBeenCalledWith(COURSE, ["l1", "l2"]);
+  });
+
+  it("módulo: si el borrado falla, sin limpieza", async () => {
+    createClient.mockReset().mockResolvedValue(queueClient([{ data: [{ id: "l1" }] }, { error: { code: "XX000", message: "x" } }]).client);
+    expect((await actions.deleteModuleAction(INITIAL, formOf({ courseId: COURSE, moduleId: T121_MODULE }))).error).toBeTruthy();
+    expect(cleanupDeletedLessonFiles).not.toHaveBeenCalled();
   });
 });

@@ -83,22 +83,25 @@ test("crear curso, editarlo, armar módulo y lección, editar recursos y capítu
 
   await recursos.getByRole("button", { name: "Editar" }).click();
   await recursos.getByLabel("Nombre").first().fill("Guía renombrada");
-  await recursos.getByLabel("Tamaño").first().fill("1.2 MB");
   await recursos.getByRole("button", { name: "Guardar" }).click();
   await expect
     .poll(() =>
-      psql(`select name || '|' || coalesce(size_label, '') from public.lesson_resources r join public.courses c on c.id = r.course_id where c.slug = '${SLUG}'`),
+      psql(`select name from public.lesson_resources r join public.courses c on c.id = r.course_id where c.slug = '${SLUG}'`),
     )
-    .toBe("Guía renombrada|1.2 MB");
+    .toBe("Guía renombrada");
   // El formulario de edición queda abierto tras guardar: se cierra para ver la fila.
   await recursos.getByRole("button", { name: "Cancelar" }).click();
   await expect(recursos.getByText("Guía renombrada")).toBeVisible();
-  await expect(recursos.getByText("1.2 MB")).toBeVisible();
 
   await recursos.getByRole("button", { name: "Borrar" }).click();
   await expect(recursos.getByText("Sin recursos todavía.")).toBeVisible();
 
-  // Capítulos: alta, edición (minuto y etiqueta) y baja.
+  // Capítulos: sin video la sección no existe; con video, alta, edición (minuto y etiqueta) y baja.
+  await expect(page.getByRole("region", { name: "Capítulos" })).toHaveCount(0);
+  psql(
+    `update public.lessons l set video_id = 'abcdefghijk', duration_seconds = 60 from public.courses c where l.course_id = c.id and c.slug = '${SLUG}'`,
+  );
+  await page.reload({ waitUntil: "networkidle" });
   const capitulos = page.getByRole("region", { name: "Capítulos" });
   await capitulos.getByLabel("Minuto").fill("1:30");
   await capitulos.getByLabel("Etiqueta del capítulo").fill("Presentación");

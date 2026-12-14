@@ -1,4 +1,5 @@
 import { formatTotalDuration } from "@/lib/utils/format";
+import { FORMAT_LABEL, type LessonFormat } from "@/lib/lesson-blocks/format";
 
 // B2 · Modalidad informativa del curso (migración 0074). `live` no agenda nada (ADR-004).
 export interface CourseModality {
@@ -45,7 +46,9 @@ export function modalityItems(m: CourseModality): string[] {
   return MODALITY_FIELDS.filter((f) => m[f.key]).map((f) => f.label);
 }
 
-export function modalitySummary(m: CourseModality, totalDurationSeconds: number): string {
-  const duration = totalDurationSeconds > 0 ? formatTotalDuration(totalDurationSeconds) : null;
-  return [...modalityItems(m), ...(duration ? [duration] : [])].join(" · ");
+export function modalitySummary(m: CourseModality, totalDurationSeconds: number, format: LessonFormat | null = null): string {
+  const duration = format !== "reading" && totalDurationSeconds > 0 ? formatTotalDuration(totalDurationSeconds) : null;
+  // La etiqueta de formato dice lo mismo que «Clases grabadas», pero con la verdad de las lecciones.
+  const items = format ? modalityItems({ ...m, recorded: false }) : modalityItems(m);
+  return [...(format ? [FORMAT_LABEL[format]] : []), ...items, ...(duration ? [duration] : [])].join(" · ");
 }

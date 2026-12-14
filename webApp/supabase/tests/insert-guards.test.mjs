@@ -78,8 +78,9 @@ const sembrarLeccionOculta = async (db) => {
   await db.exec(`
     insert into public.course_modules (id, course_id, position, title)
       values ('${MODULO_OCULTO}', '${ID.courseDraft}', 1, 'Modulo del borrador');
-    insert into public.lessons (id, course_id, module_id, position, title, duration_seconds, is_published)
-      values ('${LESSON_OCULTA}', '${ID.courseDraft}', '${MODULO_OCULTO}', 1, 'Oculta', ${DURACION_OCULTA}, false);
+    -- T-119 · ADR-018: "tiene video" es video_id Y duracion > 0, asi que la leccion oculta lleva video.
+    insert into public.lessons (id, course_id, module_id, position, title, video_id, duration_seconds, is_published)
+      values ('${LESSON_OCULTA}', '${ID.courseDraft}', '${MODULO_OCULTO}', 1, 'Oculta', 'hQw4w9WgXcQ', ${DURACION_OCULTA}, false);
   `);
 };
 
@@ -93,7 +94,7 @@ const oraculo = async (db, lessonId, run) => {
   while (lo < hi) {
     const mid = Math.floor((lo + hi) / 2);
     const r = await run(() =>
-      attempt(db, `select public.lesson_progress_completes($1, $2) as c`, [lessonId, mid]),
+      attempt(db, `select public.lesson_progress_completes($1, $2, false) as c`, [lessonId, mid]),
     );
     if (!r.ok) return { denied: r.code, pasos: 0 };
     if (r.rows[0].c) hi = mid;
@@ -195,13 +196,19 @@ const INSERT_ESPERADO = {
             'is_preview'],
 
   // Guards nuevos (c.1): completed/completed_at ya no estan en el grant y ademas son derivadas.
-  lesson_progress: ['user_id', 'course_id', 'lesson_id', 'seconds_watched', 'last_seen_at'],
+  // T-119 · `read_confirmed_at` viaja (el Server Action dice "lei"), pero el guard ignora el valor:
+  // escribe now() una sola vez y solo si la leccion tiene lectura (ADR-018).
+  lesson_progress: ['user_id', 'course_id', 'lesson_id', 'seconds_watched', 'last_seen_at', 'read_confirmed_at'],
 
   // SIN guard, decidido: ninguna columna confiere privilegio ni estado de publicacion. Son
   // contenido del curso y su alta esta acotada por RLS `owns_course(course_id)`, que es un
   // predicado, no una lista de columnas — no es el patron que T-011 persigue.
   course_modules: ['course_id', 'position', 'title', 'description'],
   lesson_chapters: ['course_id', 'lesson_id', 'position', 'start_seconds', 'label'],
+
+  // T-119 · ADR-018. Regla B, como lesson_chapters. `file_path`/`file_name`/`size_bytes` fuera: los
+  // escribe el servidor tras verificar el archivo, y `lesson_blocks_guard` los cierra tambien.
+  lesson_blocks: ['course_id', 'lesson_id', 'position', 'type', 'body', 'alt', 'caption'],
 
   // SIN guard, decidido: `user_id` es el unico campo sensible y lo compuerta el WITH CHECK de
   // `lesson_notes_insert_own` (user_id = auth.uid()). El control es una policy, no el grant.
@@ -541,6 +548,10 @@ describe('T-011 · guards de INSERT', () => {
           'lessons.is_published',
           'lessons.video_id',
           'lessons.duration_seconds',
+          'lessons.has_reading',
+          'lesson_blocks.file_path',
+          'lesson_blocks.file_name',
+          'lesson_blocks.size_bytes',
           'diario_posts.status',
           'diario_posts.published_at',
           'enrollments.status',
@@ -566,7 +577,7 @@ describe('T-011 · guards de INSERT', () => {
   });
 
   // ------------------------------------------------------------ T-012 · publicacion
-  describe('publicar exige una duracion real (lessons_published_needs_video)', () => {
+  describe('publicar exige una duracion real (lessons_published_needs_content, antes _needs_video)', () => {
 
     test('ni service_role publica una leccion con duracion 0', async () => {
       const r = await asService(db, () =>
@@ -579,7 +590,7 @@ describe('T-011 · guards de INSERT', () => {
       );
       assert.equal(r.ok, false, 'se publico una leccion que nadie podria completar nunca');
       assert.equal(r.code, CHECK_VIOLATION);
-      assert.match(r.message, /lessons_published_needs_video/);
+      assert.match(r.message, /lessons_published_needs_content/);
     });
 
     test('tampoco se llega por UPDATE: bajar la duracion de una leccion publicada', async () => {
@@ -683,7 +694,7 @@ describe('T-011 · guards de INSERT', () => {
 
     test('el alumno no puede invocar la funcion: no tiene EXECUTE', async () => {
       const r = await asStudent(db, () =>
-        attempt(db, `select public.lesson_progress_completes($1, $2) as c`, [LESSON_OCULTA, UMBRAL_OCULTO]),
+        attempt(db, `select public.lesson_progress_completes($1, $2, false) as c`, [LESSON_OCULTA, UMBRAL_OCULTO]),
       );
       assert.equal(r.ok, false, 'la funcion sigue siendo invocable por el cliente');
       assert.equal(r.code, PRIV_DENIED);
@@ -925,7 +936,7 @@ describe('T-011 · controles de mutacion', () => {
       ],
     });
     await seed(db);
-    // La fila lleva `duration_seconds` porque `lessons_published_needs_video` (T-012) exige duracion
+    // La fila lleva `duration_seconds` porque `lessons_published_needs_content` (antes `_needs_video`, T-012) exige duracion
     // real para publicar. Es una capa ORTOGONAL: si la fila fuera invalida por ella, este control
     // moriria con 23514 y dejaria de demostrar lo suyo — que sin el trigger el ataque pasa.
     const r = await asOwnerTeacher(db, () =>
@@ -965,7 +976,7 @@ describe('T-012 · controles de mutacion', () => {
   test('H-1 · con el EXECUTE de vuelta, la busqueda binaria recupera la duracion oculta', async () => {
     const { db } = await bootDatabase({
       afterMigrations: [
-        `grant execute on function public.lesson_progress_completes(uuid, integer) to authenticated;`,
+        `grant execute on function public.lesson_progress_completes(uuid, integer, boolean) to authenticated;`,
       ],
     });
     await seed(db);
@@ -1010,7 +1021,7 @@ describe('T-012 · controles de mutacion', () => {
     const { db } = await bootDatabase({
       afterMigrations: [
         // SOLO la mitad que agrega T-012: vuelve el constraint tal cual lo dejo T-001.
-        `alter table public.lessons drop constraint lessons_published_needs_video;
+        `alter table public.lessons drop constraint lessons_published_needs_content;
          alter table public.lessons add constraint lessons_published_needs_video
            check (not is_published or video_id is not null);`,
       ],
@@ -1211,7 +1222,7 @@ describe('T-015 · tope de reloj sobre seconds_watched', () => {
         if old.completed then
           new.completed    := true;
           new.completed_at := old.completed_at;
-        elsif public.lesson_progress_completes(new.lesson_id, new.seconds_watched) then
+        elsif public.lesson_progress_completes(new.lesson_id, new.seconds_watched, false) then
           new.completed    := true;
           new.completed_at := now();
         else
@@ -1227,7 +1238,7 @@ describe('T-015 · tope de reloj sobre seconds_watched', () => {
       returns trigger language plpgsql security definer set search_path = '' as $fn$
       begin
         new.last_seen_at := now();
-        new.completed    := public.lesson_progress_completes(new.lesson_id, new.seconds_watched);
+        new.completed    := public.lesson_progress_completes(new.lesson_id, new.seconds_watched, false);
         new.completed_at := case when new.completed then now() else null end;
         return new;
       end;

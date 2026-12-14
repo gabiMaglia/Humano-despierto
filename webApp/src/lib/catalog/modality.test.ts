@@ -16,4 +16,11 @@ describe("modalidad (B2)", () => {
     expect(modalitySummary(m, 3 * 3600 + 20 * 60)).toBe("Clases grabadas · Recursos descargables · 3h 20m");
     expect(modalitySummary(toModality({ includes_recorded: false }), 0)).toBe("");
   });
+
+  it("con formato: la etiqueta reemplaza a 'Clases grabadas' y una lectura no muestra duración (T-122)", () => {
+    const m = toModality({ includes_recorded: true, includes_downloads: true });
+    expect(modalitySummary(m, 3600, "video")).toBe("En video · Recursos descargables · 1h 0m");
+    expect(modalitySummary(m, 0, "reading")).toBe("Para leer · Recursos descargables");
+    expect(modalitySummary(m, 3600, "both")).toBe("Video y lectura · Recursos descargables · 1h 0m");
+  });
 });

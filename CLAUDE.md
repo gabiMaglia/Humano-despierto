@@ -2,13 +2,16 @@
 
 Guidance for Claude Code when working in this repository.
 
-> **Every claim in this file was verified against the repo on 2026-11-08** (T-024; previously T-038); counts, migrations and the session rules updated on 2026-11-13 (T-096, T-097, T-098); natal-chart position texts on 2026-11-18 (T-101). Split into `docs/claude/` on 2026-11-18. If you change
+> **Every claim in this file was verified against the repo on 2026-11-08** (T-024; previously T-038); counts, migrations and the session rules updated on 2026-11-13 (T-096, T-097, T-098) and 2026-12-12 (T-119, lesson blocks; T-120, lesson files) and 2026-12-13 (T-121, block editor); natal-chart position texts on 2026-11-18 (T-101). Split into `docs/claude/` on 2026-11-18. If you change
 > the code, change this file or the `docs/claude/` file that covers it — a wrong guide is worse than none, because it is trusted.
 
 ## What this is
 Online school of learning and self-knowledge: astrology, tarot, family constellations, magic, gemotherapy and the universe of symbols (herbalism and reiki are NOT taught: owner's decision, 2026-11-08).
-Teachers publish courses whose lessons are **YouTube** videos with downloadable **Google Drive**
-resources. Students take them through a Udemy-style curriculum and get persisted progress.
+Teachers publish courses whose lessons are built from **blocks** (text with light formatting, image,
+PDF, YouTube video; ADR-018, T-119..T-123) with **Google Drive** resources on the side; a lesson may
+have no video at all. Students take them through a Udemy-style curriculum and get persisted progress;
+a lesson with reading is completed with «Marcar como completada». PDFs open in the browser, and the
+teacher decides per course whether they can also be downloaded.
 Three roles: `student`, `teacher`, `admin`.
 
 ## Current phase
@@ -69,7 +72,7 @@ npm run test:e2e # Playwright; needs `npx supabase start`; starts its own `next 
 cd webApp/supabase
 npm install
 npm run places:load  # loads `places` from GeoNames (CC BY): local via `docker exec`, cloud via DATABASE_URL (needs psql)
-npm test         # 1007 tests, ~1-4 min, no Docker and no credentials needed
+npm test         # 1209 tests, ~1-4 min, no Docker and no credentials needed
 ```
 Runs against **PGlite** (embedded Postgres). Migrations in `migrations/` apply in filename order.
 
@@ -90,12 +93,13 @@ Full text, with the reason for each, in `docs/claude/security-and-auth.md` and `
 - **Backend lives inside Next.js** (ADR-001): Server Actions + Route Handlers, logic in `src/lib/server/` with `import 'server-only'`. Two Supabase clients, never mixed: session (RLS) for ordinary work, `service_role` only for privileged operations.
 - **Grants:** `REVOKE ALL` then `GRANT` per column; a new column is granted by hand in the migration that adds it; applied migrations are never edited.
 - **RLS reads `profiles.role`, never the JWT claim** (the claim is for routing only).
-- **Paid-content locators and personal data are `service_role` only** (`lessons.video_id`, `lesson_resources.*`, `profiles.phone/birth_date`, `enrollments.decided_reason`, `natal_charts` writes). No session writes to the `uploads` bucket.
+- **Paid-content locators and personal data are `service_role` only** (`lessons.video_id`, `lesson_resources.*`, `lesson_blocks.file_path`, `lesson_file_retired`, `profiles.phone/birth_date`, `enrollments.decided_reason`, `natal_charts` writes). No session writes to the `uploads` bucket; `lesson-files` has no Storage policy at all (the browser uploads with a signed URL for a path the server chose, ADR-019).
 - **Every client-triggerable write is rate-limited** (`withRateLimit`, `src/lib/rate-limit/coverage.test.ts` enforces it). Server Actions return `actionError(err, msg)`, never the engine's message.
 - **Never make a page static**: the CSP nonce needs `await connection()`.
-- **`lesson_progress.completed` is derived**; money and time are integers in their smallest unit.
+- **`lesson_progress.completed` and `lessons.has_reading` are derived**, with no `service_role` bypass (ADR-007, ADR-018); money and time are integers in their smallest unit.
 - **Closed lists** (disciplines, Diario categories) change as migration + list together; their tests compare both.
 - **Design «Brote»**: one light theme; cosmic tokens only inside `.cosmico`; semantic tokens from `tokens.css` only; text contrast ≥ 4.5:1, no opacity on text; Plus Jakarta Sans only; buttons only via `Button`/`ButtonLink`; dates via `DateField`/`TimeField`, never native pickers; raster only through `next/image` (signed uploads via `SignedImage`); no emojis, no stock portraits.
+- **Lesson text (§9 of the blocks design, T-124):** stored as a small subset of marks and drawn for students by our own interpreter (`src/lib/lesson-blocks/markup.ts` + `render.tsx`, no library, no `dangerouslySetInnerHTML`). Teachers write it in a **Tiptap 3** visual editor (`@tiptap/*`, versions pinned) that is loaded dynamically only on the lesson editor page, never in the student view; it reads and writes through `editor-doc.ts`, which re-interprets everything it serializes. Detail in `docs/claude/design-language.md`.
 - **Secrets** go in `webApp/.env.local`; `SUPABASE_SERVICE_ROLE_KEY` and `RESEND_API_KEY` never carry `NEXT_PUBLIC_`. **Never run the b1 harness against the cloud.**
 
 ## Coding standards

@@ -26,6 +26,8 @@ const EXENTAS = {
     'enum cerrado por CHECK (carta-del-dia, si-o-no, pasado-presente-futuro, cruz-celta): no admite texto libre y la unica lectora es la duena.',
   'lesson_notes.body':
     'la unica lectora es la autora (lesson_notes_read_own, 0004): no hay a quien filtrarle nada.',
+  'lesson_blocks.type':
+    'enum cerrado por CHECK (text, image, pdf, video) y fijo desde el alta (lesson_blocks_guard, 0083): no admite texto libre.',
 };
 
 // Exentas SOLO de la mitad de forma: siguen con ataque exacto en ATAQUES. No es una via para
@@ -85,7 +87,34 @@ const resenaSinReporteDeLaDuena = async (db) => {
   ).rows[0].id;
 };
 
+// T-119 · un bloque nuevo al final de lessonA, del tipo que lleva la columna atacada. Lo inserta el
+// owner: el ataque es el UPDATE de la duena.
+const bloqueFresco = (type) => (db) =>
+  filaComoOwner(
+    db,
+    `insert into public.lesson_blocks (course_id, lesson_id, position, type)
+     select $1, $2, coalesce(max(position), 0) + 1, $3 from public.lesson_blocks where lesson_id = $2
+     returning id`,
+    [ID.courseA, ID.lessonA, type],
+  );
+
 const ATAQUES = {
+  // T-119 · ADR-018: el texto de un bloque lo lee la cohorte inscripta (Regla B, sin anon).
+  'lesson_blocks.body': {
+    actor: DUENA,
+    fila: bloqueFresco('text'),
+    sql: `update public.lesson_blocks set body = $2 where id = $1 returning id`,
+  },
+  'lesson_blocks.alt': {
+    actor: DUENA,
+    fila: bloqueFresco('image'),
+    sql: `update public.lesson_blocks set alt = $2 where id = $1 returning id`,
+  },
+  'lesson_blocks.caption': {
+    actor: DUENA,
+    fila: bloqueFresco('image'),
+    sql: `update public.lesson_blocks set caption = $2 where id = $1 returning id`,
+  },
   // La tirada se inserta (no hay UPDATE): $1 es un testigo que la fila fresca devuelve.
   'tarot_readings.question': {
     actor: ALUMNA,

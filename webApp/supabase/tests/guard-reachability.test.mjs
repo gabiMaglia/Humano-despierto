@@ -45,6 +45,7 @@ const EXENTOS_NO_BLOQUEAN = [
   'course_announcements_set_updated_at',
   // Igual que courses/diario_posts: deriva published_at de status, sin `raise`.
   'course_announcements_sync_published_at',
+  'lesson_blocks_set_updated_at',
 ];
 
 // Cada entrada declara el trigger y QUE OPERACION protege de volverse inalcanzable. El texto va
@@ -106,6 +107,18 @@ const CASOS = {
   profiles_locator_guard: 'el hook de alta crea el perfil y la docente edita su bio',
   // --- perfil (T-042)
   profiles_avatar_path_guard: 'el alta crea el perfil sin avatar y la duena apunta el suyo a su carpeta y lo saca',
+  // --- T-119 · lecciones por bloques (ADR-018)
+  lesson_blocks_guard: 'la docente crea, edita y borra un bloque; service_role adjunta el archivo y lo cambia',
+  lesson_blocks_max: 'la docente llena una leccion hasta el bloque 40',
+  lesson_blocks_locator_guard: 'la docente escribe texto, alt y pie con prosa normal; service_role nombra el pdf',
+  lesson_blocks_sync_has_reading: 'editar y borrar bloques de una leccion publicada con lectura de sobra pasa; borrar la leccion entera pasa',
+  lessons_derive_has_reading: 'la docente renombra una leccion y service_role publica una de lectura',
+  // --- T-120 ronda 3 · rutas retiradas (ADR-019)
+  lesson_blocks_file_path_not_retired: 'service_role adjunta, reemplaza y vuelve a escribir la misma ruta; la duena borra el bloque',
+  lesson_blocks_retire_file_path: 'borrar un bloque con archivo y borrar la leccion entera pasan',
+  // --- T-121 ronda 2 · video y bloque video juntos (0086, ADR-018)
+  lessons_video_block: 'service_role adjunta, reemplaza y quita el video; una leccion nace con video; borrar la leccion pasa',
+  lesson_blocks_video_detach: 'la duena quita el bloque video de una leccion publicada con lectura; borrar la leccion con video pasa',
   // --- T-049 · invitaciones
   teacher_invitations_guard: 'service_role crea, revoca y acepta; borrar la cuenta de quien invito o acepto',
 };
@@ -1040,5 +1053,180 @@ describe('ADR-011 · carta natal: guardar y borrar siguen siendo posibles', () =
     await db.exec(`reset role;`);
     const cuenta = await attempt(db, `delete from auth.users where id = $1`, [ID.otro]);
     assert.equal(cuenta.ok, true, `la cuenta con carta propia quedo imborrable: ${cuenta.message}`);
+  });
+});
+
+// T-119 · ADR-018 · los cinco triggers de lecciones por bloques, por el lado legitimo.
+describe('ADR-011 · lecciones por bloques: el camino legitimo pasa', () => {
+  let db;
+  const DUENA = { sub: ID.teacherA, userRole: 'teacher' };
+  const LECTURA = '61190000-0000-4000-8000-0000000000aa';
+  const TOPE = '61190000-0000-4000-8000-0000000000ab';
+  before(async () => {
+    ({ db } = await bootDatabase());
+    await seed(db);
+    await db.exec(`
+      insert into public.lessons (id, course_id, module_id, position, title) values
+        ('${LECTURA}', '${ID.courseA}', '${ID.moduleA}', 3, 'Lectura'),
+        ('${TOPE}',    '${ID.courseA}', '${ID.moduleA}', 4, 'Tope');
+    `);
+  });
+  after(async () => db?.close());
+
+  const comoDuena = (sql, params) => asUser(db, DUENA, () => attempt(db, sql, params));
+
+  test(`lesson_blocks_guard · ${CASOS.lesson_blocks_guard}`, async () => {
+    const alta = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 1, 'text', 'Primera') returning id`,
+      [ID.courseA, LECTURA],
+    );
+    assert.equal(alta.ok, true, alta.message);
+    const edita = await comoDuena(`update public.lesson_blocks set body = 'Primera, corregida', position = 2 where id = $1 returning id`, [alta.rows[0].id]);
+    assert.equal(edita.rows?.length, 1, edita.message);
+    const pdf = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type) values ($1, $2, 3, 'pdf') returning id`,
+      [ID.courseA, LECTURA],
+    );
+    assert.equal(pdf.ok, true, pdf.message);
+    // 0084: el archivo se llama <uuid>.pdf, dentro de la carpeta de su leccion.
+    const ruta = (n) => `lessons/${ID.courseA}/${LECTURA}/${n}0000000-0000-4000-8000-000000000000.pdf`;
+    const sube = await asService(db, () => attempt(db,
+      `update public.lesson_blocks set file_path = $1, file_name = 'Apunte.pdf', size_bytes = 100 where id = $2 returning id`,
+      [ruta('a'), pdf.rows[0].id]));
+    assert.equal(sube.rows?.length, 1, `service_role no pudo adjuntar el archivo: ${sube.message}`);
+    const cambia = await asService(db, () => attempt(db,
+      `update public.lesson_blocks set file_path = $1, size_bytes = 200 where id = $2 returning id`,
+      [ruta('b'), pdf.rows[0].id]));
+    assert.equal(cambia.rows?.length, 1, `service_role no pudo reemplazar el archivo: ${cambia.message}`);
+    const borra = await comoDuena(`delete from public.lesson_blocks where id = $1 returning id`, [alta.rows[0].id]);
+    assert.equal(borra.rows?.length, 1, borra.message);
+  });
+
+  // T-120 r3: el lado legitimo de las rutas retiradas. Ruta nueva cada vez: una retirada no vuelve.
+  const rutaR3 = (n) => `lessons/${ID.courseA}/${LECTURA}/${n}1200000-0000-4000-8000-000000000000.pdf`;
+  test(`lesson_blocks_file_path_not_retired · ${CASOS.lesson_blocks_file_path_not_retired}`, async () => {
+    const pdf = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type) values ($1, $2, 20, 'pdf') returning id`,
+      [ID.courseA, LECTURA],
+    );
+    assert.equal(pdf.ok, true, pdf.message);
+    const id = pdf.rows[0].id;
+    for (const [paso, ruta] of [['adjunta', rutaR3('c')], ['reemplaza', rutaR3('d')], ['reescribe la misma', rutaR3('d')]]) {
+      const r = await asService(db, () => attempt(db,
+        `update public.lesson_blocks set file_path = $1, file_name = 'Apunte.pdf', size_bytes = 100 where id = $2 returning id`,
+        [ruta, id]));
+      assert.equal(r.rows?.length, 1, `service_role no pudo (${paso}): ${r.message}`);
+    }
+    const borra = await comoDuena(`delete from public.lesson_blocks where id = $1 returning id`, [id]);
+    assert.equal(borra.rows?.length, 1, borra.message);
+  });
+
+  test(`lesson_blocks_retire_file_path · ${CASOS.lesson_blocks_retire_file_path}`, async () => {
+    const LR3 = '61200000-0000-4000-8000-000000000033';
+    await db.exec('reset role;');
+    await db.query(`insert into public.lessons (id, course_id, module_id, position, title) values ($1, $2, $3, 40, 'Borrable')`,
+      [LR3, ID.courseA, ID.moduleA]);
+    const ruta = (n) => `lessons/${ID.courseA}/${LR3}/${n}1200000-0000-4000-8000-000000000000.pdf`;
+    const alta = (n) => asService(db, () => attempt(db,
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, file_path, file_name, size_bytes)
+       values ($1, $2, $3, 'pdf', $4, 'A.pdf', 10) returning id`, [ID.courseA, LR3, n, ruta(String(n))]));
+    const uno = await alta(1);
+    assert.equal(uno.ok, true, uno.message);
+    assert.equal((await alta(2)).ok, true);
+    const borra = await comoDuena(`delete from public.lesson_blocks where id = $1 returning id`, [uno.rows[0].id]);
+    assert.equal(borra.rows?.length, 1, borra.message);
+    await db.exec('reset role;');
+    const leccion = await attempt(db, `delete from public.lessons where id = $1 returning id`, [LR3]);
+    assert.equal(leccion.rows?.length, 1, leccion.message);
+  });
+
+  test(`lesson_blocks_max · ${CASOS.lesson_blocks_max}`, async () => {
+    const r = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, body)
+       select $1, $2, g, 'text', 'Parrafo' from generate_series(1, 39) g`,
+      [ID.courseA, TOPE],
+    );
+    assert.equal(r.ok, true, r.message);
+    const cuarenta = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 40, 'text', 'El ultimo') returning id`,
+      [ID.courseA, TOPE],
+    );
+    assert.equal(cuarenta.rows?.length, 1, `el tope corto el bloque 40: ${cuarenta.message}`);
+  });
+
+  test(`lesson_blocks_locator_guard · ${CASOS.lesson_blocks_locator_guard}`, async () => {
+    const img = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, alt, caption)
+       values ($1, $2, 10, 'image', 'Rueda de las casas', 'Sobre el video de la clase 3') returning id`,
+      [ID.courseA, LECTURA],
+    );
+    assert.equal(img.ok, true, img.message);
+    const nombre = await asService(db, () => attempt(db,
+      `update public.lesson_blocks set file_name = 'Casas, segunda parte.pdf' where lesson_id = $1 and type = 'pdf' returning id`,
+      [LECTURA]));
+    assert.equal(nombre.rows?.length, 1, nombre.message);
+  });
+
+  test(`lessons_derive_has_reading · ${CASOS.lessons_derive_has_reading}`, async () => {
+    const renombra = await comoDuena(`update public.lessons set title = 'Lectura de casas' where id = $1 returning has_reading`, [LECTURA]);
+    assert.equal(renombra.rows?.length, 1, renombra.message);
+    assert.equal(renombra.rows[0].has_reading, true, 'el pdf con archivo es lectura');
+    const pub = await asService(db, () => attempt(db, `update public.lessons set is_published = true where id = $1 returning id`, [LECTURA]));
+    assert.equal(pub.rows?.length, 1, `service_role no pudo publicar una leccion de lectura: ${pub.message}`);
+  });
+
+  test(`lesson_blocks_sync_has_reading · ${CASOS.lesson_blocks_sync_has_reading}`, async () => {
+    const extra = await comoDuena(
+      `insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 11, 'text', 'Otro texto') returning id`,
+      [ID.courseA, LECTURA],
+    );
+    assert.equal(extra.ok, true, extra.message);
+    const vacia = await comoDuena(`update public.lesson_blocks set body = '' where id = $1 returning id`, [extra.rows[0].id]);
+    assert.equal(vacia.rows?.length, 1, `el pdf sigue sosteniendo la leccion: ${vacia.message}`);
+    const borra = await comoDuena(`delete from public.lesson_blocks where id = $1 returning id`, [extra.rows[0].id]);
+    assert.equal(borra.rows?.length, 1, borra.message);
+    const entera = await comoDuena(`delete from public.lessons where id = $1 returning id`, [LECTURA]);
+    assert.equal(entera.rows?.length, 1, `borrar la leccion publicada choco con el CHECK: ${entera.message}`);
+  });
+  test(`lessons_video_block · ${CASOS.lessons_video_block}`, async () => {
+    const LV = '61210086-0000-4000-8000-0000000000a1';
+    const LN = '61210086-0000-4000-8000-0000000000a2';
+    await db.exec('reset role;');
+    await db.query(`insert into public.lessons (id, course_id, module_id, position, title) values ($1, $2, $3, 61, 'Con video')`,
+      [LV, ID.courseA, ID.moduleA]);
+    for (const [paso, sql] of [
+      ['adjunta', `update public.lessons set video_id = 'kQw4w9WgXcQ', duration_seconds = 120 where id = $1 returning id`],
+      ['reemplaza', `update public.lessons set video_id = 'mQw4w9WgXcQ', duration_seconds = 130 where id = $1 returning id`],
+      ['quita', `update public.lessons set video_id = null, duration_seconds = 0 where id = $1 returning id`],
+      ['vuelve a adjuntar', `update public.lessons set video_id = 'kQw4w9WgXcQ', duration_seconds = 120 where id = $1 returning id`],
+    ]) {
+      const r = await asService(db, () => attempt(db, sql, [LV]));
+      assert.equal(r.rows?.length, 1, `service_role no pudo (${paso}): ${r.message}`);
+    }
+    await db.exec('reset role;');
+    const nace = await attempt(db,
+      `insert into public.lessons (id, course_id, module_id, position, title, video_id, duration_seconds)
+       values ($1, $2, $3, 62, 'Nace con video', 'nQw4w9WgXcQ', 60) returning id`, [LN, ID.courseA, ID.moduleA]);
+    assert.equal(nace.rows?.length, 1, nace.message);
+    const borra = await comoDuena(`delete from public.lessons where id = any($1::uuid[]) returning id`, [[LV, LN]]);
+    assert.equal(borra.rows?.length, 2, borra.message);
+  });
+
+  test(`lesson_blocks_video_detach · ${CASOS.lesson_blocks_video_detach}`, async () => {
+    const LD = '61210086-0000-4000-8000-0000000000a3';
+    const LE = '61210086-0000-4000-8000-0000000000a4';
+    await db.exec('reset role;');
+    for (const [id, pos] of [[LD, 63], [LE, 64]]) {
+      await db.query(`insert into public.lessons (id, course_id, module_id, position, title, video_id, duration_seconds)
+        values ($1, $2, $3, $4, 'Video y lectura', 'pQw4w9WgXcQ', 90)`, [id, ID.courseA, ID.moduleA, pos]);
+      await db.query(`insert into public.lesson_blocks (course_id, lesson_id, position, type, body) values ($1, $2, 2, 'text', 'Lectura')`,
+        [ID.courseA, id]);
+    }
+    const pub = await asService(db, () => attempt(db, `update public.lessons set is_published = true where id = $1 returning id`, [LD]));
+    assert.equal(pub.rows?.length, 1, pub.message);
+    const quita = await comoDuena(`delete from public.lesson_blocks where lesson_id = $1 and type = 'video' returning id`, [LD]);
+    assert.equal(quita.rows?.length, 1, `la duena no pudo quitar el bloque video: ${quita.message}`);
+    const entera = await comoDuena(`delete from public.lessons where id = $1 returning id`, [LE]);
+    assert.equal(entera.rows?.length, 1, entera.message);
   });
 });
